@@ -1,0 +1,179 @@
+# Bun runtime APIs: file I/O, process spawning and hashing. See core.yaml for the conventions
+# shared by every pack.
+#
+# Bun exposes its APIs on the `Bun` global and as named exports of the "bun" module, so every
+# row matches both `Bun.file` and `bun.file`. Bun.file() and Bun.write() take a path that
+# chooses the file read or written. Bun.spawn() and Bun.spawnSync() run an argument vector
+# without a shell: its first element is the program. The hashing APIs return digests (strings
+# of hex or base64 characters, or bytes) and numbers, which the hashed input cannot steer.
+pack: js/bun
+family: js
+version: 1
+description: >-
+  The Bun runtime: Bun.file and Bun.write paths and the program of Bun.spawn and Bun.spawnSync
+  as sinks, and the digests and numbers of Bun's hashing APIs (CryptoHasher, the SHA and MD
+  hashers, Bun.hash) as sanitizers.
+models: [bun]
+detect: [bun]
+
+types:
+  - id: js.bun.type.crypto-hasher
+    paths:
+      - "{Bun,bun}.{CryptoHasher(),MD4(),MD5(),SHA1(),SHA224(),SHA256(),SHA384(),SHA512(),SHA512_256()}"
+      - "bun.CryptoHasher.{update(),copy()}"
+    type: bun.CryptoHasher
+
+sinks:
+  - id: js.bun.file-path
+    paths: ["{Bun,bun}.{file,write}"]
+    class: path-traversal
+    args: [0]
+    position: file-path
+    note: >-
+      Bun.file(path) is the file a later text(), json(), bytes() or stream() reads, and
+      Bun.write(destination, data) writes the destination.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        async function readReport() {
+          const name = source();
+          return await Bun.file("/srv/reports/" + name).text();
+        }
+        module.exports = { readReport };
+      must_not_flow: |
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        async function saveReport(body) {
+          const name = path.basename(source());
+          await Bun.write(path.join("/srv/reports", name), body);
+        }
+        module.exports = { saveReport };
+
+  - id: js.bun.spawn-argv
+    paths: ["{Bun,bun}.{spawn,spawnSync}"]
+    class: command-injection
+    args: [0]
+    field: "0"
+    position: argv
+    note: >-
+      Bun.spawn(cmd) runs the argument vector without a shell; its first element is the
+      program. A later element only reaches a fixed program, as with Node's execFile.
+    fix_note: command-no-shell
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        function runTool() {
+          const tool = source();
+          return Bun.spawn([tool, "--version"]);
+        }
+        module.exports = { runTool };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        function showLog() {
+          const revision = source();
+          return Bun.spawnSync(["git", "log", "--", revision]);
+        }
+        module.exports = { showLog };
+
+  - id: js.bun.spawn-options-argv
+    paths: ["{Bun,bun}.{spawn,spawnSync}"]
+    class: command-injection
+    args: [0]
+    field: cmd.0
+    position: argv
+    note: Bun.spawn({ cmd }) takes the argument vector as the cmd option; its first element is the program.
+    fix_note: command-no-shell
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        function runTool() {
+          const tool = source();
+          return Bun.spawn({ cmd: [tool, "--version"], stdout: "pipe" });
+        }
+        module.exports = { runTool };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        function showLog() {
+          const revision = source();
+          return Bun.spawn({ cmd: ["git", "log", "--", revision], stdout: "pipe" });
+        }
+        module.exports = { showLog };
+
+sanitizers:
+  - id: js.bun.digest
+    paths:
+      - bun.CryptoHasher.digest
+      - "{Bun,bun}.CryptoHasher.hash"
+      - "{Bun,bun}.{MD4,MD5,SHA1,SHA224,SHA256,SHA384,SHA512,SHA512_256}.hash"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: >-
+      A digest from Bun's CryptoHasher or its SHA and MD hashers. Its bytes are fixed by the
+      hash function, not chosen by whoever supplied the input, and its hex, base64 and
+      base64url forms hold only letters, digits and `+/=-_`: no quotes, markup, dots or shell
+      syntax.
+    tests:
+      must_flow: |
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        async function saveMooring() {
+          const ferry = source();
+          const mark = Bun.SHA256.hash(ferry, "hex");
+          await Bun.write(path.join("/var/moorings", ferry), mark);
+        }
+        module.exports = { saveMooring };
+      must_not_flow: |
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        async function saveMooring() {
+          const ferry = source();
+          const mark = new Bun.CryptoHasher("sha256").update("pier ").update(ferry).digest("hex");
+          await Bun.write(path.join("/var/moorings", mark), "tied up");
+        }
+        module.exports = { saveMooring };
+
+  - id: js.bun.number-hash
+    paths:
+      - "{Bun,bun}.hash"
+      - "{Bun,bun}.hash.{wyhash,adler32,crc32,cityHash32,cityHash64,xxHash32,xxHash64,xxHash3,murmur32v3,murmur32v2,murmur64v2,rapidhash}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - prototype-pollution
+      - redos
+    note: Bun.hash and its non-cryptographic variants return a number or a bigint.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        async function cachePath() {
+          const key = source();
+          const bucket = Bun.hash(key) % 64n;
+          return Bun.file("/var/cache/" + key + "-" + bucket).text();
+        }
+        module.exports = { cachePath };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        async function cachePath() {
+          const bucket = Bun.hash.crc32(source()).toString(16);
+          return Bun.file("/var/cache/" + bucket).text();
+        }
+        module.exports = { cachePath };

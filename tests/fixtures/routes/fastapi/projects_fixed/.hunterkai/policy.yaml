@@ -1,0 +1,12 @@
+# Route policy of the projects API.
+version: 1
+default: authentication
+routes:
+  - path: "/health"
+    require: public
+  - path: "/admin/**"
+    require: role
+objects:
+  - model: Project
+    require: ownership
+    except: ["/admin/**"]

@@ -1,0 +1,27 @@
+module loops_while (loops_while.js)
+  binding drain = Function { func: 1 }
+  f0 Module loops_while parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function loops_while:drain parent=Some(0) class=None
+    param queue #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:16
+    v1 = v0.first @3:14
+    v2 = const Num("0") @4:14
+    v3 = phi [v2, v6] @5:3
+    v4 = phi [v1, v7] @5:3
+    v5 = const Num("1") @6:19
+    v6 = op Arith [v3, v5] @6:12
+    v7 = v4.next @7:12
+    v8 = phi [v3, v9] @9:3
+    v9 = op Arith [v8] @10:5
+    v10 = const Num("0") @11:19
+    v11 = op Compare [v9, v10] @11:12
+    v12 = const Bool(true) @12:10
+    v13 = v0.pop @13:17
+    v14 = call#0 @13:17
+    v15 = v14.done @14:9
+    v16 = global run @15:5
+    v17 = call#1 @15:5
+    call#0 Plain `queue.pop` callee=v13 recv=v0 args=[] -> v14 @13:17
+    call#1 Plain `run` callee=v16 recv=- args=[v14] -> v17 @15:5
+    return v9

@@ -1,0 +1,26 @@
+module destructuring_decl (destructuring_decl.js)
+  binding f = Function { func: 1 }
+  f0 Module destructuring_decl parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function destructuring_decl:f parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:12
+    v1 = v0.body @3:11
+    v2 = v0.query @3:17
+    v3 = v2.q @3:26
+    v4 = const Str("") @3:30
+    v5 = select [v3, v4] @3:26
+    v6 = Object {...v0} @3:36
+    v7 = v1.items @4:41
+    v8 = unpack v7[0] @4:10
+    v9 = unpack v7[2] @4:19
+    v10 = const Num("3") @4:27
+    v11 = select [v9, v10] @4:19
+    v12 = const Num("3") @4:30
+    v13 = Array {v12} @4:30
+    v14 = v7[v13] @4:30
+    v15 = v6.a @5:9
+    v16 = v15.b @5:14
+    v17 = unpack v16[0] @5:18
+    v18 = Array {v5, v8, v11, v14, v17} @6:10
+    return v18

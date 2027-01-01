@@ -1,0 +1,35 @@
+module comprehension_filter_nested (comprehension_filter_nested.py)
+  binding words = Function { func: 1 }
+  f0 Module comprehension_filter_nested parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function comprehension_filter_nested.words parent=Some(0) class=None
+    param lines #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = iter v0 @2:58
+    v2 = iter v1 @2:28
+    v3 = v2.isalpha @2:41
+    v4 = call#0 @2:41
+    v5 = checked v2 by check#0 @2:22
+    v6 = List {v5} @2:21
+    v7 = concat [v6] @2:14
+    v8 = List {v7} @2:13
+    v9 = iter v0 @3:19
+    v10 = iter v9 @3:37
+    v11 = v10.isdigit @3:50
+    v12 = call#1 @3:50
+    v13 = checked v10 by check#1 @3:13
+    v14 = List {v13} @3:12
+    v15 = iter v0 @4:46
+    v16 = iter v15 @4:20
+    v17 = const Str(" ") @4:37
+    v18 = op Compare [v16, v17] @4:32
+    v19 = checked v16 by check#2 @4:14
+    v20 = List {v19} @4:13
+    v21 = List {v20} @4:12
+    v22 = Tuple {v8, v14, v21} @5:12
+    call#0 Plain `c.isalpha` callee=v3 recv=v2 args=[] -> v4 @2:41
+    call#1 Plain `c.isdigit` callee=v11 recv=v10 args=[] -> v12 @3:50
+    check#0 v4 @2:41
+    check#1 v12 @3:50
+    check#2 != v18 @4:32
+    return v22

@@ -1,0 +1,1268 @@
+# Python built-in functions and the methods of built-in types (str, bytes, dict, list).
+#
+# Conventions used by every Python pack:
+# * Built-ins have no import, so each built-in path is listed both bare (`eval`) and under the
+#   `builtins` module (`builtins.eval`); the binder may produce either form.
+# * Method propagators use `**.name`, so they apply to receivers of any origin, including values
+#   the binder could not resolve (`?.strip`). Their `from` lists are chosen so that module
+#   functions with the same name (`re.split`, `codecs.decode`, `os.path.join`) still propagate.
+# * Sink snippets take their tainted value from the test pack (`from hunterkai_test import source`);
+#   source snippets report through the test sink (`from hunterkai_test import sink`), a code sink.
+pack: python/builtins
+family: python
+version: 1
+description: >-
+  Python built-ins: eval, exec and __import__ as code sinks, open() as a file-path sink,
+  input() as a command-line source, numeric conversions and boolean tests as sanitizers, and
+  taint propagation through compile(), built-in conversions and the methods of str, bytes,
+  dict and list on receivers of any origin.
+models: [python-builtins]
+detect: [builtins, io]
+
+sources:
+  - id: py.builtins.input
+    paths: ["input()", "builtins.input()"]
+    label: cli
+    note: Text typed on standard input. Findings need the cli label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        from hunterkai_test import sink
+
+        expression = input("Expression: ")
+        sink(expression)
+      must_not_flow: |
+        from hunterkai_test import sink
+
+        count = int(input("How many items? "))
+        sink(count)
+
+sinks:
+  - id: py.builtins.setattr-name
+    paths: ["setattr", "builtins.setattr"]
+    class: mass-assignment
+    args: [1, name]
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      setattr(obj, name, value) with a name from the request lets the client set any attribute
+      of the object, not only the ones the code meant to change.
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+
+        def apply(subscription, changes):
+            for field, value in source().items():
+                setattr(subscription, field, value)
+      must_not_flow:
+        - |
+          from hunterkai_test import source
+
+
+          def apply(subscription):
+              setattr(subscription, "notes", source())
+        - |
+          from hunterkai_test import source
+
+
+          def change(subscription, **fields):
+              for field, value in fields.items():
+                  setattr(subscription, field, value)
+
+
+          def apply(subscription):
+              change(subscription, notes=source())
+
+  - id: py.builtins.eval-exec
+    paths: ["{eval,exec}", "builtins.{eval,exec}"]
+    class: code-injection
+    args: [0]
+    position: code
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+        expression = source()
+        result = eval(expression)
+      must_not_flow: |
+        import ast
+
+        from hunterkai_test import source
+
+        expression = source()
+        result = ast.literal_eval(expression)
+
+  - id: py.builtins.dynamic-import
+    paths: [__import__, builtins.__import__]
+    class: code-injection
+    args: [0, name]
+    position: any
+    fix_note: code-no-dynamic-eval
+    note: Importing a module runs its top-level code; an attacker-chosen name loads an unintended module.
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+        plugin = source()
+        module = __import__(plugin)
+      must_not_flow: |
+        from hunterkai_test import source
+
+        plugin = source()
+        if plugin == "csv":
+            module = __import__("csv")
+        else:
+            module = __import__("json")
+
+  - id: py.builtins.open
+    paths: [open, builtins.open, io.open]
+    class: path-traversal
+    args: [0, file]
+    position: file-path
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+        name = source()
+        with open("/srv/reports/" + name) as handle:
+            content = handle.read()
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        name = source()
+        with open(os.path.join("/srv/reports", os.path.basename(name))) as handle:
+            content = handle.read()
+
+  - id: py.builtins.open-write-served
+    paths: [open, builtins.open, io.open]
+    class: file-upload
+    args: [0, file]
+    position: file-path
+    served: {}
+    when:
+      - {arg: 1, absent: false}
+    unless:
+      - {arg: 1, equals: r}
+      - {arg: 1, equals: rb}
+      - {arg: 1, equals: rt}
+      - {arg: 1, equals: br}
+      - {arg: 1, equals: tr}
+      - {arg: 1, equals: U}
+      - {arg: 1, equals: rU}
+    note: >-
+      open(path, mode) with a mode that writes, under a directory the server serves, with a
+      client-chosen name. A read mode is not a write; a mode HunterKai cannot see stays
+      undecided.
+    fix_note: upload-validate
+    tests:
+      must_flow: |
+        import os
+
+        from flask import Flask
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        def store(data):
+            name = os.path.basename(source())
+            with open(os.path.join(app.static_folder, name), "wb") as handle:
+                handle.write(data)
+      must_not_flow:
+        - |
+          import os
+
+          from flask import Flask
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def show():
+              name = os.path.basename(source())
+              with open(os.path.join(app.static_folder, name), "rb") as handle:
+                  return handle.read()
+        - |
+          import os
+
+          from hunterkai_test import source
+
+
+          def store(data):
+              name = os.path.basename(source())
+              with open(os.path.join("/srv/app/static", name), "wb") as handle:
+                  handle.write(data)
+
+  - id: py.builtins.open-write-served-keyword
+    paths: [open, builtins.open, io.open]
+    class: file-upload
+    args: [0, file]
+    position: file-path
+    served: {}
+    when:
+      - {arg: mode, absent: false}
+    unless:
+      - {arg: mode, equals: r}
+      - {arg: mode, equals: rb}
+      - {arg: mode, equals: rt}
+      - {arg: mode, equals: br}
+      - {arg: mode, equals: tr}
+      - {arg: mode, equals: U}
+      - {arg: mode, equals: rU}
+    note: The same write as py.builtins.open-write-served, with the mode given by keyword.
+    fix_note: upload-validate
+    tests:
+      must_flow: |
+        import os
+
+        from flask import Flask
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        def store(data):
+            name = os.path.basename(source())
+            with open(os.path.join(app.static_folder, name), mode="wb") as handle:
+                handle.write(data)
+      must_not_flow: |
+        import os
+
+        from flask import Flask
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        def show():
+            name = os.path.basename(source())
+            with open(os.path.join(app.static_folder, name), mode="r") as handle:
+                return handle.read()
+
+sanitizers:
+  - id: py.builtins.numeric-conversion
+    paths: ["{int,float,bool,len,round,ord,hash,id}", "builtins.{int,float,bool,len,round,ord,hash,id}"]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: >-
+      A number or boolean cannot carry injection syntax: conversions, lengths, rounding, code
+      points, hashes and object identities. SSRF is not cleared: a number can still pick an
+      internal host or spell an IP address.
+    tests:
+      must_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        node = int(source())
+        requests.get(f"http://10.0.0.{node}/health", timeout=5)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        page = int(source())
+        sink(page)
+
+  - id: py.builtins.boolean-predicates
+    paths:
+      - "{isinstance,issubclass,hasattr,callable,any,all}"
+      - "builtins.{isinstance,issubclass,hasattr,callable,any,all}"
+      - "**.{startswith,endswith,isalnum,isalpha,isascii,isdecimal,isdigit,isidentifier,islower,isnumeric,isprintable,isspace,istitle,isupper}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: >-
+      Type, attribute and string-class tests: the result is True or False, which cannot carry
+      injection syntax, a path or a host, whatever value was tested.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        name = source()
+        archived = name.endswith(".gz")
+        sink("unpack(" + repr(archived) + ", " + name + ")")
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        name = source()
+        archived = name.endswith(".gz") and isinstance(name, str)
+        sink("unpack(" + repr(archived) + ")")
+
+propagators:
+  - id: py.builtins.compile
+    paths: [compile, builtins.compile]
+    from: [0, source]
+    note: >-
+      compile() only turns text (or an AST) into a code object; nothing runs until eval() or
+      exec() receives it, and those are the sinks. A compile() whose result is never run is a
+      syntax check.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        formula = source()
+        code = compile(formula, "<formula>", "eval")
+        sink(code)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        width = source()
+        code = compile("len(width)", "<formula>", "eval")
+        sink(code)
+        print(width)
+
+  - id: py.builtins.str-transform
+    paths:
+      - "**.{strip,lstrip,rstrip,lower,upper,casefold,title,capitalize,swapcase,zfill,expandtabs,removeprefix,removesuffix}"
+    from: [receiver]
+    texts: ["**.{strip,lstrip,rstrip,lower,upper,casefold,title,capitalize,swapcase,zfill,expandtabs,removeprefix,removesuffix}"]
+    note: String methods whose result is made only of the receiver's characters.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+
+        def normalise(text):
+            return text.strip().lower()
+
+
+        sink(normalise(source()))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        padding = source()
+        label = "--ready--".strip(padding)
+        sink(label)
+
+  - id: py.builtins.str-replace
+    paths: ["**.{replace,center,ljust,rjust}"]
+    from: [receiver, 1]
+    texts: ["**.{replace,center,ljust,rjust}"]
+    note: The result mixes the receiver with argument 1 (the replacement or the fill character).
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        TEMPLATE = "print('NAME')"
+        sink(TEMPLATE.replace("NAME", source()))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        word = source()
+        sink("status: draft".replace(word, "final"))
+
+  - id: py.builtins.str-split
+    paths: ["**.{split,rsplit,splitlines,partition,rpartition}"]
+    from: [receiver, "*"]
+    texts: ["**.{split,rsplit,splitlines,partition,rpartition}"]
+    note: >-
+      Every argument propagates because module functions of the same name (re.split,
+      shlex.split, os.path.split) take their data as an argument.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        header = source()
+        scheme, _, credentials = header.partition(" ")
+        sink(credentials)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        tags = source()
+        sink(len(tags.split(",")))
+
+  - id: py.builtins.str-format
+    paths: ["**.{format,format_map}"]
+    from: [receiver, "*"]
+    texts: ["**.{format,format_map}"]
+    fills_template: true
+    note: Formatting a literal is lowered to string building; this row covers templates held in variables.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        MESSAGES = {"greeting": "print('Hello {name}')"}
+        sink(MESSAGES["greeting"].format(name=source()))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        MESSAGES = {"total": "len(range({count}))"}
+        sink(MESSAGES["total"].format(count=int(source())))
+
+  - id: py.builtins.str-codec
+    paths: ["**.{encode,decode}"]
+    from: [receiver]
+    # Other classes have a decode() too, and theirs may give an object.
+    texts: ["**.encode"]
+    note: >-
+      The methods of str and bytes, whose first argument names an encoding. What a function of a
+      module or a method of another object does with its first argument is said by the rows below.
+    tests:
+      must_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          payload = source()
+          sink(payload.encode("utf-8").decode("utf-8"))
+        - |
+          import bson
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          berths = MongoClient().harbour.berths
+          berths.find_one(bson.BSON(source()).decode())
+      must_not_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          count = int(source())
+          sink(str(count).encode("ascii"))
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          berths = MongoClient().harbour.berths
+          berths.find_one({"seal": source().encode("utf-8")})
+
+  - id: py.builtins.codec-module
+    paths:
+      - "codecs.{encode,decode}"
+      - "codecs.lookup().{encode,decode}"
+      - "json.JSONDecoder().{decode,raw_decode}"
+      - "json.decoder.JSONDecoder().{decode,raw_decode}"
+      - "json.JSONEncoder().encode"
+      - "json.encoder.JSONEncoder().encode"
+      - "msgspec.{json,msgpack,yaml,toml}.{encode,decode}"
+      - "msgspec.{json,msgpack}.{Encoder(),Decoder()}.{encode,decode}"
+      - "{bson,idna,jsonpickle}.{encode,decode}"
+    from: [0]
+    parses: ["**"]
+    note: Codecs that turn their first argument into another form and keep what it says.
+    tests:
+      must_flow:
+        - |
+          import codecs
+
+          from hunterkai_test import source, sink
+
+          sink(codecs.decode(source(), "utf-8"))
+        - |
+          import json
+
+          from hunterkai_test import source, sink
+
+          sink(json.JSONDecoder().decode(source())["expression"])
+      must_not_flow: |
+        import codecs
+
+        from hunterkai_test import source, sink
+
+        size = len(source())
+        sink(codecs.decode(b"%d", "ascii") % size)
+
+  - id: py.builtins.codec-of-class
+    paths:
+      - "{str,bytes,bytearray}.{encode,decode}"
+      - "builtins.{str,bytes,bytearray}.{encode,decode}"
+    from: [0]
+    texts: ["**"]
+    instead_of: [py.builtins.codec-argument]
+    note: >-
+      bytes.decode(data) is data.decode(): the method called through its class takes the text as
+      its first argument. The method of a parameter declared as bytes has the same name, so
+      py.builtins.str-codec, which takes the receiver, applies beside this row.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        sink(bytes.decode(source()))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        size = len(source())
+        sink(bytes.decode(b"%d") % size)
+
+  - id: py.builtins.codec-argument
+    paths: ["**.{encode,decode}"]
+    from: [0]
+    except_classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - mass-assignment
+      - data-exposure
+      - prototype-pollution
+      - redos
+      - file-upload
+      - actions-injection
+    note: >-
+      The first argument of any other encode() or decode(). The name does not say what the result
+      holds of it: a tokenizer turns it into other text, a token library may have checked who wrote
+      it. So no class is decided, as for a call without a model.
+    tests:
+      must_flow: |
+        from morse_code import MorseCode
+
+        from hunterkai_test import source, sink
+
+        sink(MorseCode().decode(source()))
+      must_not_flow: |
+        from morse_code import MorseCode
+
+        from hunterkai_test import source, sink
+
+        size = len(source())
+        sink(MorseCode().decode(".- -...") * size)
+
+  - id: py.builtins.str-translate
+    paths: ["**.translate"]
+    from: [receiver, 0]
+    texts: ["**.translate"]
+    note: The result maps the receiver's characters through the table in argument 0.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        TABLE = str.maketrans({"-": "_"})
+        sink(source().translate(TABLE))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        TABLE = str.maketrans({"-": "_"})
+        sink(str(int(source())).translate(TABLE))
+
+  - id: py.builtins.str-join
+    paths: ["**.join"]
+    from: [receiver, "*"]
+    texts: ["**.join"]
+    joins_texts: true
+    note: >-
+      Joining with a literal separator is lowered to string building; this row covers
+      separators held in variables and functions such as os.path.join.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+
+        def render(separator, items):
+            return separator.join(items)
+
+
+        sink(render(", ", [source(), "fallback"]))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+
+        def render(separator, items):
+            return separator.join(items)
+
+
+        sink(render(", ", [str(int(source())), "fallback"]))
+
+  - id: py.builtins.mapping-get
+    paths: ["**.get"]
+    from: [receiver, 1, default]
+    key: {arg: 0}
+    note: >-
+      The result is the value stored under the key, or the default; the key does not taint it.
+      A constant key reads that entry of a dict literal, as d["key"] does, also of a literal a
+      function returns or a parameter receives, so the literal's other entries do not reach the
+      result. HTTP client functions such as requests.get also match; their receiver is a
+      module, so the response is not tainted by the URL.
+    tests:
+      must_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          form = source()
+          sink(form.get("expression", ""))
+        - |
+          from hunterkai_test import source, sink
+
+          settings = {"archive": source(), "label": "export"}
+          sink(settings.get("archive"))
+        - |
+          from hunterkai_test import source, sink
+
+
+          def export_settings(name):
+              return {"archive": name, "label": "export"}
+
+
+          sink(export_settings(source()).get("archive"))
+        - |
+          from hunterkai_test import source, sink
+
+
+          def show(settings):
+              sink(settings.get("archive"))
+
+
+          show({"archive": source(), "label": "export"})
+        - |
+          from hunterkai_test import source, sink
+
+          settings = {"label": "export"}
+          sink(settings.get("archive", source()))
+      must_not_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          LABELS = {"asc": "ascending", "desc": "descending"}
+          direction = source()
+          sink(LABELS.get(direction, "ascending"))
+        - |
+          from hunterkai_test import source, sink
+
+          settings = {"archive": "export.zip", "label": source()}
+          sink(settings.get("archive"))
+        - |
+          from hunterkai_test import source, sink
+
+
+          def export_settings(name):
+              return {"archive": "export.zip", "label": name}
+
+
+          sink(export_settings(source()).get("archive"))
+        - |
+          from hunterkai_test import source, sink
+
+
+          def show(settings):
+              sink(settings.get("archive"))
+
+
+          show({"archive": "export.zip", "label": source()})
+
+  - id: py.builtins.mapping-entries
+    paths: ["**.{items,copy}"]
+    from: [receiver, "*"]
+    keeps_names: true
+    note: >-
+      The entries of a mapping, as pairs of a name and a value or as another mapping. Every
+      argument propagates so that module functions such as copy.copy(x) keep their data.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        for name, value in source().items():
+            sink(value)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        for name, value in source().items():
+            sink(len(value))
+
+  - id: py.builtins.mapping-keys
+    paths: ["**.keys"]
+    from: [receiver, "*"]
+    own_keys: true
+    note: The names a mapping holds; data that chose them chooses what the call lists.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        for name in source().keys():
+            sink(name)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        for name in source().keys():
+            sink(len(name))
+
+  - id: py.builtins.mapping-views
+    paths: ["**.values"]
+    from: [receiver, "*"]
+    note: The values a mapping holds, without their names.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        for value in source().values():
+            sink(value)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        for value in source().values():
+            sink(len(value))
+
+  - id: py.builtins.container-take
+    paths: ["**.{pop,popitem,setdefault}"]
+    from: [receiver, 1]
+    note: The result is a stored element or the default (argument 1); the key does not taint it.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        pending = [source()]
+        sink(pending.pop())
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        DEFAULTS = {"mode": "safe"}
+        option = source()
+        sink(DEFAULTS.pop(option, "safe"))
+
+  - id: py.builtins.container-add
+    paths: ["**.{append,extend,insert,appendleft,extendleft,update}"]
+    from: ["*"]
+    to: receiver
+    note: Adding tainted data to a list, deque, set or dict taints the container.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        parts = ["print("]
+        parts.append(source())
+        parts.append(")")
+        sink("".join(parts))
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        parts = ["print("]
+        parts.append(str(int(source())))
+        parts.append(")")
+        sink("".join(parts))
+
+  - id: py.builtins.list-insert
+    paths: ["**.insert"]
+    from: [1]
+    to: receiver
+    at: {arg: 0}
+    note: >-
+      list.insert(i, x) puts x before position i, so insert(0, x) makes it the first element.
+      That the list as a whole holds x is the row above.
+    tests:
+      must_flow: |
+        import subprocess
+
+        from hunterkai_test import source
+
+        command = ["-n", "10"]
+        command.insert(0, source())
+        subprocess.run(command, check=True)
+      must_not_flow: |
+        import subprocess
+
+        from hunterkai_test import source
+
+        command = ["nice", "10"]
+        command.insert(1, source())
+        subprocess.run(command, check=True)
+
+  - id: py.builtins.deque-appendleft
+    paths: ["**.appendleft"]
+    from: [0]
+    to: receiver
+    at: start
+    note: >-
+      deque.appendleft(x) makes x the first element. That the deque as a whole holds x is the row
+      py.builtins.container-add.
+    tests:
+      must_flow: |
+        import subprocess
+        from collections import deque
+
+        from hunterkai_test import source
+
+        command = deque(["-n", "10"])
+        command.appendleft(source())
+        subprocess.run([command[0], "-v"], check=True)
+      must_not_flow: |
+        import subprocess
+        from collections import deque
+
+        from hunterkai_test import source
+
+        command = deque(["-n", "10"])
+        command.appendleft(str(int(source())))
+        subprocess.run([command[0], "-v"], check=True)
+
+  - id: py.builtins.context-enter
+    paths: ["**.{__enter__,__aenter__}"]
+    from: [receiver]
+    note: A context manager's entered value carries the taint of the manager (`with x as y`).
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        with source() as stream:
+            sink(stream)
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        name = source()
+        with open("/etc/hostname") as handle:
+            sink(handle.read())
+
+  - id: py.builtins.conversion
+    paths:
+      - "{str,bytes,bytearray,repr,ascii,format,next,enumerate,zip,min,max}"
+      - "builtins.{str,bytes,bytearray,repr,ascii,format,next,enumerate,zip,min,max}"
+    from: ["*"]
+    texts:
+      - "{str,bytes,bytearray,repr,ascii,format}"
+      - "builtins.{str,bytes,bytearray,repr,ascii,format}"
+    note: >-
+      Built-in constructors and functions whose result holds their arguments' data. A str is no
+      operator of a query ({"$ne": None}). Where the query takes a pattern, or the code parses the
+      text, it does harm all the same.
+    tests:
+      must_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          rows = zip(["1"], source().split(","))
+          for position, value in rows:
+              sink(str(value))
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          accounts = MongoClient("mongodb://localhost:27017").bank.accounts
+          payload = source()
+          found = accounts.find({"iban": {"$regex": "^" + str(payload.get("iban"))}})
+      must_not_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          sink(str(int(source())))
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          accounts = MongoClient("mongodb://localhost:27017").bank.accounts
+          payload = source()
+          account = accounts.find_one({"iban": str(payload.get("iban"))})
+
+  - id: py.builtins.collection
+    paths:
+      - "{list,tuple,dict,iter}"
+      - "builtins.{list,tuple,dict,iter}"
+    from: ["*"]
+    # The pairs a mapping is made of may name its keys. An entry given by its name does not.
+    parses: [dict, builtins.dict]
+    keeps_names: true
+    note: >-
+      Another collection of the same elements or entries. dict(title=title) adds an entry whose
+      name the code wrote.
+    tests:
+      must_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          values = list(tuple(source().split(",")))
+          sink(values[0])
+        - |
+          from flask import Blueprint, request
+          from pymongo import MongoClient
+
+          pages = Blueprint("pages", __name__)
+          rooms = MongoClient().hotel.rooms
+
+
+          @pages.route("/rooms")
+          def find_rooms():
+              return list(rooms.find(dict(request.args)))
+      must_not_flow:
+        - |
+          from hunterkai_test import source, sink
+
+          values = list(len(value) for value in source().split(","))
+          sink(values[0])
+        - |
+          from flask import Blueprint, request
+          from pymongo import MongoClient
+
+          pages = Blueprint("pages", __name__)
+          rooms = MongoClient().hotel.rooms
+
+
+          @pages.route("/rooms")
+          def find_rooms():
+              return list(rooms.find(dict(code=request.args.get("code"))))
+
+  - id: py.builtins.reordered-collection
+    paths:
+      - "{set,frozenset,sorted,reversed}"
+      - "builtins.{set,frozenset,sorted,reversed}"
+    from: ["*"]
+    keeps_names: true
+    reorders: true
+    note: >-
+      Another collection of the same elements, whose first one may stand anywhere in the argument:
+      sorted and reversed move elements, and a set has no order.
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+
+        values = sorted(set(source().split(",")))
+        sink(values[0])
+      must_not_flow: |
+        from hunterkai_test import source, sink
+
+        values = sorted({len(value) for value in source().split(",")})
+        sink(values[0])
+
+# A call that hands a URL on, for the URL host positions of SSRF and redirect sinks (see
+# stdlib.yaml, "URL joins").
+url_joins:
+  - id: py.builtins.str-of-url
+    paths: [str, builtins.str]
+    reference: {arg: 0, keyword: object}
+    note: str(url) is the text of a URL object of the common libraries, and a string itself.
+    tests:
+      must_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        response = requests.get(str("https://" + source() + "/items"), timeout=5)
+      must_not_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        response = requests.get(str("https://api.example.com/items/" + source()), timeout=5)
+
+character_checks:
+  - id: py.builtins.char-letters-digits
+    paths: ["**.isalnum"]
+    alphabet: [letters, digits]
+    note: >-
+      str.isalnum() and bytes.isalnum() hold only for a value whose every character is a letter
+      or a digit (any character with a numeric value counts as a digit).
+    tests:
+      must_flow:
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          host = "".join(c for c in source() if c.isalnum() or c == ".")
+          requests.get(f"https://{host}/status", timeout=5)
+        - |
+          import subprocess
+
+          from hunterkai_test import source
+
+          tools = [name for name in source() if name.isalnum()]
+          subprocess.run([tools[0], "--version"], check=True)
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          owner = "".join(c for c in source() if c.isalnum())
+          sqlite3.connect("app.db").execute(f"SELECT id FROM items WHERE owner = {owner}")
+      must_not_flow:
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          name = "".join(c for c in source() if c.isalnum())
+          with open(os.path.join("/srv/reports", name + ".txt")) as handle:
+              report = handle.read()
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          owner = "".join(c for c in source() if c.isalnum())
+          sqlite3.connect("app.db").execute(f"SELECT id FROM items WHERE owner = '{owner}'")
+
+  - id: py.builtins.char-letters
+    paths: ["**.isalpha"]
+    alphabet: [letters]
+    note: str.isalpha() and bytes.isalpha() hold only for a value whose every character is a letter.
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+        name = "".join(c for c in source() if c.isalpha())
+        handler = eval(name)
+      must_not_flow: |
+        import sqlite3
+
+        from hunterkai_test import source
+
+        table = "".join(c for c in source() if c.isalpha())
+        sqlite3.connect("app.db").execute(f'SELECT id FROM "archive_{table}" ORDER BY id')
+
+  - id: py.builtins.char-digits
+    paths: ["**.{isdigit,isdecimal,isnumeric}"]
+    alphabet: [digits]
+    note: >-
+      str.isdigit(), str.isdecimal() and str.isnumeric() (and the bytes methods that exist) hold
+      only for a value whose every character has a numeric value.
+    tests:
+      must_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        node = "".join(c for c in source() if c.isdigit())
+        requests.get(f"http://10.0.0.{node}/health", timeout=5)
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        port = "".join(c for c in source() if c.isdecimal())
+        with open(os.path.join("/run/listeners", port + ".pid")) as handle:
+            owner = handle.read()
+
+module_loaders:
+  - id: py.builtins.module-loader
+    paths: [__import__, builtins.__import__]
+    arg: 0
+    keyword: name
+    note: __import__(name) imports the module name names, which runs its top-level code.
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+        handler = __import__("hunterkai_test_modules." + source())
+      must_not_flow: |
+        from hunterkai_test import source
+
+        handler = __import__("hunterkai_test_other." + source())
+
+# Calls that replace characters of a text, for path traversal and for the quotes a program doubles
+# before it puts a value inside quotes of SQL text (see docs/engine-design.md, "Replaced
+# characters" and "Doubled quotes in query text").
+character_replacements:
+  - id: py.builtins.str-replace-text
+    paths: ["**.replace"]
+    except: ["pandas.**", "polars.**"]
+    text: receiver
+    form: text
+    replaced: 0
+    replacement: 1
+    note: >-
+      str.replace(old, new) replaces every occurrence of old. With a third argument, the most
+      occurrences to replace, the row does not apply. A column or a table of pandas or polars
+      replaces values that equal old as a whole, not a part of a text.
+    tests:
+      must_flow:
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          name = source().replace("/", "_")
+          with open(os.path.join("/srv/reports", name)) as handle:
+              report = handle.read()
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          name = source().replace("../", "").replace("\\", "_").replace(":", "_")
+          with open(os.path.join("/srv/reports", name)) as handle:
+              report = handle.read()
+        - |
+          import os
+
+          import pandas as pd
+
+          from hunterkai_test import source
+
+          names = pd.Series([source()])
+          names = names.replace("/", "_").replace("\\", "_").replace(":", "_")
+          with open(os.path.join("/srv/reports", names[0])) as handle:
+              report = handle.read()
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          conn = sqlite3.connect("app.db")
+          name = source().replace('"', '""')
+          conn.execute("SELECT id FROM users WHERE name = '" + name + "'")
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          conn = sqlite3.connect("app.db")
+          name = source().replace("'", "''", 1)
+          conn.execute("SELECT id FROM users WHERE name = '" + name + "'")
+      must_not_flow:
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          name = source().replace("/", "_").replace("\\", "_").replace(":", "")
+          with open(os.path.join("/srv/reports", name)) as handle:
+              report = handle.read()
+        - |
+          from hunterkai_test import source
+
+          name = source().replace("/", "_").replace("\\", "_")
+          with open(f"/srv/reports/{name}.txt") as handle:
+              report = handle.read()
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          conn = sqlite3.connect("app.db")
+          name = source().replace("'", "''")
+          conn.execute("SELECT id FROM users WHERE name = '" + name + "'")
+
+  - id: py.builtins.str-translate-table
+    paths: ["**.translate"]
+    text: receiver
+    form: table
+    replaced: 0
+    built_by: [str.maketrans, builtins.str.maketrans]
+    note: >-
+      str.translate(table) maps every character of the text. str.maketrans(x, y) maps each
+      character of x to the one of y at its place, a third argument lists characters to drop,
+      and a dict alone maps characters or code points to texts, code points or None.
+    tests:
+      must_flow:
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          TABLE = str.maketrans("\\:", "__")
+          with open(os.path.join("/srv/reports", source().translate(TABLE))) as handle:
+              report = handle.read()
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          TABLE = str.maketrans("|\\:", "/__", "?")
+          name = source().replace("/", "").translate(TABLE)
+          with open(os.path.join("/srv/reports", name)) as handle:
+              report = handle.read()
+      must_not_flow:
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          TABLE = str.maketrans("/\\:", "___")
+          with open(os.path.join("/srv/reports", source().translate(TABLE))) as handle:
+              report = handle.read()
+        - |
+          import os
+
+          from hunterkai_test import source
+
+          name = source().translate(str.maketrans({"/": "-", "\\": None, 58: "-"}))
+          with open(os.path.join("/srv/reports", name)) as handle:
+              report = handle.read()
+
+# Calls that give a part of a text, or the text: a name stays without separators through them.
+text_parts:
+  - id: py.builtins.str-part
+    paths: ["**.{strip,lstrip,rstrip,lower,upper,casefold,title,capitalize,swapcase,removeprefix,removesuffix}"]
+    text: receiver
+    note: >-
+      The result is made of the characters of the string; a change of case gives no separator
+      and no dot.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        with open(os.path.join("/srv/reports", source().strip("./"))) as handle:
+            report = handle.read()
+      must_not_flow: |
+        import os
+        import re
+
+        from hunterkai_test import source
+
+        name = re.sub(r"[^\w.-]", "_", source()).strip("._").lower()
+        with open(os.path.join("/srv/reports", name)) as handle:
+            report = handle.read()
+
+  - id: py.builtins.str-of
+    paths: [str, builtins.str]
+    text: 0
+    whole: true
+    note: >-
+      str(text) is the text, and str(path) the text of a path. With an encoding, str(data, code)
+      decodes.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        with open(str(os.path.join("/srv/reports", source()))) as handle:
+            report = handle.read()
+      must_not_flow: |
+        import re
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        name = str(re.sub(r"[^\w.-]", "_", source()))
+        with open(str(Path("/srv/reports") / name)) as handle:
+            report = handle.read()
+
+flow_rules:
+  - {id: py.code-injection, held_for_review: through-functions}
+  - {id: py.command-injection, held_for_review: through-functions}
+  - {id: py.mass-assignment, held_for_review: true}
+  - {id: py.open-redirect, held_for_review: true}
+  - {id: py.path-traversal, held_for_review: true}
+  - {id: py.redos, held_for_review: through-functions}
+  - {id: py.sql-injection, held_for_review: through-functions}
+  - {id: py.ssrf, held_for_review: true}

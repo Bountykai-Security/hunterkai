@@ -1,0 +1,22 @@
+module switch (switch.js)
+  binding route = Function { func: 1 }
+  f0 Module switch parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function switch:route parent=Some(0) class=None
+    param kind #0 Positional v0 ann=- default=None
+    param input #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:16
+    v1 = param#1 @2:22
+    v2 = const Str("none") @3:13
+    v3 = const Str("a") @5:10
+    v4 = const Str("b") @7:10
+    v5 = phi [v2, v1] @7:5
+    v6 = const Str("!") @8:19
+    v7 = concat [v5, "!"] @8:13
+    v8 = const Str("c") @10:10
+    v9 = const Str("d") @12:10
+    v10 = v1.trim @13:21
+    v11 = call#0 @13:21
+    v12 = phi [v7, v11, v2] @4:3
+    call#0 Plain `input.trim` callee=v10 recv=v1 args=[] -> v11 @13:21
+    return v1, v12

@@ -1,0 +1,56 @@
+# Misuse in configuration files (not code).
+version: 1
+description: Debug mode switched on in configuration files named for production.
+
+path_sets:
+  # Configuration files that are, by their name, for production.
+  production-config:
+    - "**/.env.prod"
+    - "**/.env.production"
+    - "**/*.prod.env"
+    - "**/*.production.env"
+    - "**/{prod,production}.{env,ini,cfg,conf,properties,toml,yaml,yml,json}"
+    - "**/{settings,config,application,app}.{prod,production}.{ini,cfg,conf,properties,toml,yaml,yml,json}"
+    - "**/{settings,config,application,app}-{prod,production}.{ini,cfg,conf,properties,toml,yaml,yml,json}"
+
+rules:
+  - id: config.debug-enabled
+    kind: config
+    class: misconfiguration
+    title: Debug mode enabled in production configuration
+    message: >-
+      This production configuration switches the framework's debug mode on. Debug modes show
+      error pages with source code, settings and request data, and some run an interactive
+      console that executes code for anyone who can open an error page. Keep debug off in
+      production and turn it on only in local configuration.
+    fix_note: debug-off-in-production
+    filters:
+      - Only configuration files whose name says they are for production (.env.production,
+        production.yaml, settings.prod.ini and similar).
+      - Only the framework debug switches DEBUG, FLASK_DEBUG, DJANGO_DEBUG and APP_DEBUG, set
+        to true, 1, yes or on.
+    files:
+      include: ["@production-config"]
+    entry:
+      key: '^(?i)(debug|flask_debug|django_debug|app_debug)$'
+      value: '^(?i)(true|1|yes|on)$'
+    tests:
+      path: deploy/.env.production
+      must_match:
+        - |
+          DATABASE_URL=${DATABASE_URL}
+          DEBUG=True
+        - path: config/production.yaml
+          code: |
+            app:
+              debug: true
+      must_not_match:
+        - |
+          DEBUG=False
+          FLASK_DEBUG=0
+        - path: .env
+          code: |
+            DEBUG=True
+        - path: config/development.yaml
+          code: |
+            debug: true

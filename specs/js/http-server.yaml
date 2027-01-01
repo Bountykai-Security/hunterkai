@@ -1,0 +1,177 @@
+# Node.js HTTP servers: the request a handler registered with createServer receives, and the
+# response it writes. See core.yaml for the conventions shared by every pack.
+#
+# The handler gets an http.IncomingMessage and an http.ServerResponse. Frameworks built on top
+# (Express) have their own packs; this one covers handlers written against the core modules.
+pack: js/http-server
+family: js
+version: 1
+description: >-
+  Request handlers of http, https and http2 createServer: the request target and headers as
+  sources, and the response body, the Location header and writeHead headers as sinks.
+models: [node-http-server]
+detect: [http, https, http2]
+
+types:
+  - id: js.http-server.type.server
+    paths: ["{http,https}.createServer()", "http2.{createServer(),createSecureServer()}"]
+    type: http.Server
+
+callbacks:
+  - id: js.http-server.request-handler
+    paths: ["{http,https}.createServer", "http2.{createServer,createSecureServer}"]
+    callbacks_from: 0
+    params:
+      - index: 0
+        type: http.IncomingMessage
+      - index: 1
+        type: http.ServerResponse
+    note: createServer([options], handler); the handler receives the request and the response.
+
+sources:
+  - id: js.http-server.request
+    paths: [http.IncomingMessage.url]
+    texts: [http.IncomingMessage.url]
+    note: The request target (path and query string).
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { sink } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          sink(new URL(req.url, "http://localhost").searchParams.get("q"));
+          res.end();
+        });
+      must_not_flow: |
+        const http = require("http");
+        const { sink } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          sink(req.httpVersion);
+          res.end();
+        });
+
+  - id: js.http-server.request-headers
+    paths: ["http.IncomingMessage.{headers,headersDistinct,rawHeaders,trailers,rawTrailers}"]
+    texts: ["http.IncomingMessage.{rawHeaders,rawTrailers}"]
+    named_texts: ["http.IncomingMessage.{headers,headersDistinct,trailers}"]
+    except_classes: [open-redirect]
+    note: >-
+      The headers the client sent. They choose no open redirect: a page of another site cannot
+      make a visitor's browser send a header, the Referer names the page the visitor came from,
+      and Host is the site already asked.
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { sink } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          sink(req.headers["x-callback"]);
+          res.end();
+        });
+      must_not_flow: |
+        const http = require("http");
+        http.createServer((req, res) => {
+          res.setHeader("Location", req.headers.referer || "/");
+          res.statusCode = 303;
+          res.end();
+        });
+
+sinks:
+  - id: js.http-server.response-body
+    paths: ["http.ServerResponse.{write,end}"]
+    class: xss-reflected
+    args: [0]
+    position: html
+    fix_note: xss-escape-output
+    note: >-
+      The body the handler writes. A browser renders it as HTML when the handler declares an
+      HTML content type or none it trusts.
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.writeHead(200, { "Content-Type": "text/html" });
+          res.end("<p>" + source() + "</p>");
+        });
+      must_not_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.writeHead(200, { "Content-Type": "text/html" });
+          res.end("<p>" + Number(source()) + "</p>");
+        });
+
+  - id: js.http-server.location-header
+    paths: ["http.ServerResponse.setHeader"]
+    class: open-redirect
+    args: [1]
+    position: redirect-host
+    when:
+      - arg: 0
+        equals: Location
+        ignore_case: true
+    fix_note: redirect-allowlist
+    note: The browser follows a Location header to the URL it holds.
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.statusCode = 302;
+          res.setHeader("location", source());
+          res.end();
+        });
+      must_not_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.setHeader("X-Request-Id", source());
+          res.end();
+        });
+
+  - id: js.http-server.write-head-location
+    paths: ["http.ServerResponse.writeHead"]
+    class: open-redirect
+    args: [1, 2]
+    field: Location
+    position: redirect-host
+    fix_note: redirect-allowlist
+    note: writeHead(status, [message], headers) with a Location header.
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.writeHead(302, { Location: source() });
+          res.end();
+        });
+      must_not_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.writeHead(302, { Location: "/welcome?next=" + encodeURIComponent(source()) });
+          res.end();
+        });
+
+  - id: js.http-server.write-head-location-lowercase
+    paths: ["http.ServerResponse.writeHead"]
+    class: open-redirect
+    args: [1, 2]
+    field: location
+    position: redirect-host
+    fix_note: redirect-allowlist
+    note: The same header written in lower case; header names are case-insensitive.
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.writeHead(301, "Moved", { location: source() });
+          res.end();
+        });
+      must_not_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        http.createServer((req, res) => {
+          res.writeHead(200, { "content-language": source() });
+          res.end();
+        });

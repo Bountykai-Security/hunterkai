@@ -1,0 +1,41 @@
+module annotated_aliases (annotated_aliases.py)
+  import#0 Member local=Annotated module=typing member=Annotated in f0
+  import#1 Member local=Depends module=fastapi member=Depends in f0
+  import#2 Member local=Query module=fastapi member=Query in f0
+  import#3 Member local=Session module=db member=Session in f0
+  import#4 Member local=get_session module=db member=get_session in f0
+  binding Annotated = Import { import: 0 }
+  binding Depends = Import { import: 1 }
+  binding Query = Import { import: 2 }
+  binding Session = Import { import: 3 }
+  binding get_session = Import { import: 4 }
+  binding SessionDep = Value { value: 7 }
+  binding Limit = Value { value: 8 }
+  binding first = Value { value: 10 }
+  binding handler = Function { func: 1 }
+  f0 Module annotated_aliases parent=None class=None
+    v0 = import#0 @1:20
+    v1 = import#1 @3:21
+    v2 = import#2 @3:30
+    v3 = import#3 @5:17
+    v4 = import#4 @5:26
+    v5 = call#0 @7:33
+    v6 = Tuple {v3, v5} @7:14
+    v7 = v0[v6] @7:14
+    v8 = unknown type alias @8:1
+    v9 = global rows @9:9
+    v10 = v9.0 @9:9
+    v11 = const Str("") @12:72
+    v12 = func f1 @12:1
+    call#0 Plain `Depends` callee=v1 recv=- args=[v4] -> v5 @7:33
+    type-alias SessionDep v7 ann=Session meta=[Depends()]
+    type-alias Limit v8 ann=int meta=[Query()]
+  f1 Function annotated_aliases.handler parent=Some(0) class=None
+    param db #0 Positional v0 ann=SessionDep default=None
+    param limit #1 Positional v1 ann=Limit default=None
+    param q #2 Positional v2 ann=str meta=[Query()] default=Some(11)
+    v0 = param#0 @12:13
+    v1 = param#1 @12:29
+    v2 = param#2 @12:43
+    return v0
+  unsupported type_alias_statement @8:1

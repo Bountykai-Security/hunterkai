@@ -1,0 +1,11 @@
+{
+  "port": 8080,
+  "commit": "ba8d17fc48d30e001ee055fd65e2b9a965a9c2530f8e90b28e4e32a25175b3c7",
+  "fileHashes": {
+    "start.js": "52b59ef956e5b13ade8f7a13e9761a3de79d3cf7c043ec2ef1cf13e32911c900",
+    "forms.js": "b873f4f2988b9f6339cdce5b7cbcef662cc8ab39d55f740c7acf30d4cd96f117",
+    "glaze.css": "b6094b9d6cff8eb2048978037471bef7e3ca42546962a9c6a0b4bbbd530cbf83",
+    "logo.svg": "b86aca446d6692f434d7667896453764a1bd63beecf23ee3016614ea583095af",
+    "fonts.woff2": "25f36b60c399a4411b86f3404867985c82fde0ad64efbabd740dec9261610eb8"
+  }
+}

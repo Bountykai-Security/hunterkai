@@ -1,0 +1,15 @@
+module esm_default_expr (esm_default_expr.js)
+  export default = Value { value: 2 }
+  binding handler = Function { func: 1 }
+  f0 Module esm_default_expr parent=None class=None
+    v0 = func f1 @2:17
+    v1 = func f2 @3:34
+    v2 = Object {handler: v0, other: v1} @3:16
+  f1 Arrow esm_default_expr:handler parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:18
+    v1 = v0.body @2:26
+    return v1
+  f2 Arrow esm_default_expr:default.other parent=Some(0) class=None
+    v0 = const Num("1") @3:40
+    return v0

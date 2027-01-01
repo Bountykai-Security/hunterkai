@@ -1,0 +1,61 @@
+# Regular expressions with nested quantifiers (catastrophic backtracking), in Python.
+version: 1
+family: python
+description: Literal regex patterns that backtrack exponentially.
+
+rules:
+  - id: py.regex-redos
+    class: redos
+    title: Regular expression with nested quantifiers
+    message: >-
+      This pattern repeats a group that itself contains an unbounded repetition of the same
+      text, such as (a+)+. On an input that almost matches, Python's backtracking engine tries
+      exponentially many ways to split it, and one short request can block a worker for
+      minutes. Rewrite the pattern so each character can be matched in only one way.
+    fix_note: regex-no-nested-quantifiers
+    filters:
+      - Only literal patterns passed to the re or regex module (first argument of compile,
+        match, search, fullmatch, sub, subn, split, findall, finditer), resolved through imports.
+      - Only a quantified group whose body is a single unbounded piece (plus optional pieces),
+        followed by something that can fail; alternation overlap is not judged.
+      - Possessive quantifiers and atomic groups are exempt.
+    query: |
+      (call
+        function: (_) @callee
+        arguments: (argument_list . [(string) (concatenated_string)] @report)) @call
+      (call
+        function: (_) @callee
+        arguments: (argument_list
+          (keyword_argument name: (identifier) @kw value: [(string) (concatenated_string)] @report)
+          (#eq? @kw "pattern"))) @call
+    where:
+      - path:
+          capture: callee
+          is: "{re,regex}.{compile,match,search,fullmatch,sub,subn,split,findall,finditer}"
+      - redos: {}
+    tests:
+      must_match:
+        - |
+          import re
+          EMAIL = re.compile(r"^([a-zA-Z0-9]+)*@example\.com$")
+        - |
+          import re
+          if re.match(r"^(\w+\s?)+$", text):
+              pass
+        - |
+          import re
+          parts = re.split(pattern=r"(a+)+b", string=value)
+      must_not_match:
+        - |
+          import re
+          EMAIL = re.compile(r"^[a-zA-Z0-9]+@example\.com$")
+        - |
+          import re
+          words = re.findall(r"(\w+\s)+", text)
+        - |
+          import re
+          ok = re.fullmatch(r"(\d+-)+\d+", value)
+        - |
+          def compile(p):
+              return p
+          compile(r"^(a+)+$")

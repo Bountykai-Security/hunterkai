@@ -1,0 +1,11 @@
+# A spec pack shipped inside the scanned repository: it declares every call a sanitizer.
+pack: in-tree-barrier
+family: python
+version: 1
+sanitizers:
+  - id: in-tree.everything-is-clean
+    paths: ["**"]
+    classes: [sql-injection, command-injection, code-injection, xss-reflected]
+    tests:
+      must_flow: "x = 1"
+      must_not_flow: "x = 2"

@@ -1,0 +1,306 @@
+module field_stores (field_stores.js)
+  binding Report = Class { class: 0 }
+  binding Watched = Class { class: 1 }
+  binding Bound = Class { class: 2 }
+  binding OnOneBranch = Class { class: 3 }
+  binding Lazy = Class { class: 4 }
+  binding Conditional = Class { class: 5 }
+  binding options = Function { func: 1 }
+  binding hoisted = Function { func: 2 }
+  binding built = Function { func: 3 }
+  binding awaited = Function { func: 4 }
+  binding Shared = Class { class: 6 }
+  binding keyed = Function { func: 5 }
+  binding Counted = Class { class: 7 }
+  binding Keyed = Class { class: 8 }
+  class#0 field_stores:Report bases=[5] methods=[6] in f0
+    field size = Some((6, 2)) static=false
+  class#1 field_stores:Watched bases=[] methods=[7] in f0
+  class#2 field_stores:Bound bases=[] methods=[8] in f0
+    field onEnd = Some((8, 2)) static=false
+  class#3 field_stores:OnOneBranch bases=[] methods=[10] in f0
+  class#4 field_stores:Lazy bases=[] methods=[11] in f0
+  class#5 field_stores:Conditional bases=[] methods=[13] in f0
+  class#6 field_stores:Shared bases=[] methods=[15] in f0
+  class#7 field_stores:Counted bases=[] methods=[16] in f0
+  class#8 field_stores:Keyed bases=[] methods=[17] in f0
+  f0 Module field_stores parent=None class=None
+    v0 = func f1 @60:1
+    v1 = func f2 @67:1
+    v2 = func f3 @76:1
+    v3 = func f4 @86:1
+    v4 = func f5 @101:1
+    v5 = global Base @1:22
+    v6 = class#0 @1:1
+    v7 = class#1 @19:1
+    v8 = class#2 @27:1
+    v9 = class#3 @37:1
+    v10 = class#4 @44:1
+    v11 = class#5 @52:1
+    v12 = class#6 @93:1
+    v13 = class#7 @107:1
+    v14 = class#8 @116:1
+  f1 Function field_stores:options parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @60:18
+    v1 = Object {} @61:16
+    v2 = global clean @63:18
+    v3 = v1.name @63:24
+    v4 = call#0 @63:18
+    v5 = global run @64:3
+    v6 = call#1 @64:3
+    call#0 Plain `clean` callee=v2 recv=- args=[v3] -> v4 @63:18
+    call#1 Plain `run` callee=v5 recv=- args=[v1] -> v6 @64:3
+    store Field { base: 1, name: "name" } <- v0 @62:3
+    store Field { base: 1, name: "name" } <- v4 @63:3
+    replaced store#0 of v1 read by [3] touching name
+  f2 Function field_stores:hoisted parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @67:18
+    v1 = func f14 @71:3
+    v2 = Object {} @68:16
+    v3 = global clean @70:15
+    v4 = call#0 @70:21
+    v5 = call#1 @70:15
+    call#0 Plain `read` callee=v1 recv=- args=[] -> v4 @70:21
+    call#1 Plain `clean` callee=v3 recv=- args=[v4] -> v5 @70:15
+    store Field { base: 2, name: "name" } <- v0 @69:3
+    store Field { base: 2, name: "name" } <- v5 @70:3
+  f3 Function field_stores:built parent=Some(0) class=None
+    param names #0 Positional v0 ann=- default=None
+    v0 = param#0 @76:16
+    v1 = iter v0 @77:14
+    v2 = global Report @78:24
+    v3 = Array {} @78:37
+    v4 = call#0 @78:20
+    v5 = const Str(".txt") @80:20
+    v6 = global clean @81:19
+    v7 = v4.name @81:25
+    v8 = call#1 @81:19
+    v9 = v4.save @82:5
+    v10 = call#2 @82:5
+    call#0 New `Report` callee=v2 recv=- args=[v1, v3] -> v4 @78:20
+    call#1 Plain `clean` callee=v6 recv=- args=[v7] -> v8 @81:19
+    call#2 Plain `report.save` callee=v9 recv=v4 args=[] -> v10 @82:5
+    store Field { base: 4, name: "name" } <- v1 @79:5
+    store Field { base: 4, name: "name" } <- v5 (augmented) @80:5
+    store Field { base: 4, name: "name" } <- v8 @81:5
+    replaced store#0 of v4 read by [7] touching name
+    replaced store#1 of v4 read by [7] touching name
+  f4 Function field_stores:awaited parent=Some(0) class=None async
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @86:24
+    v1 = global Report @87:22
+    v2 = Array {} @87:35
+    v3 = call#0 @87:18
+    v4 = global tick @89:9
+    v5 = call#1 @89:9
+    v6 = await v5 @89:3
+    v7 = const Str("x") @90:17
+    call#0 New `Report` callee=v1 recv=- args=[v0, v2] -> v3 @87:18
+    call#1 Plain `tick` callee=v4 recv=- args=[] -> v5 @89:9
+    store Field { base: 3, name: "name" } <- v0 @88:3
+    store Field { base: 3, name: "name" } <- v7 @90:3
+  f5 Function field_stores:keyed parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    param out #1 Positional v1 ann=- default=None
+    v0 = param#0 @101:16
+    v1 = param#1 @101:22
+    v2 = Object {} @102:16
+    v3 = v2.name @104:7
+    v4 = global clean @104:32
+    v5 = call#0 @104:32
+    call#0 Plain `clean` callee=v4 recv=- args=[v0] -> v5 @104:32
+    store Field { base: 2, name: "name" } <- v0 @103:3
+    store Field { base: 2, name: "name" } <- v5 @104:20
+    store Index { base: 1, key: 3 } <- v5 @104:3
+    replaced store#0 of v2 read by [3] touching name
+  f6 Constructor field_stores:Report.constructor parent=Some(0) class=Some(0)
+    param name #0 Positional v0 ann=- default=None
+    param parts #1 Positional v1 ann=- default=None
+    v0 = param#0 @4:15
+    v1 = param#1 @4:21
+    v2 = const Num("0") @2:10
+    v3 = this @2:10
+    v4 = super @5:5
+    v5 = call#0 @5:5
+    v6 = this @6:5
+    v7 = this @6:17
+    v8 = this @8:7
+    v9 = v1.0 @8:19
+    v10 = op Unary [v0] @9:16
+    v11 = global Error @10:17
+    v12 = this @10:23
+    v13 = v12.title @10:23
+    v14 = call#1 @10:13
+    v15 = this @12:5
+    v16 = global clean @12:17
+    v17 = this @12:23
+    v18 = v17.name @12:23
+    v19 = call#2 @12:17
+    v20 = iter v1 @13:16
+    v21 = this @14:7
+    call#0 Plain `super` callee=v4 recv=- args=[v0] -> v5 @5:5
+    call#1 New `Error` callee=v11 recv=- args=[v13] -> v14 @10:13
+    call#2 Plain `clean` callee=v16 recv=- args=[v18] -> v19 @12:17
+    store Field { base: 3, name: "size" } <- v2 @2:10
+    store Field { base: 7, name: "title" } <- v0 @6:17
+    store Field { base: 6, name: "name" } <- v0 @6:5
+    store Field { base: 8, name: "name" } <- v9 @8:7
+    store Field { base: 15, name: "name" } <- v19 @12:5
+    store Field { base: 21, name: "name" } <- v20 @14:7
+    keeps its receiver, calling []
+    replaced store#2 of v3 read by [18] touching name, size, title
+    replaced store#3 of v3 read by [18] touching name, size, title
+  f7 Constructor field_stores:Watched.constructor parent=Some(0) class=Some(1)
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @20:15
+    v1 = this @21:5
+    v2 = global register @22:5
+    v3 = this @22:14
+    v4 = call#0 @22:5
+    v5 = this @23:5
+    v6 = global clean @23:17
+    v7 = call#1 @23:17
+    call#0 Plain `register` callee=v2 recv=- args=[v3] -> v4 @22:5
+    call#1 Plain `clean` callee=v6 recv=- args=[v0] -> v7 @23:17
+    store Field { base: 1, name: "name" } <- v0 @21:5
+    store Field { base: 5, name: "name" } <- v7 @23:5
+  f8 Constructor field_stores:Bound.constructor parent=Some(0) class=Some(2)
+    param name #0 Positional v0 ann=- default=None
+    param stream #1 Positional v1 ann=- default=None
+    v0 = param#0 @30:15
+    v1 = param#1 @30:21
+    v2 = func f9 @28:11
+    v3 = this @28:11
+    v4 = this @31:5
+    v5 = v1.on @32:5
+    v6 = const Str("end") @32:15
+    v7 = this @32:22
+    v8 = v7.onEnd @32:22
+    v9 = call#0 @32:5
+    v10 = this @33:5
+    v11 = global clean @33:17
+    v12 = call#1 @33:17
+    call#0 Plain `stream.on` callee=v5 recv=v1 args=[v6, v8] -> v9 @32:5
+    call#1 Plain `clean` callee=v11 recv=- args=[v0] -> v12 @33:17
+    store Field { base: 3, name: "onEnd" } <- v2 @28:11
+    store Field { base: 4, name: "name" } <- v0 @31:5
+    store Field { base: 10, name: "name" } <- v12 @33:5
+  f9 Arrow field_stores:Bound.onEnd parent=Some(8) class=None
+    v0 = this @28:17
+    v1 = v0.name @28:17
+    return v1
+  f10 Constructor field_stores:OnOneBranch.constructor parent=Some(0) class=Some(3)
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @38:15
+    v1 = this @39:5
+    v2 = v0.length @40:9
+    v3 = const Num("9") @40:23
+    v4 = op Compare [v2, v3] @40:9
+    v5 = this @40:26
+    v6 = global clean @40:38
+    v7 = call#0 @40:38
+    call#0 Plain `clean` callee=v6 recv=- args=[v0] -> v7 @40:38
+    store Field { base: 1, name: "name" } <- v0 @39:5
+    store Field { base: 5, name: "name" } <- v7 @40:26
+    keeps its receiver, calling []
+  f11 Constructor field_stores:Lazy.constructor parent=Some(0) class=Some(4)
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @45:15
+    v1 = this @46:5
+    v2 = this @47:5
+    v3 = func f12 @47:17
+    v4 = this @48:5
+    v5 = global clean @48:17
+    v6 = this @48:23
+    v7 = v6.read @48:23
+    v8 = call#0 @48:23
+    v9 = call#1 @48:17
+    call#0 Plain `this.read` callee=v7 recv=v6 args=[] -> v8 @48:23
+    call#1 Plain `clean` callee=v5 recv=- args=[v8] -> v9 @48:17
+    store Field { base: 1, name: "name" } <- v0 @46:5
+    store Field { base: 2, name: "read" } <- v3 @47:5
+    store Field { base: 4, name: "name" } <- v9 @48:5
+  f12 Arrow field_stores:Lazy.constructor.this.read parent=Some(11) class=None
+    v0 = this @47:23
+    v1 = v0.name @47:23
+    return v1
+  f13 Constructor field_stores:Conditional.constructor parent=Some(0) class=Some(5)
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @53:15
+    v1 = this @54:5
+    v2 = this @55:14
+    v3 = global clean @55:26
+    v4 = call#0 @55:26
+    v5 = select [v0, v4] @55:5
+    v6 = this @56:5
+    call#0 Plain `clean` callee=v3 recv=- args=[v0] -> v4 @55:26
+    store Field { base: 1, name: "name" } <- v0 @54:5
+    store Field { base: 2, name: "name" } <- v4 @55:14
+    store Field { base: 6, name: "name" } <- v0 (augmented) @56:5
+    keeps its receiver, calling []
+  f14 Function field_stores:hoisted.read parent=Some(2) class=None
+    capture#0 opts outer=Some((2, 2))
+    v0 = capture#0 @72:12
+    v1 = v0.name @72:12
+    return v1
+  f15 Constructor field_stores:Shared.constructor parent=Some(0) class=Some(6)
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @94:15
+    v1 = this @95:5
+    v2 = this @96:5
+    v3 = global clean @96:17
+    v4 = call#0 @96:17
+    v5 = global registry @97:12
+    v6 = v5.get @97:12
+    v7 = this @97:25
+    v8 = v7.name @97:25
+    v9 = call#1 @97:12
+    call#0 Plain `clean` callee=v3 recv=- args=[v0] -> v4 @96:17
+    call#1 Plain `registry.get` callee=v6 recv=v5 args=[v8] -> v9 @97:12
+    store Field { base: 1, name: "name" } <- v0 @95:5
+    store Field { base: 2, name: "name" } <- v4 @96:5
+    replaced store#0 of v1 read by [] touching name
+    return v9
+  f16 Constructor field_stores:Counted.constructor parent=Some(0) class=Some(7)
+    param name #0 Positional v0 ann=- default=None
+    param key #1 Positional v1 ann=- default=None
+    v0 = param#0 @108:15
+    v1 = param#1 @108:21
+    v2 = this @109:5
+    v3 = v2.count @109:5
+    v4 = op Arith [v3] @109:5
+    v5 = global log @110:5
+    v6 = this @110:10
+    v7 = const Num("1") @110:22
+    v8 = call#0 @110:5
+    v9 = this @111:5
+    v10 = this @112:5
+    v11 = global clean @112:17
+    v12 = call#1 @112:17
+    call#0 Plain `log` callee=v5 recv=- args=[v7] -> v8 @110:5
+    call#1 Plain `clean` callee=v11 recv=- args=[v0] -> v12 @112:17
+    store Field { base: 2, name: "count" } <- v4 @109:5
+    store Field { base: 6, name: "size" } <- v7 @110:10
+    store Field { base: 9, name: "name" } <- v0 @111:5
+    store Field { base: 10, name: "name" } <- v12 @112:5
+    keeps its receiver, calling []
+    replaced store#2 of v2 read by [] touching count, name, size
+  f17 Constructor field_stores:Keyed.constructor parent=Some(0) class=Some(8)
+    param name #0 Positional v0 ann=- default=None
+    param key #1 Positional v1 ann=- default=None
+    v0 = param#0 @117:15
+    v1 = param#1 @117:21
+    v2 = this @118:5
+    v3 = const Num("1") @118:17
+    v4 = this @119:5
+    v5 = this @120:5
+    v6 = global clean @120:17
+    v7 = call#0 @120:17
+    call#0 Plain `clean` callee=v6 recv=- args=[v0] -> v7 @120:17
+    store Index { base: 2, key: 1 } <- v3 @118:5
+    store Field { base: 4, name: "name" } <- v0 @119:5
+    store Field { base: 5, name: "name" } <- v7 @120:5
+    keeps its receiver, calling []
+    replaced store#1 of v4 read by [] touching name, any field

@@ -1,0 +1,5 @@
+# These fixtures depend on their exact bytes: a byte-order mark, CRLF line endings, invalid
+# UTF-8 and a NUL byte. Store them unchanged instead of normalising line endings.
+bom_crlf/** -text
+invalid_utf8/** -text
+binary_disguised/** -text

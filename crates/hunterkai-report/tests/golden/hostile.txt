@@ -1,0 +1,26 @@
+HunterKai 0.1.0 · demo-repo · scan 20261111T100000Z-0a1b2c3d · offline · 12.3 s
+
+Misuse present (2)
+  A risky call or setting. HunterKai does not claim that it can be exploited.
+  HK-0003  [high] Hard-coded secret: a credential is written in the source
+           config/keys.py:7
+           masked value: hunt…(45 chars, #62b760d4)
+           fix: hardcoded-secret
+  HK-0001  [medium] Debug mode enabled in production code
+           src/app/settings.py:3  in app.settings
+           │ DEBUG = True  # ```fence```
+           │ print('```')
+           fix: misconfiguration
+
+Candidates, not yet judged (1)
+  A path from outside data to a dangerous call: a place to check, not a proved bug.
+  HunterKai applies the sanitizers it knows. It does not yet evaluate most checks in your code, so a candidate may already be protected.
+  HK-0002  [critical] SQL injection: request data reaches a query
+           packages/@org/team/src/db.js:20  in runQuery, data enters at src/\x1b[31mred\x1b[0m\x1b]8;;https://example.invalid\x07link\x1b]8;;\x07.js:4
+           │ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [10485280 more characters]
+           fix: sql-injection
+
+Not listed: 1 Plausible, 1 Assist pointer. --show all lists every finding.
+
+Coverage: analysed 6 of 131 files (1 partially); 1 crashed; 1 capped by a work bound; 122 skipped: top rules vendored or installed dependency (120), binary (1), minified (1); 1 present but not analysed.
+Precision: unmeasured, so expect false alarms. Let your coding agent check each finding first: `hunterkai handover`

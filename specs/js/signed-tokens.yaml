@@ -1,0 +1,208 @@
+# Signed tokens: jsonwebtoken and jose. See core.yaml for the conventions shared by every pack.
+#
+# A signature says who signed a token, and not who wrote the text in it: a name that somebody
+# chose at sign-up, a profile at an identity provider or the content of a link comes back as it
+# was given. So nothing is decided about the claims of a token whose signature is checked. What
+# decode() reads out of a token is what the client wrote, and so are the claims that a key of the
+# client's own signs.
+pack: js/signed-tokens
+family: js
+version: 1
+description: >-
+  Signed tokens (jsonwebtoken, jose): the claims of an unchecked token are what the client wrote,
+  and those of a checked one what somebody gave the server to sign.
+models: [jsonwebtoken, jose]
+detect: [jsonwebtoken, jose]
+
+callbacks:
+  - id: js.signed-tokens.key-function
+    paths: ["jose.{jwtVerify,compactVerify}"]
+    callbacks: [1]
+    params: []
+    param_flows:
+      - {from: 0, to: 0}
+      - {from: 0, to: 1}
+    parses: true
+    returns_result: true
+    note: >-
+      jose calls a key that is a function as key(protectedHeader, token), before it checks the
+      signature, and checks with what the function returns. A key out of the header is the client's,
+      who can sign any claims with it.
+    tests:
+      must_flow: |
+        import { importJWK, jwtVerify } from "jose";
+        import { source, sink } from "hunterkai_test";
+        export async function run() {
+          const { payload } = await jwtVerify(source(), (header) => importJWK(header.jwk));
+          sink(payload.expression);
+        }
+      must_not_flow: |
+        import { jwtVerify } from "jose";
+        import { source, sink } from "hunterkai_test";
+        const KEYS = { primary: process.env.PRIMARY_KEY };
+        export async function run() {
+          const { payload } = await jwtVerify(source(), (header) => KEYS[header.kid]);
+          sink(Number(payload.count));
+        }
+
+propagators:
+  - id: js.signed-tokens.claims
+    paths:
+      - "jsonwebtoken.{decode,verify}"
+      - "jsonwebtoken.default.{decode,verify}"
+      - "jose.{decodeJwt,decodeProtectedHeader,jwtVerify,compactVerify}"
+      - "jose.UnsecuredJWT.decode"
+    from: [0]
+    parses: ["jsonwebtoken.**", "jose.**"]
+    note: >-
+      The claims or the header inside a token, as they are in it: decode() checks nothing, and
+      jsonwebtoken before 9.0 accepts an unsigned token where verify() is given no key.
+    tests:
+      must_flow:
+        - |
+          const jwt = require("jsonwebtoken");
+          const { source, sink } = require("hunterkai_test");
+          const claims = jwt.decode(source());
+          sink(claims.expression);
+        - |
+          import { decodeJwt } from "jose";
+          import { source, sink } from "hunterkai_test";
+          sink(decodeJwt(source()).expression);
+        - |
+          const jwt = require("jsonwebtoken");
+          const { source, sink } = require("hunterkai_test");
+          const claims = jwt.verify(source(), null, { algorithms: ["none"] });
+          sink(claims.expression);
+        - |
+          import { EmbeddedJWK, jwtVerify } from "jose";
+          import { source, sink } from "hunterkai_test";
+          export async function run() {
+            const { payload } = await jwtVerify(source(), EmbeddedJWK);
+            sink(payload.expression);
+          }
+      must_not_flow: |
+        const jwt = require("jsonwebtoken");
+        const { source, sink } = require("hunterkai_test");
+        const claims = jwt.decode(source());
+        sink(Number(claims.count));
+
+  - id: js.signed-tokens.checked-claims
+    paths:
+      - "jsonwebtoken.verify"
+      - "jsonwebtoken.default.verify"
+      - "jose.{jwtVerify,compactVerify}"
+    from: [1]
+    parses: ["jsonwebtoken.**", "jose.**"]
+    when:
+      - arg: 1
+        absent: false
+    # EmbeddedJWK takes the key out of the token itself.
+    unless:
+      - arg: 1
+        is_empty: true
+      - arg: 1
+        path: jose.EmbeddedJWK
+    instead_of: [js.signed-tokens.claims]
+    note: >-
+      verify(token, key) and jwtVerify(token, key) fail unless the key fits the signature. A key
+      that comes from the request itself lets the client sign what it likes.
+    tests:
+      must_flow: |
+        const jwt = require("jsonwebtoken");
+        const { source, sink } = require("hunterkai_test");
+        const token = source();
+        const { header } = jwt.decode(token, { complete: true });
+        const claims = jwt.verify(token, header.jwk);
+        sink(claims.expression);
+      must_not_flow: |
+        const jwt = require("jsonwebtoken");
+        const { source, sink } = require("hunterkai_test");
+        const KEYS = { primary: process.env.PRIMARY_KEY, spare: process.env.SPARE_KEY };
+        const token = source();
+        const { header } = jwt.decode(token, { complete: true });
+        const claims = jwt.verify(token, KEYS[header.kid]);
+        sink(Number(claims.count));
+
+  - id: js.signed-tokens.signed-content
+    paths:
+      - "jsonwebtoken.verify"
+      - "jsonwebtoken.default.verify"
+      - "jose.{jwtVerify,compactVerify}"
+    from: [0]
+    parses: ["jsonwebtoken.**", "jose.**"]
+    when:
+      - arg: 1
+        absent: false
+    unless:
+      - arg: 1
+        is_empty: true
+      - arg: 1
+        path: jose.EmbeddedJWK
+    instead_of: [js.signed-tokens.claims]
+    # The server signed it, and what it signed may be what somebody gave it before.
+    except_classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - mass-assignment
+      - data-exposure
+      - prototype-pollution
+      - redos
+      - file-upload
+      - actions-injection
+    note: >-
+      The claims of a checked token are what the server put into it. Whether the server or somebody
+      else wrote them is not known, so no class is decided, as for a call without a model.
+    tests:
+      must_flow:
+        - |
+          const jwt = require("jsonwebtoken");
+          const { source, sink } = require("hunterkai_test");
+          const claims = jwt.verify(source(), process.env.TOKEN_KEY, { algorithms: ["HS256"] });
+          sink(claims.expression);
+        - |
+          import { createRemoteJWKSet, jwtVerify } from "jose";
+          import { source, sink } from "hunterkai_test";
+          const keys = createRemoteJWKSet(new URL("https://login.example.com/jwks.json"));
+          export async function run() {
+            const { payload } = await jwtVerify(source(), keys, { audience: "harbour" });
+            sink(payload.expression);
+          }
+      must_not_flow: |
+        const jwt = require("jsonwebtoken");
+        const { source, sink } = require("hunterkai_test");
+        const claims = jwt.verify(source(), process.env.TOKEN_KEY, { algorithms: ["HS256"] });
+        sink(Number(claims.count));
+
+  - id: js.signed-tokens.key-import
+    paths: ["jose.{importJWK,importSPKI,importX509}"]
+    from: [0]
+    note: A key made of its written form. Whoever wrote that has the key.
+    tests:
+      must_flow: |
+        import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
+        import { source, sink } from "hunterkai_test";
+        export async function run() {
+          const token = source();
+          const key = await importJWK(decodeProtectedHeader(token).jwk);
+          const { payload } = await jwtVerify(token, key);
+          sink(payload.expression);
+        }
+      must_not_flow: |
+        import { importSPKI, jwtVerify } from "jose";
+        import { source, sink } from "hunterkai_test";
+        export async function run() {
+          const key = await importSPKI(process.env.TOKEN_KEY, "RS256");
+          const { payload } = await jwtVerify(source(), key);
+          sink(Number(payload.count));
+        }

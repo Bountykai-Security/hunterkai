@@ -1,0 +1,203 @@
+# Escaping and sanitizing libraries whose result is safe for a known set of classes.
+pack: js/sanitizers
+family: js
+version: 1
+description: >-
+  Escapers and sanitizers: HTML escaping (validator, escape-html, he), HTML sanitizing
+  (DOMPurify, xss, sanitize-html), SQL literal escaping (sqlstring and the mysql drivers),
+  shell quoting (shell-quote) and file-name cleaning (sanitize-filename). Each clears only the
+  classes whose dangerous characters it removes or encodes.
+models:
+  - validator
+  - escape-html
+  - he
+  - dompurify
+  - xss
+  - sanitize-html
+  - sqlstring
+  - shell-quote
+  - sanitize-filename
+detect:
+  - validator
+  - escape-html
+  - he
+  - dompurify
+  - isomorphic-dompurify
+  - xss
+  - sanitize-html
+  - sqlstring
+  - mysql
+  - mysql2
+  - shell-quote
+  - sanitize-filename
+
+types:
+  - id: js.sanitizers.dompurify-instance
+    paths: ["dompurify()"]
+    type: dompurify
+  - id: js.sanitizers.xss-filter
+    paths: ["xss.FilterXSS()"]
+    type: xss.FilterXSS
+
+sanitizers:
+  - id: js.sanitizers.validator-escape
+    paths: [validator.escape, validator/lib/escape]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: >-
+      Encodes & < > " ' / \ and the backtick. Safe in element text and quoted attributes; not
+      in a URL attribute (a javascript URL has none of those characters) or inside script.
+    tests:
+      must_flow: |
+        const validator = require("validator");
+        const { source, sink } = require("hunterkai_test");
+        const label = validator.escape(source());
+        sink("render(" + label + ")");
+      must_not_flow: |
+        const validator = require("validator");
+        const { source } = require("hunterkai_test");
+        const label = validator.escape(source());
+        document.getElementById("title").innerHTML = "<b>" + label + "</b>";
+
+  - id: js.sanitizers.escape-html
+    paths: [escape-html]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: Encodes & < > " and '. Not enough inside a URL attribute or a script block.
+    tests:
+      must_flow: |
+        const escapeHtml = require("escape-html");
+        const { source, sink } = require("hunterkai_test");
+        const text = escapeHtml(source());
+        sink("show(" + text + ")");
+      must_not_flow: |
+        const express = require("express");
+        const escapeHtml = require("escape-html");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/hello", (req, res) => {
+          res.send("<p>Hello " + escapeHtml(source()) + "</p>");
+        });
+
+  - id: js.sanitizers.he
+    paths: ["he.{encode,escape}"]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: he.escape encodes & < > " ' and the backtick; he.encode also encodes non-ASCII text.
+    tests:
+      must_flow: |
+        const he = require("he");
+        const { source, sink } = require("hunterkai_test");
+        const text = he.encode(source());
+        sink("note(" + text + ")");
+      must_not_flow: |
+        const he = require("he");
+        const { source } = require("hunterkai_test");
+        const text = he.escape(source());
+        document.querySelector("#note").innerHTML = "<i>" + text + "</i>";
+
+  - id: js.sanitizers.dompurify
+    paths: ["{dompurify,isomorphic-dompurify}.sanitize"]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: >-
+      Removes script, event handlers and javascript URLs from markup. Options that allow such
+      content (ADD_TAGS, ADD_ATTR) weaken it.
+    tests:
+      must_flow: |
+        import DOMPurify from "dompurify";
+        import { source, sink } from "hunterkai_test";
+        const clean = DOMPurify.sanitize(source());
+        sink("render(" + clean + ")");
+      must_not_flow: |
+        import DOMPurify from "dompurify";
+        import { source } from "hunterkai_test";
+        const clean = DOMPurify.sanitize(source());
+        document.getElementById("preview").innerHTML = clean;
+
+  - id: js.sanitizers.xss
+    paths: [xss, xss.filterXSS, xss.FilterXSS.process]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: The js-xss filter with its default allow-list.
+    tests:
+      must_flow: |
+        const xss = require("xss");
+        const { source, sink } = require("hunterkai_test");
+        const html = xss(source());
+        sink("render(" + html + ")");
+      must_not_flow: |
+        const xss = require("xss");
+        const { source } = require("hunterkai_test");
+        const html = xss(source());
+        document.body.insertAdjacentHTML("beforeend", html);
+
+  - id: js.sanitizers.sanitize-html
+    paths: [sanitize-html]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: Strips tags and attributes outside its allow-list, javascript URLs included.
+    tests:
+      must_flow: |
+        const sanitizeHtml = require("sanitize-html");
+        const { source, sink } = require("hunterkai_test");
+        const html = sanitizeHtml(source());
+        sink("render(" + html + ")");
+      must_not_flow: |
+        const express = require("express");
+        const sanitizeHtml = require("sanitize-html");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/bio", (req, res) => {
+          res.send("<section>" + sanitizeHtml(source()) + "</section>");
+        });
+
+  - id: js.sanitizers.sql-escape
+    paths:
+      - "sqlstring.{escape,escapeId}"
+      - "{mysql,mysql2}.{escape,escapeId}"
+      - "{mysql,mysql2,mysql2/promise}.{Connection,Pool}.{escape,escapeId}"
+    classes: [sql-injection]
+    note: >-
+      escape returns a complete quoted SQL literal and escapeId a quoted identifier; each is
+      safe only where the whole literal or identifier goes.
+    tests:
+      must_flow: |
+        const SqlString = require("sqlstring");
+        const { source, sink } = require("hunterkai_test");
+        const value = SqlString.escape(source());
+        sink("lookup(" + value + ")");
+      must_not_flow: |
+        const mysql = require("mysql");
+        const { source } = require("hunterkai_test");
+        const connection = mysql.createConnection({ host: "localhost", user: "app" });
+        const name = mysql.escape(source());
+        connection.query("SELECT * FROM users WHERE name = " + name, (err, rows) => console.log(rows));
+
+  - id: js.sanitizers.shell-quote
+    paths: [shell-quote.quote]
+    classes: [command-injection]
+    note: quote(args) joins an argument array into one string with every element shell-quoted.
+    tests:
+      must_flow: |
+        const { quote } = require("shell-quote");
+        const { source, sink } = require("hunterkai_test");
+        const line = quote(["grep", source()]);
+        sink("run(" + line + ")");
+      must_not_flow: |
+        const { exec } = require("child_process");
+        const { quote } = require("shell-quote");
+        const { source } = require("hunterkai_test");
+        exec("grep -rn " + quote([source()]) + " ./docs", (err, out) => console.log(out));
+
+  - id: js.sanitizers.sanitize-filename
+    paths: [sanitize-filename]
+    classes: [path-traversal]
+    note: Removes path separators, control characters and reserved names, leaving one file name.
+    tests:
+      must_flow: |
+        const sanitize = require("sanitize-filename");
+        const { source, sink } = require("hunterkai_test");
+        const name = sanitize(source());
+        sink("open(" + name + ")");
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const sanitize = require("sanitize-filename");
+        const { source } = require("hunterkai_test");
+        const name = sanitize(source());
+        fs.writeFileSync(path.join("/srv/uploads", name), "pending");

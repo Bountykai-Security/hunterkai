@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-30",
+  "currency": "USD",
+  "unit": "USD per million tokens",
+  "note": "List prices of each provider's own API on the date above; cache_write is the price of a 5-minute cache write. HunterKai warns when a table is 30 days old and refuses one that is 90 days old unless you allow it (--allow-stale-prices). To use other models or newer prices, write your own table in this format and run: hunterkai config set prices.file <absolute path>. cache_read and cache_write are optional; when one is missing, HunterKai books those tokens at an upper bound (the input price for reads, twice the input price for writes).",
+  "models": {
+    "anthropic/claude-fable-5-2": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.2,
+      "cache_write": 10
+    },
+    "anthropic/claude-opus-5-6": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+    },
+    "anthropic/claude-sonnet-5-6": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    },
+    "anthropic/claude-haiku-5-5": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01,
+      "cache_write": 0.125,
+      "long_context": {
+        "above_input_tokens": 100000,
+        "input": 0.5,
+        "output": 2.5,
+        "cache_read": 0.05,
+        "cache_write": 0.625
+      }
+    },
+    "anthropic/claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

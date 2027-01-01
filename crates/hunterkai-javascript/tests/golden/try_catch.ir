@@ -1,0 +1,43 @@
+module try_catch (try_catch.js)
+  binding parse = Function { func: 1 }
+  binding rethrow = Function { func: 2 }
+  f0 Module try_catch parent=None class=None
+    v0 = func f1 @3:1
+    v1 = func f2 @16:1
+  f1 Function try_catch:parse parent=Some(0) class=None
+    param text #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:16
+    v1 = const Null @4:14
+    v2 = global JSON @6:12
+    v3 = v2.parse @6:12
+    v4 = call#0 @6:12
+    v5 = v4.ok @7:10
+    v6 = op Unary [v5] @7:9
+    v7 = global Error @7:29
+    v8 = const Str("bad input: ") @7:35
+    v9 = concat ["bad input: ", v0] @7:35
+    v10 = call#1 @7:25
+    v11 = v4.value @8:12
+    v12 = phi [v1, v4, v11] @9:5
+    v13 = unknown caught exception @9:12
+    v14 = phi [v10, v13] @9:12
+    v15 = v14.message @9:14
+    v16 = global report @10:5
+    v17 = call#2 @10:5
+    v18 = phi [v11, v12] @5:3
+    v19 = global cleanup @12:5
+    v20 = call#3 @12:5
+    call#0 Plain `JSON.parse` callee=v3 recv=v2 args=[v0] -> v4 @6:12
+    call#1 New `Error` callee=v7 recv=- args=[v9] -> v10 @7:25
+    call#2 Plain `report` callee=v16 recv=- args=[v15, v12] -> v17 @10:5
+    call#3 Plain `cleanup` callee=v19 recv=- args=[v18] -> v20 @12:5
+    return v18
+  f2 Function try_catch:rethrow parent=Some(0) class=None
+    param f #0 Positional v0 ann=- default=None
+    v0 = param#0 @16:18
+    v1 = call#0 @18:12
+    v2 = unknown caught exception @19:12
+    call#0 Plain `f` callee=v0 recv=- args=[] -> v1 @18:12
+    return v1
+  unsupported catch_clause @9:12
+  unsupported catch_clause @19:12

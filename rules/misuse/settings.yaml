@@ -1,0 +1,324 @@
+# How code reads its configuration, and the names and values that say which environment it runs
+# in. The `switched` contexts of the rules read them to tell a check that one explicit setting
+# turns off from one that is off by default.
+#
+# Names are compared after normalisation to lower-case snake_case words, so `allowSelfSigned`
+# and `ALLOW_SELF_SIGNED` both read `allow_self_signed`. Every entry is true for any project: a
+# language's own functions, the common spellings of configuration readers, and ordinary words.
+version: 1
+description: Configuration readers, and the words for development and production environments.
+
+configuration:
+  # Objects that hold environment variables, as source text or API path.
+  environment: ["process.env", "import.meta.env", "Bun.env", "os.environ"]
+  # Objects of frameworks, by API path, that hold what the settings modules of the application
+  # say: what such a module gives a name is what is read here.
+  settings_modules:
+    python: ["django.conf.settings", "flask.current_app", "flask.Flask"]
+    javascript: ["@nestjs/config.ConfigService"]
+  # Packages of JavaScript that read the settings from files of the application, and how the paths
+  # of these files end.
+  settings_files:
+    config: [config/default, config/production]
+  # The member of a framework's application object that holds it, as `object_member`, wherever
+  # that object comes from (`from shop import app`, `request.app.config`).
+  settings_members: '^(current_)?app(lication)?_config$'
+  # Lists that hold the arguments of the command line.
+  arguments: ["process.argv", "sys.argv", "Deno.args", "Bun.argv"]
+  # Objects whose fields are settings.
+  objects: '(^|_)(config|configuration|configs|cfg|conf|setting|settings|option|options|opts|prefs|preferences|env|environment|flags|argv)$'
+  # Classes whose subclasses take their fields from the environment, by their last name: that of
+  # pydantic (https://docs.pydantic.dev/latest/concepts/pydantic_settings/). The name of the class
+  # itself says nothing: `class FetchOptions(BaseModel)` may be what a request brings.
+  settings_bases: '^base_settings$'
+  # Arguments with which such a class reads a field from a variable of another name. No file of
+  # variables can be asked for that field, so it is no setting.
+  other_names: '^(validation_alias|alias|env)$'
+  # Files that give a program its environment variables: `.env`, `relay.env` and their templates
+  # (`.env.example`, `env.sample`), the files of Docker Compose
+  # (https://docs.docker.com/compose/how-tos/environment-variables/), Dockerfiles, whose `ENV`
+  # stays set in the container (https://docs.docker.com/reference/dockerfile/#env), and the
+  # configuration of Fly.io (https://fly.io/docs/reference/configuration/).
+  environment_files: '(?i)(^|/)([^/]*\.env(rc|[._-][^/]*)?|env[._-](example|sample|template|dist|defaults?)|(docker-)?compose([._-][^/]*)?\.ya?ml|([^/]+\.)?(docker|container)file([._-][^/]*)?|fly([._-][^/]*)?\.toml)$'
+  # Objects whose fields are settings when the code shows that they hold the command line: a
+  # parser of it filled them, or the file declares the option. Any other `args` are the
+  # arguments of whoever calls.
+  argument_objects: '(^|_)args$'
+  argument_parsers: '(^|_)(parse_args|parse_known_args|parse_arguments|parse_options|parser|minimist|yargs|docopt|getopts?|argv|cli)(_|$)|^(arg|parse)$'
+  # Functions that take a setting's name (`getenv("NAME")`, `env("NAME")`, `config("NAME")`).
+  readers: '(^|_)(getenv|env)(_|$)|^(get_|read_|load_)?(bool_|boolean_|str_|string_|int_)?(config|configuration|setting|option|flag|feature_flag)(_value|_flag|_bool|_boolean|_enabled)?$'
+  # Methods that take one (`config.get("name")`, `env.bool("NAME")`, `parser.getboolean(...)`).
+  getters: '^(get|pop|getboolean|getint|bool|boolean|str|string|int|value|opt|option|setting)$|^get_(item|value|setting|option|config|bool|boolean|str|string|int|number|optional|or_throw|or_default)$'
+  # The readers and getters that give nothing for a setting nobody set. The others fail.
+  optional_readers: '^get(_|$)|(^|_)getenv(_|$)|(^|_)get_env(_|$)'
+  # Calls that store a value under a name (`environ.setdefault("NAME", "1")`).
+  setters: '^(set|setdefault|setattr|setenv|putenv|put|default|set_default|set_item|set_env|set_option|set_value)$'
+  # Calls that declare a command-line option.
+  declarations: '^(add_argument|add_option|option|argument|required_option|add_flag|flag)$'
+  # Arguments of such a declaration that say what the option is when it is not given.
+  flags:
+    - { argument: action, value: store_true, absent: false }
+    - { argument: action, value: store_false, absent: true }
+    - { argument: is_flag, value: true, absent: false }
+  # Calls that carry the default of the parameter or field they are given to.
+  defaults: '^(option|argument|field|default)$'
+  # Functions that read a boolean out of a string.
+  parsers: '(^|_)(strtobool|str2bool|str_to_bool|string_to_bool|string_to_boolean|to_bool|to_boolean|parse_bool|parse_boolean|as_bool|asbool|as_boolean|is_true|is_truthy|truthy|boolify)$'
+  # Functions that read an attribute by its name.
+  attribute_readers: '^getattr$'
+  # Functions and methods that ask whether a setting is there at all.
+  presence: '^(hasattr|has|has_own|has_own_property|has_key)$'
+  # Request data is never a setting: whoever sends the request chooses it.
+  requests: '^(req|request|http_request|body|headers|cookies|cookie|form|form_data|files|query_string_parameters|path_params|request_body|request_data|validated_data|cleaned_data|reqparse|request_parser)$'
+  # Names of a part of a request or of any other URL or message: request data unless the code
+  # shows where it comes from (`new URL(databaseUrl).searchParams`).
+  request_parts: '^(query|query_params|query_string|search_params|url_params|payload|event|input|message|msg|data)$'
+  # Decorators whose function takes its parameters from a request or another caller outside the
+  # program.
+  handlers: '^(route|get|post|put|patch|delete|head|options|trace|api_route|websocket|websocket_route|api_view|action|endpoint|view|expose|tool|query|mutation|subscription|resolver|on|once|event|on_event|on_message|listen|listener|subscribe|subscriber|consumer)$'
+  # A directive that lets the clients of an application call the functions below it.
+  remote_directives: ["use server"]
+  # A function that answers a query takes the parent object first, then what the client asks
+  # with (`(_, args) => ...`); in Python that follows the context (`def mutate(root, info, url)`).
+  query_parents: '^(|parent|root|obj)$'
+  query_context: '^info$'
+  # Functions that call the function they are handed with every message or event, as written.
+  listeners: [on, once, addListener, addEventListener, add_listener, add_event_listener, subscribe, consume]
+  # Functions that call the one they are handed with the elements of what they belong to or are
+  # given, or with the result of a promise. Any other one passes what arrives there.
+  iterations: '^(map|for_each|filter|some|every|find|find_index|find_last|flat_map|reduce|reduce_right|sort|sorted|max|min|any|all|then)$'
+  # HTTP clients, as `function` or `object_method`, and the methods that give the body of an
+  # answer or the next message: another machine wrote what they give.
+  clients: '^((window|global_this)_)?fetch$|^(axios|got|ky|needle|superagent|requests|httpx)(_(get|post|put|patch|delete|head|options|request))?$|(^|_)urlopen$'
+  bodies: '^(json|receive_json|receive_text|receive_bytes|receive|recv)$'
+  # Objects that tell what the other side of a connection showed, or what went wrong. A state
+  # read from one (`cert.selfSigned`, `error.untrusted`) is no choice of anybody who runs the
+  # program; what to do about it (`peer.allowSelfSigned`) is.
+  facts: '(^|_)(cert|certs|certificate|certificates|peer|socket|error|errors|err|exception|exc|response|resp|res|reply|answer|result|results|probe|status|cause|reason)(_|$)'
+  states: '^((is|was|has|cert|certificate|chain|peer|server|host|issuer|connection|tls|ssl)_)*(insecure|unsafe|unverified|untrusted|self_signed|selfsigned)$'
+  # Conversions of the language itself: functions by their text, methods without arguments.
+  conversions:
+    truth: [bool, Boolean]
+    number: [int, Number, parseInt, Number.parseInt]
+    text: [str, String]
+    json: [JSON.parse, json.loads]
+    lower: [lower, casefold, toLowerCase, toLocaleLowerCase]
+    upper: [upper, toUpperCase, toLocaleUpperCase]
+    trim: [strip, trim]
+    contains: [includes]
+    begins: [startswith, startsWith]
+    # One object made of several, where a later one replaces what an earlier one holds.
+    merge: [Object.assign, dict]
+  # Settings that say which environment, host or scheme the code runs with.
+  environment_names: '(^|_)(env|environment|stage|deployment|mode|profile|host|hostname|host_name|domain|netloc|server_name|scheme|protocol|proto|address|addr|ip)$'
+  # Their values on a developer's machine or in a test run (raw strings). A listening address
+  # such as 0.0.0.0 says nothing about it.
+  development_values: '(?i)^(localhost|127\.0\.0\.1|::1|\[::1\]|http|http:|http://|dev|devel|develop|development|local|test|tests|testing|ci|debug)$'
+  # How a connection to a database is secured, as the parameter of its address says
+  # (`postgres://db.example/shop?sslmode=no-verify`).
+  connection_modes: '^(ssl|tls)_?mode$'
+  # Settings that say how a connection is protected, and the words for a mode of it in which
+  # nobody checks who is at the other end: `allow`, `prefer` and `require` of PostgreSQL
+  # (https://www.postgresql.org/docs/current/libpq-ssl.html), `PREFERRED` and `REQUIRED` of MySQL
+  # (https://dev.mysql.com/doc/refman/8.4/en/connection-options.html), and the plain words for
+  # one that only encrypts, that need not do even that, or that takes what it is shown.
+  # A context that is strict otherwise counts as kept on only when such a setting is compared with
+  # such a word, and its default in the same file is another one: a setting that is there, or on, in
+  # every installation (`DATABASE_URL`, `use_tls`) turns the check off for all of them.
+  protections: '(^|_)(ssl|tls|cert|certs|certificate|certificates|verify|verification)(_|$)|(^|_)(ssl|tls)mode(_|$)'
+  unchecked_modes: '^(allow|prefer|preferred|require|required|encrypt|encrypted|encryption|none|optional|relaxed|permissive)(_only)?$'
+  # The computer the code runs on, as the host of an address: the loopback names and addresses,
+  # and the names under which a container runtime gives a container the computer it runs on.
+  local_hosts: "@this-computer"
+  # Their values in production.
+  production_values: '(?i)^(prod|prd|production|live|release)$'
+  # Flags that are on in development only, and in production only.
+  development_flags: '^(is_|in_|use_|app_|django_|flask_)?(debug|dev|devel|develop|development|local|localhost|test|testing|ci)(_mode|_env|_environment|_server|_build|_only)?$'
+  production_flags: '^(is_|in_|on_|app_)?(prod|production|live)(_mode|_env|_environment|_build)?$'
+  # Methods and questions with an argument ask for such a flag only under these names:
+  # `env.isLocal()` and `isLocal(host)` do, `pattern.test(url)` and `relay.local()` do not.
+  flag_questions: '^(is|in|on)_'
+  # Decorators that make a method of a class a property, which runs when it is read.
+  properties: '(^|_)property$'
+  # Names of files, folders, classes, variables and keys that hold the settings of one
+  # environment only (`settings/local.py`, `class DevelopmentConfig`, `{ production: { ... } }`).
+  development_places: '^(dev|devel|develop|development|local|localhost|test|tests|testing|ci)(_([a-z0-9]+_)*(settings?|config|configuration|conf|cfg|options|env|environment|defaults|profile))?$|^(settings?|config|configuration|conf|cfg|options|env|environment|defaults|profile)_([a-z0-9]+_)*(dev|devel|develop|development|local|localhost|test|tests|testing|ci)$'
+  production_places: '^(prod|prd|production|live)(_([a-z0-9]+_)*(settings?|config|configuration|conf|cfg|options|env|environment|defaults|profile))?$|^(settings?|config|configuration|conf|cfg|options|env|environment|defaults|profile)_([a-z0-9]+_)*(prod|prd|production|live)$'
+
+# How the settings of a developer's own computer show, for the rules with `development`. Such a
+# rule finds what is a weakness only where the application serves others: debug mode, a published
+# key, a fixed password. What the file says is a sign, and the other files of the scan confirm it
+# or not (`crates/hunterkai-misuse/src/development.rs`). The words for classes, for other files
+# and for production are `development_places` and `production_places` above.
+development_settings:
+  # Names of settings modules for development. A framework loads the one module it is told to, so
+  # one word for development at either end is enough: `development` and what people shorten it to,
+  # `developer`, and a word for the computer they sit at. `dev.py` and `local.py` stand in the
+  # project template of Wagtail
+  # (https://docs.wagtail.org/en/stable/reference/project_template.html), `local_settings.py` in
+  # https://django-split-settings.readthedocs.io/en/latest/.
+  modules: '^(settings_)?(dev|devel|develop|developer|development|local|localhost)(_|$)|_(dev|devel|develop|developer|development|local|localhost)(_settings)?$'
+  # Folders of a project that is there only to run and try the code around it: one of the words
+  # above, or `sandbox`, a place to try things in. Behind it stands what a project is called when
+  # nobody gives it a name of its own, as in the first steps with Django (`mysite`,
+  # https://docs.djangoproject.com/en/stable/intro/tutorial01/) and with Celery (`proj`,
+  # https://docs.celeryq.dev/en/stable/django/first-steps-with-django.html).
+  projects: '^(dev|devel|develop|development|local|sandbox)(_?(project|proj|site|app|server))?$'
+  # Folders of a project that a package has for its tests. Whoever tries something out calls the
+  # only project there is like that too, so the settings of a test runner have to name these
+  # settings: those of tox (https://tox.wiki/en/stable/config.html) and of pytest
+  # (https://docs.pytest.org/en/stable/reference/customize.html), where pytest-django reads the
+  # variable below (https://pytest-django.readthedocs.io/en/latest/configuring_django.html).
+  test_projects: '^tests?_?(project|proj|site|app|server)$'
+  test_runners: [tox.ini, tox.toml, pytest.ini, .pytest.ini, pytest.toml, .pytest.toml]
+  # Both read their settings from two more files as well, which other tools share: there only from
+  # sections with these names. tox can also have the text of a whole `tox.ini` in one entry of
+  # `[tool.tox]`, with the sections of that file.
+  test_sections:
+    pyproject.toml: '^tool\.(pytest|tox)(\.|$)|^(pytest|tox|testenv(:.*)?)$'
+    setup.cfg: '^(tool:pytest|tox:tox|testenv(:.*)?)$'
+  # A package that is made for other projects has one of these files, each with the text that says
+  # so (https://packaging.python.org/en/latest/tutorials/packaging-projects/).
+  package_files:
+    setup.py: '\bsetup\('
+    pyproject.toml: '(?m)^[ \t]*\[build-system\]'
+  # Files, by their whole name, that start services on one computer: those that Docker Compose
+  # reads by itself (https://docs.docker.com/compose/intro/compose-application-model/,
+  # https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/). In a package that has a
+  # project for its tests they start that one for whoever works on the package.
+  compose_files: '^(docker-)?compose(\.override)?\.ya?ml$'
+  # What a command line of the project runs that reads or tests the code and starts nothing
+  # (https://docs.djangoproject.com/en/stable/ref/django-admin/).
+  checking_commands: '^(test|check|makemigrations|makemessages|compilemessages)$'
+  # Django answers a request whose Host header is not in this list with status 400
+  # (https://docs.djangoproject.com/en/stable/ref/settings/#allowed-hosts).
+  served_hosts: [ALLOWED_HOSTS]
+  # The names a machine has for itself: `localhost` and everything below it (RFC 6761), the
+  # loopback addresses (RFC 1122 and 4291), and the name a container has for its own host
+  # (https://docs.docker.com/desktop/features/networking/networking-how-tos/).
+  local_hosts: '(?i)^((.*\.)?localhost|127(\.[0-9]{1,3}){3}|\[?::1\]?|host\.docker\.internal)$'
+  # Settings and arguments that say which machine to connect to: words for an address. `dsn` is
+  # the data source name of a database (https://www.psycopg.org/docs/module.html#psycopg2.connect).
+  host_names: '(^|_)(host|hostname|host_name|hosts|server|address|addr|endpoint|url|uri|dsn)$'
+  # Python that can give a module's names other values than the assignments show: its own
+  # functions, and `include` of django-split-settings, which runs other files in the module
+  # (https://django-split-settings.readthedocs.io/en/latest/).
+  # Dynaconf puts the settings it reads from the environment and from its own files in the place of
+  # the module's (https://www.dynaconf.com/django/).
+  rewriters: '\b(globals|locals|vars|exec|eval|setattr|include|DjangoDynaconf)\s*\(|\bsys\s*\.\s*modules\b'
+  # The modules a Django project hands to a server, and its command line, whose `runserver` is
+  # not for production (https://docs.djangoproject.com/en/stable/ref/django-admin/#runserver).
+  server_modules: [wsgi, asgi]
+  command_lines: [manage.py]
+  # The variable from which Django reads the name of its settings module
+  # (https://docs.djangoproject.com/en/stable/topics/settings/#designating-the-settings).
+  settings_variables: [DJANGO_SETTINGS_MODULE]
+  # Functions, tables and settings that choose the settings of an environment by its name
+  # (`create_app("development")`, `configs["development"]`, `STAGE = "dev"`).
+  choosers: '(^|_)(app|application|configs?|configurations?|settings|envs?|environments?|stages?|profiles?|modes?)(_|$)'
+  # Files that somebody copies and fills in before the application starts (`.env.example`).
+  templates: '(^|_)(example|sample|template|tpl|dist|defaults?)(_|$)'
+  # Python functions and methods that read something and take what they give when it is not there
+  # as another argument (`os.getenv(key, default)`, `dict.get(key, default)`).
+  readers: [get, getenv, pop, setdefault]
+  # A program that sets that variable, and names the settings of the tests there, runs with
+  # nothing else. `setdefault` leaves the choice to whoever starts the program.
+  test_runs: '(?m)^os\.environ\[["'']DJANGO_SETTINGS_MODULE["'']\][ \t]*=[ \t]*["''](\w+\.)*((test|tests|testing)(\.\w+)*|(test|tests|testing)_settings|settings_(test|tests|testing))["'']'
+  # Such a program may sign in somewhere else all the same: one that imports a client of the
+  # standard library (https://docs.python.org/3/library/internet.html), or a common one for HTTP or
+  # for a shell on another machine.
+  remote_clients: '(?m)^[ \t]*(import|from)[ \t]+([\w.]+[ \t]*,[ \t]*)*(urllib|http\.client|ftplib|imaplib|poplib|smtplib|xmlrpc\.client|socket|requests|httpx|aiohttp|urllib3|paramiko)\b'
+
+# Programs that fill a database with data to develop and test with. What such a program makes up
+# for its own records is no weakness of the application, but the same program can fill the database
+# of a production system on its first start. So a finding in one is held at Plausible only where
+# the project declares the program, tests use it, and no file of the scan runs it for anything else
+# than development and tests, or tells somebody to (`crates/hunterkai-misuse/src/seeds.rs`). A
+# hard-coded secret is never held for this reason: it may be the password of the first
+# administrator.
+seed_programs:
+  # Prisma runs the command that `prisma.seed` in `package.json`, or `migrations.seed` in
+  # `prisma.config.*`, holds when somebody asks for `prisma db seed`
+  # (https://www.prisma.io/docs/orm/prisma-migrate/workflows/seeding).
+  manifest_entry: [prisma, seed]
+  configurations: '(^|/)prisma\.config\.[cm]?[jt]s$'
+  configuration_entry: '\bseed["'']?\s*:\s*["''`]([^"''`\r\n]+)["''`]'
+  # The words of a command may stand in a list, one a line, or behind a line that a backslash
+  # goes on with.
+  commands: '\bdb(["''`,\[\]\\\s]|[\r\n][ \t]*-[ \t])+seed\b'
+  # Both reset or change the database without asking and are for development only
+  # (https://www.prisma.io/docs/orm/prisma-migrate/workflows/development-and-production). Up to
+  # version 6 they run the declared program too: `reset` always, `dev` when it makes the database
+  # or resets it.
+  development_commands: '\bmigrate[\s:_"''`,\[\]\\-]+(dev|reset)\b'
+  # Programs that run a script of a `package.json` by its name: package managers and what runs a
+  # program out of a package, runners of builds over several packages, `deno task`
+  # (https://docs.deno.com/runtime/reference/cli/task/), `run-s` and `run-p` of npm-run-all
+  # (https://www.npmjs.com/package/npm-run-all), and `node --run`
+  # (https://nodejs.org/api/cli.html#--run).
+  runners: 'npm|pnpm|yarn|bun|bunx|npx|turbo|nx|lerna|deno|run-s|run-p|node(["''`,\[\]\\\s]|[\r\n][ \t]*-[ \t])+--run'
+  # Options of a package manager with the name of a group of packages, which is no script
+  # (https://docs.npmjs.com/cli/using-npm/config).
+  package_groups: '--(omit|only|include|also)[=\s"'',]+(dev|development|optional|peer|prod|production)\b'
+  # Files in which a build runner lists tasks, and the entry of a task with those that run before
+  # it (https://turborepo.com/docs/reference/configuration#dependson,
+  # https://nx.dev/reference/project-configuration#dependson).
+  task_files: '(^|/)(turbo\.jsonc?|nx\.json|project\.json)$'
+  task_needs: dependsOn
+  # Programs that run a file, whose name may leave out the extension: Node.js, which Debian calls
+  # `nodejs`, those that run TypeScript with it (https://github.com/privatenumber/tsx,
+  # https://typestrong.org/ts-node/, https://github.com/wclr/ts-node-dev,
+  # https://github.com/made-in-common/vite-node, https://github.com/unjs/jiti,
+  # https://www.npmjs.com/package/esno), other runtimes, and those that start a program again when
+  # it changes or ends (https://nodemon.io, https://pm2.keymetrics.io/docs/usage/quick-start/).
+  interpreters: 'node|nodejs|tsx|ts-node|ts-node-dev|vite-node|jiti|esno|bun|deno|nodemon|pm2'
+  # `seed` is Prisma's word for such a program (above), `seeder` that of Sequelize
+  # (https://sequelize.org/docs/v6/other-topics/migrations/#creating-the-first-seed).
+  names: '(^|_)(seed|seeds|seeder|seeders|seeding)(_|$)'
+  # Words for development, for the computer of whoever does it, and for tests. A `devcontainer`
+  # is a container to develop in (https://containers.dev/implementors/spec/), `e2e` a test from
+  # end to end (https://docs.nestjs.com/fundamentals/testing#end-to-end-testing).
+  development: '(^|_)(dev|devel|develop|developer|developers|development|devcontainer|test|tests|testing|e2e|local)(_|$)'
+  # Those of them that are for tests. A release and a build run these too.
+  tests: '(^|_)(test|tests|testing|e2e)(_|$)'
+  # One such word in the name of a folder or a file says less, since a portal for developers and a
+  # test center are applications. So the whole name of the folder has to say it, and of a file the
+  # last word before its extensions (`docker-compose.dev.yml`, `browser-tests.yml`).
+  development_folders: '^(dev|devel|develop|development|devcontainer|test|tests|testing|e2e|local)(_(dev|devel|develop|development|test|tests|testing|e2e|local|env|environment|setup))*$'
+  development_files: '(^|_)(dev|devel|develop|development|devcontainer|test|tests|testing|e2e|local)(_(bash|bat|cfg|cjs|cmd|conf|containerfile|cts|dockerfile|env|fish|ini|j2|js|json|just|md|mdx|mjs|mk|mts|nix|ps1|py|rb|rst|service|sh|tmpl|toml|tpl|ts|txt|yaml|yml|zsh))*$'
+  # Places of an operating system with such a word in their names, which images copy as a tree:
+  # what the machine installs for itself (`/usr/local`, and its data in `/var/local`,
+  # https://refspecs.linuxfoundation.org/FHS_3.0/fhs/ch05s02.html, or `/opt/local`,
+  # https://guide.macports.org/chunked/installing.macports.html), and a script that it runs when it
+  # starts (https://manpages.debian.org/stable/systemd/systemd-rc-local-generator.8.en.html).
+  system_places: '(^|/)((usr|opt|var)/local|etc/rc\.local)(/|$)'
+  # Files in which whoever works on the code finds or keeps the commands for it: documents, the
+  # settings of an editor, the jobs that check the code, and the lists of tasks for a shell. That
+  # one of them runs a script for development says nothing about where others reach the
+  # application.
+  working_files: '(?i)\.(md|mdx|mdc|markdown|rst|adoc|asciidoc|txt)$|(^|/)(readme|contributing|makefile|justfile|jenkinsfile)[^/]*$|\.mk$|(^|/)taskfile\.ya?ml$|(^|/)\.(github|gitlab|circleci|vscode|idea|husky)/|(^|/)(\.gitlab-ci|\.travis|\.gitpod|azure-pipelines|bitbucket-pipelines)\.ya?ml$'
+  # `install`, `prepare`, `publish` and the names around them run by themselves when a package is
+  # installed or published (https://docs.npmjs.com/cli/using-npm/scripts), some hosts run the
+  # others.
+  production: '(^|_)(start|serve|server|build|deploy|release|publish|prepublish|prepare|install|preinstall|postinstall|prestart|poststart|prebuild|postbuild|prod|production|staging|live)(_|$)'
+  # Some hosts run a script of this name as well, but where it holds one of the
+  # `development_commands` it changes the schema on the computer of whoever works on it.
+  migrations: '(^|_)(migrate|migration|migrations)(_|$)'
+
+regexes:
+  this-computer: '(?i)^(localhost|127(\.[0-9]{1,3}){3}|::1|\[::1\]|host\.docker\.internal|host\.containers\.internal)$'
+  # Settings that speak of a certificate or host name check, by their name: a choice to give it
+  # up (`allowSelfSigned`, `insecureSkipVerify`, `ignoreTlsErrors`), read first so that a word
+  # such as `errors` in it excludes nothing, or the check itself (`verify_ssl`,
+  # `rejectUnauthorized`). A name that only says that TLS is used (`useTls`, `DB_SSL`) does not
+  # speak of the check.
+  certificate-check-given-up: '(^|_)(insecure|unsafe|unverified|untrusted|self_signed|selfsigned|trust_all|trust_any)(_|$)|(^|_)(ignore|skip|disable|disabled|bypass|no|without)_([a-z0-9]+_)*(ssl|tls|cert|certs|certificate|certificates|https|verify|verification|hostname|host_name|unauthorized)(_errors?|_warnings?)?(_|$)|(^|_)(ssl|tls|cert|certs|certificate|certificates|https)_([a-z0-9]+_)*(ignore|skip|insecure|noverify)(_errors?|_warnings?)?(_|$)|(^|_)(allow|accept|tolerate|permit|trust)_([a-z0-9]+_)*(invalid|unauthorized|expired|bad|wrong|any|all)(_[a-z0-9]+)*_(ssl|tls|cert|certs|certificate|certificates|hostname|hostnames|https)(_|$)|(^|_)allow_unauthorized(_|$)'
+  certificate-check-itself: '^(verify|verification|verify_mode)$|(^|_)(reject_unauthorized|strict_ssl|strict_tls|check_hostname|check_host_name)(_|$)|(^|_)(verify|verification|check|validate|validation)_([a-z0-9]+_)*(ssl|tls|cert|certs|certificate|certificates|https|peer|hostname|host_name)(_|$)|(^|_)(ssl|tls|cert|certs|certificate|certificates|https|peer|hostname)_([a-z0-9]+_)*(verify|verification|verified|validate|validation|check|checks|checking|strict)(_|$)'
+  # What a check came to, or a property of a certificate: no choice.
+  certificate-check-outcome: '(^|_)(failed|fails|failure|failures|error|errors|err|exception|result|status|ok|passed|expired|expires|expiry|path|file|dir|url|depth|count|days|date)(_|$)'
+
+  # Settings that speak of a cookie's Secure or HttpOnly flag, or of serving the site over plain
+  # HTTP (`COOKIE_SECURE`, `allowPlainHttp`, `behindHttps`).
+  cookie-flag-choice: '(^|_)(insecure|unsafe)(_|$)|(^|_)(cookie|cookies|session)_([a-z0-9]+_)*(secure|httponly|http_only)(_|$)|(^|_)(secure|httponly|http_only)_([a-z0-9]+_)*(cookie|cookies|session)(_|$)|(^|_)(https?|ssl|tls)(_only|_enabled)?$'
+  # Settings that let every origin in (`allowAllOrigins`, `CORS_ANY_ORIGIN`).
+  every-origin-choice: '(^|_)(any|all|every)_origins?(_|$)|(^|_)origins?_(any|all)(_|$)|(^|_)cors_allow_(any|all)(_|$)'

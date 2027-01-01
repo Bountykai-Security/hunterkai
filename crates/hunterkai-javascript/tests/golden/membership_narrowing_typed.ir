@@ -1,0 +1,24 @@
+module membership_narrowing_typed (membership_narrowing_typed.ts)
+  export ORDERS = Local { name: "ORDERS" }
+  export order = Local { name: "order" }
+  binding ORDERS = Value { value: 3 }
+  binding order = Function { func: 1 }
+  f0 Module membership_narrowing_typed parent=None class=None
+    v0 = func f1 @3:8
+    v1 = const Str("asc") @1:24
+    v2 = const Str("desc") @1:31
+    v3 = Array {v1, v2} @1:23
+  f1 Function membership_narrowing_typed:order parent=Some(0) class=None
+    param input #0 Positional v0 ann=string default=None
+    v0 = param#0 @3:23
+    v1 = global ORDERS @5:9
+    v2 = v1.includes @5:8
+    v3 = call#0 @5:8
+    v4 = op Unary [v3] @5:7
+    v5 = const Str("asc") @5:8
+    v6 = const Str("desc") @5:8
+    v7 = select [v5, v6] @5:6
+    v8 = const Str("asc") @6:11
+    v9 = phi [v8, v7] @5:3
+    call#0 Plain `(ORDERS as readonly string[]).includes` callee=v2 recv=v1 args=[v0] -> v3 @5:8
+    return v9

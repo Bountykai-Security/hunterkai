@@ -1,0 +1,24 @@
+module cjs_exports_reassigned (cjs_exports_reassigned.js)
+  export * = Value { value: 0 }
+  export helper = Value { value: 1 }
+  export version = Value { value: 3 }
+  binding createApp = Function { func: 1 }
+  binding helper = Function { func: 2 }
+  binding exports = Function { func: 1 }
+  f0 Module cjs_exports_reassigned parent=None class=None
+    v0 = func f1 @5:1
+    v1 = func f2 @6:1
+    v2 = global module @2:11
+    v3 = const Str("1.0") @4:22
+    store Field { base: 2, name: "exports" } <- v0 @2:11
+    store Field { base: 0, name: "helper" } <- v1 @3:1
+    store Field { base: 0, name: "version" } <- v3 @4:1
+  f1 Function cjs_exports_reassigned:createApp parent=Some(0) class=None
+    param options #0 Positional v0 ann=- default=None
+    v0 = param#0 @5:20
+    return v0
+  f2 Function cjs_exports_reassigned:helper parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:17
+    v1 = v0.query @6:31
+    return v1

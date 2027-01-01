@@ -1,0 +1,21 @@
+module shadowing (shadowing.js)
+  binding v = Value { value: 1 }
+  binding f = Function { func: 1 }
+  f0 Module shadowing parent=None class=None
+    v0 = func f1 @3:1
+    v1 = const Num("1") @2:9
+    v2 = global use @11:3
+    v3 = const Undefined @11:7
+    v4 = call#0 @11:3
+    v5 = const Num("2") @12:14
+    call#0 Plain `use` callee=v2 recv=- args=[v3] -> v4 @11:3
+  f1 Function shadowing:f parent=Some(0) class=None
+    param v #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:12
+    v1 = const Str("shadow") @5:15
+    v2 = global use @6:5
+    v3 = call#0 @6:5
+    v4 = global use @8:3
+    v5 = call#1 @8:3
+    call#0 Plain `use` callee=v2 recv=- args=[v1] -> v3 @6:5
+    call#1 Plain `use` callee=v4 recv=- args=[v0] -> v5 @8:3

@@ -1,0 +1,84 @@
+# Deep-write helpers that create or overwrite properties from tainted keys or objects.
+pack: js/prototype-pollution
+family: js
+version: 1
+description: >-
+  lodash deep merge and deep set helpers (merge, mergeWith, defaultsDeep, set, setWith,
+  zipObjectDeep), whole-library and per-method packages: a tainted source object or property
+  path can write through __proto__ or constructor.prototype into Object.prototype.
+models: [lodash]
+detect: [lodash, lodash-es]
+
+sinks:
+  - id: js.pollution.lodash.merge-sources
+    paths:
+      - "{lodash,lodash-es}.{merge,mergeWith,mergewith,defaultsDeep,defaultsdeep}"
+      - "{lodash/merge,lodash/mergeWith,lodash/defaultsDeep,lodash-es/merge,lodash-es/mergeWith,lodash-es/defaultsDeep}"
+    class: prototype-pollution
+    args: [1, 2, 3, 4, 5]
+    note: >-
+      The source objects (every argument after the target) are copied key by key. Current lodash
+      releases skip __proto__ and constructor here, older releases and some per-method
+      packages do not; any release still copies every other key the caller sends.
+    harmful_only_if: the installed lodash copies __proto__ or constructor.prototype, as releases before 4.17.12 do
+    fix_note: prototype-pollution-safe-keys
+    tests:
+      must_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const settings = { theme: "light" };
+        _.merge(settings, JSON.parse(source()));
+        module.exports = { settings };
+      must_not_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const input = JSON.parse(source());
+        const settings = _.merge({}, { pageSize: Number(input.pageSize), theme: "light" });
+        module.exports = { settings };
+
+  - id: js.pollution.lodash.set-path
+    paths:
+      - "{lodash,lodash-es}.{set,setWith,setwith}"
+      - "{lodash/set,lodash/setWith,lodash-es/set,lodash-es/setWith}"
+    class: prototype-pollution
+    args: [1]
+    position: property-name
+    note: >-
+      The property path is the second argument. Current lodash releases refuse __proto__,
+      constructor and prototype segments; older releases and the per-method packages do not.
+    fix_note: prototype-pollution-safe-keys
+    tests:
+      must_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const profile = {};
+        _.set(profile, "settings." + source(), true);
+        module.exports = { profile };
+      must_not_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const profile = {};
+        _.set(profile, "settings.theme", source());
+        module.exports = { profile };
+
+  - id: js.pollution.lodash.zip-object-deep
+    paths:
+      - "{lodash,lodash-es}.{zipObjectDeep,zipobjectdeep}"
+      - "{lodash/zipObjectDeep,lodash-es/zipObjectDeep}"
+    class: prototype-pollution
+    args: [0]
+    field: "[]"
+    position: property-name
+    note: The first argument lists property paths, each written as nested objects.
+    fix_note: prototype-pollution-safe-keys
+    tests:
+      must_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const tree = _.zipObjectDeep([source()], [true]);
+        module.exports = { tree };
+      must_not_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const tree = _.zipObjectDeep(["owner.name", "owner.email"], [source(), source()]);
+        module.exports = { tree };

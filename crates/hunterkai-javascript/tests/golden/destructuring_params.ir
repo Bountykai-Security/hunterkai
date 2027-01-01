@@ -1,0 +1,38 @@
+module destructuring_params (destructuring_params.js)
+  binding handle = Function { func: 1 }
+  binding arrow = Function { func: 2 }
+  f0 Module destructuring_params parent=None class=None
+    v0 = func f1 @2:1
+    v1 = func f2 @5:15
+  f1 Function destructuring_params:handle parent=Some(0) class=None
+    param { body, params: { id } } #0 Positional v0 ann=- default=None
+    param res #1 Positional v4 ann=- default=None
+    param limit #2 Positional v5 ann=- default=Some(6)
+    param extra #3 VarArgs v8 ann=- default=None
+    v0 = param#0 @2:17
+    v1 = v0.body @2:19
+    v2 = v0.params @2:25
+    v3 = v2.id @2:35
+    v4 = param#1 @2:43
+    v5 = param#2 @2:48
+    v6 = const Num("10") @2:56
+    v7 = select [v5, v6] @2:48
+    v8 = param#3 @2:60
+    v9 = v4.send @3:3
+    v10 = v1[v3] @3:12
+    v11 = call#0 @3:3
+    call#0 Plain `res.send` callee=v9 recv=v4 args=[v10, v7, v8] -> v11 @3:3
+  f2 Arrow destructuring_params:arrow parent=Some(0) class=None
+    param [a, b] #0 Positional v0 ann=- default=Some(1)
+    param { c } #1 Positional v5 ann=- default=Some(6)
+    v0 = param#0 @5:16
+    v1 = Array {} @5:25
+    v2 = select [v0, v1] @5:16
+    v3 = unpack v2[0] @5:17
+    v4 = unpack v2[1] @5:20
+    v5 = param#1 @5:29
+    v6 = Object {} @5:37
+    v7 = select [v5, v6] @5:29
+    v8 = v7.c @5:31
+    v9 = op Arith [v3, v4, v8] @5:44
+    return v9

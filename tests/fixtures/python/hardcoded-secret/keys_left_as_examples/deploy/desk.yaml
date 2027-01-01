@@ -1,0 +1,7 @@
+lockers: 36
+cookies:
+  lifetime: 8h
+  secret: replace-this-text
+mail:
+  host: mail.example.org
+  password: replace-this-text

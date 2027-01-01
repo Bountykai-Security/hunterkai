@@ -1,0 +1,24 @@
+module closures (closures.js)
+  binding counter = Value { value: 1 }
+  binding outer = Function { func: 1 }
+  f0 Module closures parent=None class=None
+    v0 = func f1 @3:1
+    v1 = const Num("0") @2:15
+  f1 Function closures:outer parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:16
+    v1 = const Num("1") @4:15
+    v2 = op Arith [v0, v1] @4:11
+    v3 = func f2 @5:17
+    return v3
+  f2 Arrow closures:outer.inner parent=Some(1) class=None
+    capture#0 b outer=Some((1, 2))
+    capture#1 a outer=Some((1, 0))
+    v0 = capture#0 @6:9
+    v1 = capture#1 @6:13
+    v2 = op Arith [v0, v1] @6:9
+    v3 = global counter @7:5
+    v4 = op Arith [v3] @7:5
+    store Capture { capture: 0 } <- v2 @6:5
+    store Global { name: "counter" } <- v4 @7:5
+    return v2

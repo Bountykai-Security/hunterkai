@@ -1,0 +1,15 @@
+module try_in_loop (try_in_loop.py)
+  binding retry = Function { func: 1 }
+  f0 Module try_in_loop parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function try_in_loop.retry parent=Some(0) class=None
+    param op #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = const Bool(true) @2:11
+    v2 = call#0 @4:22
+    v3 = phi [v4] @2:5
+    v4 = phi [v3, v2] @3:9
+    v5 = global TemporaryError @6:16
+    v6 = phi [v3, v2] @2:5
+    call#0 Plain `op` callee=v0 recv=- args=[] -> v2 @4:22
+    return v6

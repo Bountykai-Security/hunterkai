@@ -1,0 +1,118 @@
+name: release-verify
+
+# Tries a version that is on npm: that its files are the ones the release workflow built and signed,
+# and that an installation by name works on every supported platform and finds the same as before.
+#
+# Start it by hand once every package of the version is approved on npm, and before the tag "latest"
+# moves to it (docs/releasing.md). It has read access only and changes nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version, such as 0.1.0'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  files:
+    name: signed files on npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      platforms: ${{ steps.release.outputs.platforms }}
+      tests: ${{ steps.release.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+          persist-credentials: false
+      - id: release
+        run: |
+          set -euo pipefail
+          node scripts/release-packages.mjs check-version "v$VERSION"
+          node scripts/release-packages.mjs platforms all | tee -a "$GITHUB_OUTPUT"
+      - name: the files on npm were built by the release workflow, from the commit of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORMS: ${{ steps.release.outputs.platforms }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          mkdir published
+          for package in $(printf '@hunterkai/engine-%s ' $PLATFORMS) hunterkai; do
+            npm pack "$package@$VERSION" --pack-destination published --loglevel error
+          done
+          for file in published/*.tgz; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "refs/tags/v$VERSION" --source-digest "$commit"
+          done
+
+  install:
+    name: install from npm (${{ matrix.platform }})
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.files.outputs.tests) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: install by name and try
+        run: node scripts/release-install-test.mjs --registry https://registry.npmjs.org/ --platform "$PLATFORM" --out result
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: findings-${{ matrix.platform }}
+          path: result/
+          if-no-files-found: error
+          retention-days: 3
+
+  compare:
+    name: same findings as in the release run
+    needs: [files, install]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    env:
+      PLATFORMS: ${{ needs.files.outputs.platforms }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: findings-*
+          path: published
+          merge-multiple: true
+      - run: |
+          set -euo pipefail
+          # The newest run of the tag; its files are kept for 30 days.
+          run="$(gh run list --workflow release.yml --event push --branch "v$VERSION" --limit 1 --json databaseId --jq '.[0].databaseId')"
+          for platform in $PLATFORMS; do
+            gh run download "$run" --name "findings-$platform" --dir "released/$platform"
+            sha256sum "published/$platform.jsonl"
+            cmp "released/$platform/$platform.jsonl" "published/$platform.jsonl"
+          done

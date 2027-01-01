@@ -1,0 +1,62 @@
+module component_markup_bindings (component_markup_bindings.vue)
+  import#0 Member local=computed module=vue member=computed in f0
+  import#1 Member local=ref module=vue member=ref in f0
+  binding computed = Import { import: 0 }
+  binding ref = Import { import: 1 }
+  binding props = Value { value: 4 }
+  binding title = Value { value: 6 }
+  binding body = Value { value: 8 }
+  binding notes = Value { value: 10 }
+  binding footer = Value { value: 11 }
+  binding setFooter = Function { func: 1 }
+  f0 Module component_markup_bindings parent=None class=None
+    v0 = import#0 @13:10
+    v1 = import#1 @13:20
+    v2 = func f1 @19:1
+    v3 = global defineProps @14:15
+    v4 = call#0 @14:15
+    v5 = func f2 @15:24
+    v6 = call#1 @15:15
+    v7 = func f3 @16:23
+    v8 = call#2 @16:14
+    v9 = Array {} @17:29
+    v10 = call#3 @17:15
+    v11 = const Str("") @18:14
+    call#0 Plain `defineProps` callee=v3 recv=- args=[] -> v4 @14:15
+    call#1 Plain `computed` callee=v0 recv=- args=[v5] -> v6 @15:15
+    call#2 Plain `computed` callee=v0 recv=- args=[v7] -> v8 @16:14
+    call#3 Plain `ref` callee=v1 recv=- args=[v9] -> v10 @17:15
+  f1 Function component_markup_bindings:setFooter parent=Some(0) class=None
+    param text #0 Positional v0 ann=string default=None
+    v0 = param#0 @19:20
+    store Global { name: "footer" } <- v0 @20:3
+  f2 Arrow component_markup_bindings:computed parent=Some(0) class=None
+    v0 = global props @15:30
+    v1 = v0.title @15:30
+    return v1
+  f3 Arrow component_markup_bindings:computed#1 parent=Some(0) class=None
+    v0 = global props @16:29
+    v1 = v0.raw @16:29
+    return v1
+  f4 Function component_markup_bindings:<template> parent=Some(0) class=None
+    v0 = global body @4:31
+    v1 = Object {v-html: v0} @4:23
+    v2 = const Str("div") @4:23
+    v3 = call#0 @4:23
+    v4 = global notes @5:24
+    v5 = v4.join @5:24
+    v6 = const Str("<br>") @5:35
+    v7 = call#1 @5:24
+    v8 = Object {v-bind:innerHTML: v7} @5:12
+    v9 = const Str("aside") @5:12
+    v10 = call#2 @5:12
+    v11 = global footer @6:31
+    v12 = Object {v-bind:outerHTML: v11} @6:8
+    v13 = const Str("p") @6:8
+    v14 = call#3 @6:8
+    call#0 Jsx `<div v-html>` callee=v2 recv=- args=[v1] -> v3 @4:23
+    call#1 Plain `notes.join` callee=v5 recv=v4 args=[v6] -> v7 @5:24
+    call#2 Jsx `<aside v-bind:innerHTML>` callee=v9 recv=- args=[v8] -> v10 @5:12
+    call#3 Jsx `<p v-bind:outerHTML>` callee=v13 recv=- args=[v12] -> v14 @6:8
+  partial [ByteRange { start: 260, end: 268 }]
+  unsupported template_binding @8:8

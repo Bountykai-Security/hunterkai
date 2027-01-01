@@ -1,0 +1,805 @@
+# JSON Web Token misuse in JavaScript and TypeScript (jsonwebtoken, express-jwt, koa-jwt).
+version: 1
+family: js
+description: JWT "none" algorithm, decoding without verification, and hard-coded signing keys.
+
+rules:
+  - id: js.jwt-none-algorithm
+    class: broken-auth
+    title: JWT "none" algorithm allowed
+    message: >-
+      The "none" algorithm means an unsigned token. Accepting it lets anyone forge tokens;
+      issuing it produces tokens anyone can alter. List only the signing algorithms you use.
+    fix_note: jwt-restrict-algorithms
+    filters:
+      - jsonwebtoken verify with an algorithms list containing "none", and sign with algorithm
+        "none", resolved through require or import. A name bound once, by a `const` at the top
+        of the module, to a list of literals or a literal is read as that value; a list is not
+        when the file changes it in place or reads it through a method or an index
+        (`ALGORITHMS.pop()`, `ALGORITHMS[1] = "RS256"`).
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: "jsonwebtoken.{verify,sign}", imported: true }
+      - any:
+          - arg: { name: algorithms, value: { list_has: '(?i)^none$' } }
+          - arg: { name: algorithm, value: { string: '(?i)^none$' } }
+    tests:
+      must_match:
+        - |
+          const jwt = require("jsonwebtoken");
+          const claims = jwt.verify(token, key, { algorithms: ["none", "ES384"] });
+        - |
+          import jwt from "jsonwebtoken";
+          const token = jwt.sign(payload, "", { algorithm: "none" });
+        # A module constant is tested as its literal.
+        - |
+          const jwt = require("jsonwebtoken");
+          const LIGHTHOUSE_ALGORITHMS = ["none", "ES384"];
+          function claimsOf(token, key) {
+            return jwt.verify(token, key, { algorithms: LIGHTHOUSE_ALGORITHMS });
+          }
+      must_not_match:
+        - |
+          const jwt = require("jsonwebtoken");
+          const claims = jwt.verify(token, key, { algorithms: ["RS256"] });
+        - |
+          const jwt = require("jsonwebtoken");
+          const LIGHTHOUSE_ALGORITHMS = ["ES384"];
+          function claimsOf(token, key) {
+            return jwt.verify(token, key, { algorithms: LIGHTHOUSE_ALGORITHMS });
+          }
+        # A parameter of the same name shadows the module constant.
+        - |
+          const jwt = require("jsonwebtoken");
+          const LIGHTHOUSE_ALGORITHMS = ["none", "ES384"];
+          function claimsOf(token, key, LIGHTHOUSE_ALGORITHMS) {
+            return jwt.verify(token, key, { algorithms: LIGHTHOUSE_ALGORITHMS });
+          }
+        # Changed in place: which entries the call reads is not known.
+        - |
+          const jwt = require("jsonwebtoken");
+          const LIGHTHOUSE_ALGORITHMS = ["none", "ES384"];
+          LIGHTHOUSE_ALGORITHMS[0] = "ES256";
+          function claimsOf(token, key) {
+            return jwt.verify(token, key, { algorithms: LIGHTHOUSE_ALGORITHMS });
+          }
+
+  - id: js.jwt-decode-without-verify
+    class: broken-auth
+    title: JWT decoded without verification
+    message: >-
+      jsonwebtoken's decode() returns the claims without checking the signature. If the claims
+      decide who the user is or what they may do, anyone can forge them. Call jwt.verify() with
+      the expected key and algorithms first, and read the claims it returns.
+    fix_note: jwt-verify-signature
+    filters:
+      - jsonwebtoken decode calls, resolved through require or import. Browser-side decoders such
+        as jwt-decode are not matched.
+      - Skipped when the same token is verified before its claims are used, so that every use of
+        them stands after a verify() call that throws, in its arguments, or in its callback after
+        the error is turned away. A call whose last argument may be a callback that another file
+        defines is not taken for one that throws. Reads of the header, the issuer, the audience and the key id may
+        come first, and so may tests that refuse the token or choose its key, as long as the
+        function goes on for nobody whose token is not verified. Not skipped when the token brings
+        its own key or algorithm (`header.jwk`, `header.alg`), or names the address of its key
+        before the code compares the issuer with the ones it knows.
+      - Also skipped when nothing but those fields is read, the function gives away no more than
+        them or a key, and the file verifies tokens somewhere (a helper that finds the key id).
+      - Also skipped when sign() has just made the token, whichever way the code took, there or in
+        a function of the file that it calls.
+      - Held at Plausible when the file verifies tokens but the order is not clear, and when the
+        token comes from the answer of an OAuth endpoint, an OAuth sign-in callback or the
+        application's session. Claims used before the check, next to a check of another token, or
+        next to one whose failure is only logged, stay misuse present. So does a token from an
+        endpoint whose address a request names, from a session that the file fills with a value
+        of a request, or from a parameter or message that is only called a session. A function
+        that is only called after an exchange (`fetchToken(req)`) does not count either. One in
+        the file has to send a request for the token, and one elsewhere may be given no more of
+        a request than the code.
+      - Also held when the function only takes the token as a parameter and nothing shows that it
+        comes from outside. A request, a header, a cookie or a message in a call of the function,
+        there or in another file of the scan, shows it, and so does a function that a framework
+        calls (a handler, a resolver, one that is handed over as a value) or that takes the
+        request too.
+      - Skipped when the decoded claims are only read for their time claims (iat, exp, nbf) or
+        tested for presence to choose between values (reading `claims.iat` only when set), directly
+        or through a local of the same function, since no identity or permission rests on them.
+        A test or time-claim read that decides which statements run is a decision on unverified
+        data and is still reported. That covers the condition of an `if`, loop or `switch`
+        (`if (!claims) return deny()`, `if (claims && claims.exp > now) next()`), a conditional
+        or logical expression standing as a statement (`claims.exp > now && next()`), and the
+        same through a local the value is bound to.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: "jsonwebtoken.decode", imported: true }
+    unless:
+      - only_reads: { fields: [iat, exp, nbf] }
+      - token_from: { library: jsonwebtoken, is: own }
+      - token_use: { library: jsonwebtoken, is: verified_first }
+      - all:
+          - token_use: { library: jsonwebtoken, is: selects_key }
+          - file_verifies: jsonwebtoken
+    plausible:
+      - when:
+          all:
+            - token_from: { library: jsonwebtoken, is: endpoint }
+            - not: { token_use: { library: jsonwebtoken, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, this function gets the token itself from an OAuth or OpenID Connect
+          endpoint. HunterKai assumes that the provider answers there over a verified TLS
+          connection, which can stand in for the signature check, and did not confirm it.
+      - when:
+          all:
+            - token_from: { library: jsonwebtoken, is: sign_in }
+            - not: { token_use: { library: jsonwebtoken, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, the token is an argument of an OAuth sign-in callback. HunterKai
+          assumes that the OAuth library got it from the token endpoint over a verified TLS
+          connection, which can stand in for the signature check, and did not confirm it.
+      - when:
+          all:
+            - token_from: { library: jsonwebtoken, is: session }
+            - not: { token_use: { library: jsonwebtoken, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, the token is read from the application's session. HunterKai assumes
+          that the application stored it there after it was verified or came straight from its
+          issuer, and did not confirm it.
+      - when:
+          all:
+            - token_use: { library: jsonwebtoken, is: undecided }
+            - file_verifies: jsonwebtoken
+        cause: assumed-safe-use
+        note: >-
+          This file verifies tokens too. HunterKai could not confirm that this one is verified
+          before its claims are used.
+      - when:
+          all:
+            - token_from: { library: jsonwebtoken, is: parameter }
+            - any:
+                - token_use: { library: jsonwebtoken, is: undecided }
+                - token_use: { library: jsonwebtoken, is: selects_key }
+            - not: { function_verifies: jsonwebtoken }
+        cause: assumed-safe-use
+        note: >-
+          HunterKai does not see where this token comes from. The function takes it as a
+          parameter, and no call that HunterKai found passes one from a request, a header, a
+          cookie or a message.
+    tests:
+      must_match_plausible:
+        # Nothing says who passes the token.
+        - code: |
+            const jwt = require("jsonwebtoken");
+            class Membership extends Service {
+              rotate(accessToken, refreshToken) {
+                const { sub } = jwt.decode(accessToken);
+                return this.renew(sub, refreshToken);
+              }
+            }
+            module.exports = { Membership };
+          message: "HunterKai does not see where this token comes from."
+        - code: |
+            const jwt = require("jsonwebtoken");
+            async function finishSignIn(code) {
+              const answer = await fetch(settings.tokenEndpoint, { method: "POST", body: tradeFor(code) });
+              const { id_token: idToken } = await answer.json();
+              return members.findOne({ email: jwt.decode(idToken).email });
+            }
+          message: "gets the token itself from an OAuth or OpenID Connect endpoint"
+        # A function of the file does it.
+        - code: |
+            const jwt = require("jsonwebtoken");
+            async function exchangeCode(code) {
+              const answer = await fetch(settings.directory, { method: "POST", body: tradeFor(code) });
+              return answer.json();
+            }
+            app.get("/sign-in/finish", async (req, res) => {
+              const tokens = await exchangeCode(req.query.code);
+              res.json({ email: jwt.decode(tokens.id_token).email });
+            });
+          message: "gets the token itself from an OAuth or OpenID Connect endpoint"
+        - code: |
+            const jwt = require("jsonwebtoken");
+            directory.use(new Strategy(options, (accessToken, refreshToken, extra, profile, done) => {
+              done(null, { email: jwt.decode(extra.id_token).email });
+            }));
+          message: "an argument of an OAuth sign-in callback"
+        - code: |
+            const jwt = require("jsonwebtoken");
+            app.get("/account", (req, res) => {
+              res.json({ name: jwt.decode(req.session.idToken).name });
+            });
+          message: "read from the application's session"
+        # The file verifies tokens; whether this one is, the function does not show.
+        - code: |
+            const jwt = require("jsonwebtoken");
+            const nameOf = (token) => jwt.decode(token).name;
+            const check = (token) => jwt.verify(token, process.env.TOKEN_KEY);
+          message: "This file verifies tokens too."
+        # What the callback of the check does with an error stands in another file.
+        - code: |
+            const jwt = require("jsonwebtoken");
+            const { onVerified } = require("./outcome");
+            app.use((req, res, next) => {
+              jwt.verify(req.token, process.env.TOKEN_KEY, onVerified);
+              req.member = jwt.decode(req.token).sub;
+              next();
+            });
+          message: "This file verifies tokens too."
+        # One issuer gets an answer without a check, and a token names the address of its key.
+        - code: |
+            const jwt = require("jsonwebtoken");
+            app.get("/records", (req, res) => {
+              const claims = jwt.decode(req.token);
+              if (claims.iss === "batch-runner") return res.json(records.all());
+              jwt.verify(req.token, process.env.TOKEN_KEY, { algorithms: ["HS256"] });
+              res.json(records.all());
+            });
+          message: "This file verifies tokens too."
+        - code: |
+            const jwt = require("jsonwebtoken");
+            async function claimsOf(token) {
+              const { iss } = jwt.decode(token);
+              const key = await loadKey(`${iss}/keys`);
+              return jwt.verify(token, key, { algorithms: ["RS256"] });
+            }
+          message: "This file verifies tokens too."
+      must_match:
+        - |
+          const jwt = require("jsonwebtoken");
+          function currentUser(req) {
+            const claims = jwt.decode(req.headers.authorization.split(" ")[1]);
+            return claims.sub;
+          }
+        # A function that only takes the token, and callers that hand in what a request brings.
+        - |
+          const jwt = require("jsonwebtoken");
+          const memberOf = (token) => jwt.decode(token).sub;
+          app.get("/me", (req, res) => res.json(memberOf(req.headers.authorization)));
+        - |
+          const jwt = require("jsonwebtoken");
+          const claimsOf = (token) => jwt.decode(token);
+          const memberOf = (token) => claimsOf(token).sub;
+          socket.on("message", (message) => greet(memberOf(message.token)));
+        # The framework calls it.
+        - |
+          const jwt = require("jsonwebtoken");
+          function onToken(token, done) {
+            done(null, jwt.decode(token));
+          }
+          server.use(onToken);
+        # Used before the check.
+        - |
+          const jwt = require("jsonwebtoken");
+          async function openAccount(token, key) {
+            const claims = jwt.decode(token);
+            await accounts.create({ email: claims.email });
+            jwt.verify(token, key, { algorithms: ["RS256"] });
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          const claims = jwt.decode(process.env.INVITATION);
+          accounts.create({ email: claims.email });
+          jwt.verify(process.env.INVITATION, process.env.TOKEN_KEY, { algorithms: ["RS256"] });
+        # Another token is checked.
+        - |
+          const jwt = require("jsonwebtoken");
+          function memberOf(idToken, accessToken, key) {
+            jwt.verify(accessToken, key, { algorithms: ["RS256"] });
+            return jwt.decode(idToken).sub;
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function memberOf(req, key) {
+            let token = req.body.identity;
+            const claims = jwt.decode(token);
+            token = req.cookies.session;
+            jwt.verify(token, key, { algorithms: ["RS256"] });
+            return claims.sub;
+          }
+        # The failed check is only logged.
+        - |
+          const jwt = require("jsonwebtoken");
+          function memberOf(token, key) {
+            const claims = jwt.decode(token);
+            try {
+              jwt.verify(token, key, { algorithms: ["RS256"] });
+            } catch (error) {
+              console.warn(error);
+            }
+            return claims.sub;
+          }
+        # Signed here only for those who bring no token.
+        - |
+          const jwt = require("jsonwebtoken");
+          function memberOf(req) {
+            const token = req.cookies.session || jwt.sign({ sub: "guest" }, process.env.TOKEN_KEY);
+            return jwt.decode(token).sub;
+          }
+        # Checked without a key.
+        - |
+          const jwt = require("jsonwebtoken");
+          function memberOf(token) {
+            const claims = jwt.decode(token);
+            jwt.verify(token, null);
+            return claims.sub;
+          }
+        # A request names the endpoint, and another one fills the session.
+        - |
+          const jwt = require("jsonwebtoken");
+          app.get("/sign-in/finish", async (req, res) => {
+            const answer = await fetch(`https://${req.query.issuer}/oauth/token`, tradeFor(req.query.code));
+            const tokens = await answer.json();
+            res.json({ email: jwt.decode(tokens.id_token).email });
+          });
+        - |
+          const jwt = require("jsonwebtoken");
+          app.post("/enter", (req, res) => {
+            req.session.idToken = req.body.token;
+            res.sendStatus(204);
+          });
+          app.get("/account", (req, res) => {
+            res.json({ name: jwt.decode(req.session.idToken).name });
+          });
+        # A helper that is called after an exchange and reads a header.
+        - |
+          const jwt = require("jsonwebtoken");
+          const fetchToken = (req) => req.headers.authorization.split(" ")[1];
+          app.use((req, res, next) => {
+            const token = fetchToken(req);
+            req.member = jwt.decode(token).sub;
+            next();
+          });
+        # What a client sends, under the name of a session.
+        - |
+          const jwt = require("jsonwebtoken");
+          io.on("connection", (socket) => {
+            socket.on("resume", (session) => socket.join(jwt.decode(session.idToken).sub));
+          });
+        # Handed in by the client under the names of a sign-in.
+        - |
+          const jwt = require("jsonwebtoken");
+          app.post("/sign-in", async (req, res) => {
+            res.json(await members.findOne({ email: jwt.decode(req.body.id_token).email }));
+          });
+        - |
+          const jwt = require("jsonwebtoken");
+          function requireToken(req, res, next) {
+            if (!jwt.decode(req.headers.authorization)) {
+              return res.sendStatus(401);
+            }
+            next();
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function sessionInfo(req) {
+            const claims = jwt.decode(req.cookies.session);
+            return claims ? { since: claims.iat, user: claims.sub } : null;
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function requireFreshToken(req, res, next) {
+            const claims = jwt.decode(req.headers.authorization);
+            if (claims && claims.exp * 1000 > Date.now()) return next();
+            return res.sendStatus(401);
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function requireUnexpired(req, res, next) {
+            if (jwt.decode(req.headers.authorization).exp > Date.now() / 1000) return next();
+            return res.sendStatus(401);
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function requireUnexpired(req, res, next) {
+            const { exp } = jwt.decode(req.headers.authorization);
+            const fresh = exp > Date.now() / 1000;
+            if (!fresh) return res.sendStatus(401);
+            next();
+          }
+      must_not_match:
+        - |
+          const jwt = require("jsonwebtoken");
+          function boardedAt(ferryPass) {
+            const stub = jwt.decode(ferryPass);
+            return stub ? stub.iat : 0;
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function needsRefresh(cachedToken) {
+            const { exp } = jwt.decode(cachedToken);
+            return exp * 1000 < Date.now() + 60000;
+          }
+        - |
+          import { decode } from "jsonwebtoken";
+          export function shelfCardAge(card, today) {
+            let days = 0;
+            const stub = decode(card.pass);
+            days = Math.floor((today - (stub?.iat ?? today)) / 86400);
+            return `${card.shelf}: ${days}`;
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function currentUser(req) {
+            const header = jwt.decode(token, { complete: true }).header;
+            const claims = jwt.verify(token, keys[header.kid], { algorithms: ["RS256"] });
+            return claims.sub;
+          }
+        # A claim finds the key, and the claims are used once the token is verified.
+        - |
+          const jwt = require("jsonwebtoken");
+          async function memberOf(token) {
+            const claims = jwt.decode(token);
+            if (!claims) throw new Error("not a token");
+            const club = await clubs.findOne({ id: claims.club });
+            jwt.verify(token, club.tokenKey, { algorithms: ["HS256"] });
+            return members.findOne({ id: claims.sub });
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function check(token, done) {
+            const { header } = jwt.decode(token, { complete: true });
+            keyRing.find(header.kid, (failure, key) => {
+              if (failure) return done(failure);
+              jwt.verify(token, key, { algorithms: ["RS256"] }, done);
+            });
+          }
+        # A token that the file has just signed, next to a check of another one.
+        - |
+          const jwt = require("jsonwebtoken");
+          async function renew(req) {
+            const claims = jwt.verify(req.cookies.refresh, process.env.TOKEN_KEY);
+            const next = jwt.sign({ sub: claims.sub }, process.env.TOKEN_KEY, { jwtid: newId() });
+            const { jti, sub } = jwt.decode(next);
+            await sessions.create({ id: jti, member: sub });
+            return next;
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          function tokensFor(member) {
+            const access = jwt.sign({ sub: member.id }, process.env.TOKEN_KEY);
+            return { access, member };
+          }
+          function open(member) {
+            const { access } = tokensFor(member);
+            return { access, id: jwt.decode(access).jti };
+          }
+        # The options come from another file.
+        - |
+          const jwt = require("jsonwebtoken");
+          const { verifyOptions } = require("./keys");
+          function memberOf(token) {
+            jwt.verify(token, process.env.TOKEN_KEY, verifyOptions);
+            return jwt.decode(token).sub;
+          }
+        # Code outside any function.
+        - |
+          const jwt = require("jsonwebtoken");
+          const token = process.argv[2];
+          const claims = jwt.decode(token);
+          jwt.verify(token, process.env.TOKEN_KEY, { algorithms: ["RS256"] });
+          console.log(claims.sub);
+        # A known issuer names the address of its keys.
+        - |
+          const jwt = require("jsonwebtoken");
+          async function claimsOf(token) {
+            const { iss } = jwt.decode(token);
+            if (!ISSUERS.includes(iss)) throw new Error("unknown issuer");
+            const key = await loadKey(`${iss}/keys`);
+            return jwt.verify(token, key, { algorithms: ["RS256"] });
+          }
+        - |
+          import jwtDecode from "jwt-decode";
+          const claims = jwtDecode(token);
+
+  - id: js.jwt-hardcoded-secret
+    class: hardcoded-secret
+    title: Hard-coded JWT signing key
+    message: >-
+      The key that signs or verifies these tokens is a string literal in the source. Anyone
+      with the code (or a leaked copy) can mint valid tokens. Load the key from a secret store
+      or the environment, and rotate the exposed one.
+    fix_note: secret-from-environment
+    filters:
+      - The key argument of jsonwebtoken sign or verify, or the secret option of express-jwt or
+        koa-jwt, is a non-empty string literal, or a name bound once, by a `const` at the top of
+        the module, to one; public keys and certificates are skipped. A name with any other
+        binding in the file (a parameter or local of the same name) is not resolved.
+      - Any literal counts, even a placeholder-looking one, because a guessable key is the
+        problem.
+    query: |
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments . (_) . [(string) (template_string) (identifier)] @key)) @report
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments
+          (object (pair key: (_) @opt value: [(string) (template_string) (identifier)] @key)))) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "jsonwebtoken.{sign,verify}", imported: true }
+              - not: { name: { capture: opt, matches: '.' } }
+          - all:
+              - path: { capture: callee, is: ["express-jwt", "express-jwt.{expressjwt,expressJwt}", "koa-jwt"], imported: true }
+              - name: { capture: opt, matches: '^secret$' }
+      - secret: { capture: key, placeholders: false }
+    unless:
+      - value: { capture: key, string: '-----BEGIN (RSA |EC )?(PUBLIC KEY|CERTIFICATE)-----' }
+    tests:
+      must_match:
+        - |
+          const jwt = require("jsonwebtoken");
+          const token = jwt.sign({ sub: user.id }, "shhhh-very-secret", { expiresIn: "1h" });
+        - |
+          import jwt from "jsonwebtoken";
+          const claims = jwt.verify(token, `my-key`);
+        - |
+          const { expressjwt } = require("express-jwt");
+          app.use(expressjwt({ secret: "keyboard-cat", algorithms: ["HS256"] }));
+        # A module constant is tested as its literal; the finding stays at the call.
+        - |
+          const jwt = require("jsonwebtoken");
+          const SIGNING_KEY = "orchard-lantern-key-5521";
+          function issue(user) {
+            return jwt.sign({ sub: user.id }, SIGNING_KEY, { expiresIn: "1h" });
+          }
+        - |
+          const { expressjwt } = require("express-jwt");
+          const SESSION_KEY = "harbor-quill-4417";
+          app.use(expressjwt({ secret: SESSION_KEY, algorithms: ["HS256"] }));
+      must_not_match:
+        - |
+          const jwt = require("jsonwebtoken");
+          const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "1h" });
+        - |
+          const jwt = require("jsonwebtoken");
+          const SIGNING_KEY = process.env.SIGNING_KEY;
+          function issue(user) {
+            return jwt.sign({ sub: user.id }, SIGNING_KEY, { expiresIn: "1h" });
+          }
+        # A `let` may be reassigned, and a local of the same name shadows the constant.
+        - |
+          const jwt = require("jsonwebtoken");
+          let SIGNING_KEY = "orchard-lantern-key-5521";
+          function issue(user) {
+            return jwt.sign({ sub: user.id }, SIGNING_KEY, { expiresIn: "1h" });
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          const SIGNING_KEY = "orchard-lantern-key-5521";
+          function issue(user, keys) {
+            const SIGNING_KEY = keys.current;
+            return jwt.sign({ sub: user.id }, SIGNING_KEY, { expiresIn: "1h" });
+          }
+        - |
+          const jwt = require("jsonwebtoken");
+          const claims = jwt.verify(token, "-----BEGIN PUBLIC KEY-----\nMIIBIjANBg\n-----END PUBLIC KEY-----");
+        - |
+          const jwt = require("jsonwebtoken");
+          const token = jwt.sign({ sub: user.id }, `${prefix}-key`);
+
+  - id: js.jose-decode-without-verify
+    held_for_review: true
+    class: broken-auth
+    title: JWT claims read without verification
+    message: >-
+      jose's UnsecuredJWT.decode() and decodeJwt() return the claims without checking a
+      signature. If the claims decide who the user is or what they may do, anyone can forge
+      them. Await jwtVerify() with the expected key, issuer and audience first, and read the
+      claims it returns.
+    fix_note: jwt-verify-signature
+    filters:
+      - UnsecuredJWT.decode from jose, which reads unsigned tokens, resolved through require or
+        import.
+      - decodeJwt from jose, skipped or held at Plausible for the same reasons as
+        js.jwt-decode-without-verify, with jwtVerify and the other verify functions of jose as
+        the check.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: ["jose.UnsecuredJWT.decode", "jose.decodeJwt"], imported: true }
+    unless:
+      - token_from: { library: jose, is: own }
+      - token_use: { library: jose, is: verified_first }
+      - all:
+          - token_use: { library: jose, is: selects_key }
+          - file_verifies: jose
+    plausible:
+      - when:
+          all:
+            - token_from: { library: jose, is: endpoint }
+            - not: { token_use: { library: jose, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, this function gets the token itself from an OAuth or OpenID Connect
+          endpoint. HunterKai assumes that the provider answers there over a verified TLS
+          connection, which can stand in for the signature check, and did not confirm it.
+      - when:
+          all:
+            - token_from: { library: jose, is: sign_in }
+            - not: { token_use: { library: jose, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, the token is an argument of an OAuth sign-in callback. HunterKai
+          assumes that the OAuth library got it from the token endpoint over a verified TLS
+          connection, which can stand in for the signature check, and did not confirm it.
+      - when:
+          all:
+            - token_from: { library: jose, is: session }
+            - not: { token_use: { library: jose, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, the token is read from the application's session. HunterKai assumes
+          that the application stored it there after it was verified or came straight from its
+          issuer, and did not confirm it.
+      - when:
+          all:
+            - token_use: { library: jose, is: undecided }
+            - file_verifies: jose
+            - path: { capture: callee, is: "jose.decodeJwt" }
+        cause: assumed-safe-use
+        note: >-
+          This file verifies tokens too. HunterKai could not confirm that this one is verified
+          before its claims are used.
+      - when:
+          all:
+            - token_from: { library: jose, is: parameter }
+            - any:
+                - token_use: { library: jose, is: undecided }
+                - token_use: { library: jose, is: selects_key }
+            - not: { function_verifies: jose }
+        cause: assumed-safe-use
+        note: >-
+          HunterKai does not see where this token comes from. The function takes it as a
+          parameter, and no call that HunterKai found passes one from a request, a header, a
+          cookie or a message.
+    tests:
+      must_match_plausible:
+        - code: |
+            import { decodeJwt } from "jose";
+            export function tenantOf(token) {
+              return decodeJwt(token).tenant;
+            }
+          message: "HunterKai does not see where this token comes from."
+        - code: |
+            import { decodeJwt } from "jose";
+            export async function finishSignIn(code) {
+              const { data } = await axios.post(`${issuer}/oauth/token`, tradeFor(code));
+              return decodeJwt(data.id_token).email;
+            }
+          message: "gets the token itself from an OAuth or OpenID Connect endpoint"
+        - code: |
+            import { decodeJwt } from "jose";
+            export const verifyCallback = (accessToken, refreshToken, extra, profile, cb) => {
+              cb(null, { email: decodeJwt(extra.id_token).email });
+            };
+          message: "an argument of an OAuth sign-in callback"
+        - code: |
+            import { decodeJwt } from "jose";
+            export async function displayName(options) {
+              const session = await getServerSession(options);
+              return decodeJwt(session.idToken).name;
+            }
+          message: "read from the application's session"
+        - code: |
+            import { decodeJwt, jwtVerify } from "jose";
+            export const nameOf = (token) => decodeJwt(token).name;
+            export const check = (token, key) => jwtVerify(token, key);
+          message: "This file verifies tokens too."
+        # The token says how it is to be checked.
+        - code: |
+            import { decodeJwt, decodeProtectedHeader, jwtVerify } from "jose";
+            export async function memberOf(token, key) {
+              const { alg } = decodeProtectedHeader(token);
+              const claims = decodeJwt(token);
+              await jwtVerify(token, key, { algorithms: [alg] });
+              return claims.sub;
+            }
+          message: "This file verifies tokens too."
+        - code: |
+            import { decodeJwt, decodeProtectedHeader, importJWK, jwtVerify } from "jose";
+            export async function memberOf(token) {
+              const claims = decodeJwt(token);
+              await jwtVerify(token, await importJWK(decodeProtectedHeader(token).jwk));
+              return claims.sub;
+            }
+          message: "This file verifies tokens too."
+      must_match:
+        # The caller passes a cookie.
+        - |
+          import { decodeJwt } from "jose";
+          export function tenantOf(token) {
+            return decodeJwt(token).tenant;
+          }
+          export const currentTenant = (cookies) => tenantOf(cookies.get("member").value);
+        # Somebody outside calls what stands in a resolver or in a table of handlers, whatever the
+        # parameter is called.
+        - |
+          import { decodeJwt } from "jose";
+          export const resolvers = {
+            Mutation: {
+              enter: async (_, { tokens }, { doors }) => doors.open(decodeJwt(tokens.idToken).sub),
+            },
+          };
+        - |
+          import { decodeJwt } from "jose";
+          const orders = { enter: (tokens) => openDoor(decodeJwt(tokens.idToken).sub) };
+          channel.on("message", (message) => orders[message.kind](message.body));
+        # The directive lets the browser call the function.
+        - |
+          "use server";
+          import { decodeJwt } from "jose";
+          export async function tenantOf(token) {
+            return loadTenant(decodeJwt(token).tenant);
+          }
+        # Nobody waits for the check.
+        - |
+          import { decodeJwt, jwtVerify } from "jose";
+          export async function memberOf(token, key) {
+            const claims = decodeJwt(token);
+            jwtVerify(token, key);
+            return claims.sub;
+          }
+        # The key is the one that the token brings.
+        - |
+          import { EmbeddedJWK, decodeJwt, jwtVerify } from "jose";
+          export async function memberOf(token) {
+            const claims = decodeJwt(token);
+            await jwtVerify(token, EmbeddedJWK);
+            return claims.sub;
+          }
+        - |
+          import { UnsecuredJWT } from "jose";
+          export function tenant(token) {
+            return UnsecuredJWT.decode(token).payload.tenant;
+          }
+        - |
+          const { decodeJwt } = require("jose");
+          const claims = decodeJwt(req.headers.authorization.slice(7));
+      must_not_match:
+        - |
+          import { decodeJwt, jwtVerify } from "jose";
+          const { kid } = decodeJwt(token);
+          const { payload } = await jwtVerify(token, keys[kid]);
+        - |
+          import { decodeJwt, jwtVerify } from "jose";
+          export async function memberOf(token) {
+            const claims = decodeJwt(token);
+            await jwtVerify(token, await keyOf(claims.iss));
+            return claims.sub;
+          }
+        # A token that the file has just signed.
+        - |
+          import { SignJWT, decodeJwt } from "jose";
+          export async function open(member) {
+            const token = await new SignJWT({ sub: member.id })
+              .setProtectedHeader({ alg: "HS256" })
+              .setJti(newId())
+              .sign(KEY);
+            return { token, id: decodeJwt(token).jti };
+          }
+        # A function finds the key for the header.
+        - |
+          import { decodeJwt, jwtVerify } from "jose";
+          const keyFor = async (header) => keys.get(header.kid);
+          export async function memberOf(token) {
+            const claims = decodeJwt(token);
+            await jwtVerify(token, keyFor);
+            return claims.sub;
+          }
+        - |
+          import { decodeJwt, decodeProtectedHeader, jwtVerify } from "jose";
+          export async function ringerOf(rope, bells) {
+            const told = decodeJwt(rope);
+            const { kid } = decodeProtectedHeader(rope);
+            await jwtVerify(rope, bells[kid], { algorithms: ["ES256"] });
+            return told.sub;
+          }
+        - |
+          import { jwtVerify } from "jose";
+          const { payload } = await jwtVerify(token, key, { issuer: "https://auth.example.com/" });

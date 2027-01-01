@@ -1,0 +1,208 @@
+# The standard library's own web servers: http.server request handlers and wsgiref WSGI
+# applications. See builtins.yaml for the conventions shared by every pack.
+#
+# A request handler subclasses BaseHTTPRequestHandler (or one of its standard subclasses) and
+# reads the request from attributes of self; it writes the status line, the headers and the body
+# itself. A WSGI application receives the request as the environ dictionary.
+pack: python/http-server
+family: python
+version: 1
+description: >-
+  http.server request handlers (the request read from self, the Location header and the
+  response body written by the handler) and WSGI applications served by wsgiref (the environ
+  dictionary).
+models: [http.server, wsgiref]
+detect: [http.server, wsgiref]
+
+callbacks:
+  - id: py.http-server.wsgiref-application
+    paths: [wsgiref.simple_server.make_server]
+    callbacks: [2, app]
+    params:
+      # The names are those of the gateway interface: `HTTP_` and the name of a header.
+      - {index: 0, source: user-input, text: true}
+    note: >-
+      make_server(host, port, app) serves app; the application's first parameter is the WSGI
+      environ, built from the request line, headers and body.
+
+sources:
+  - id: py.http-server.request
+    paths:
+      - "http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.{path,rfile,requestline,raw_requestline}"
+    texts: ["http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.{path,rfile,requestline,raw_requestline}"]
+    note: >-
+      The request target (path with query string), the body stream (rfile) and the raw request
+      line, as a handler reads them from self.
+    tests:
+      must_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import sink
+
+
+        class LookupHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                sink(self.path)
+      must_not_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import sink
+
+
+        class LookupHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                sink(len(self.path))
+
+  - id: py.http-server.request-headers
+    paths:
+      - "http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.headers"
+    named_texts: ["http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.headers"]
+    except_classes: [open-redirect]
+    note: >-
+      The headers of the request. They choose no open redirect: a page of another site cannot
+      make a visitor's browser send a header, and the Referer names the page the visitor came
+      from.
+    tests:
+      must_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import sink
+
+
+        class LookupHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                sink(self.headers["X-Query"])
+      must_not_flow:
+        - |
+          from http.server import BaseHTTPRequestHandler
+
+          from hunterkai_test import sink
+
+
+          class LookupHandler(BaseHTTPRequestHandler):
+              def do_POST(self):
+                  sink(int(self.headers.get("Content-Length", "0")))
+        - |
+          from http.server import BaseHTTPRequestHandler
+
+
+          class LookupHandler(BaseHTTPRequestHandler):
+              def do_POST(self):
+                  self.send_response(303)
+                  self.send_header("Location", self.headers["Referer"])
+                  self.end_headers()
+
+sinks:
+  - id: py.http-server.location-header
+    paths:
+      - "http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.send_header"
+    class: open-redirect
+    args: [1, value]
+    position: redirect-host
+    when:
+      - arg: 0
+        equals: Location
+        ignore_case: true
+    fix_note: redirect-allowlist
+    note: The browser follows a Location header to the URL it holds.
+    tests:
+      must_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import source
+
+
+        class ReturnHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("location", source())
+                self.end_headers()
+      must_not_flow:
+        - |
+          from http.server import BaseHTTPRequestHandler
+          from urllib.parse import quote
+
+          from hunterkai_test import source
+
+
+          class ReturnHandler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(302)
+                  self.send_header("Location", "/welcome?next=" + quote(source(), safe=""))
+                  self.end_headers()
+        - |
+          from http.server import BaseHTTPRequestHandler
+
+          from hunterkai_test import source
+
+
+          class ReturnHandler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200)
+                  self.send_header("X-Request-Id", source())
+                  self.end_headers()
+
+  - id: py.http-server.response-body
+    paths:
+      - "http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.wfile.{write,writelines}"
+    class: xss-reflected
+    args: [0]
+    position: html
+    fix_note: xss-escape-output
+    note: >-
+      The handler writes the response body itself. A browser renders it as HTML when the
+      handler declares an HTML content type or none it trusts.
+    tests:
+      must_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import source
+
+
+        class GreetingHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = "<p>Hello, " + source() + "</p>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(body.encode("utf-8"))
+      must_not_flow: |
+        import html
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import source
+
+
+        class GreetingHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = "<p>Hello, " + html.escape(source()) + "</p>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(body.encode("utf-8"))
+
+propagators:
+  - id: py.http-server.body-read
+    paths:
+      - "http.server.{BaseHTTPRequestHandler,SimpleHTTPRequestHandler,CGIHTTPRequestHandler}.rfile.{read,read1,readline,readlines}"
+    from: [receiver]
+    note: Reading the request body stream returns the bytes the client sent.
+    tests:
+      must_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import sink
+
+
+        class UploadHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                sink(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+      must_not_flow: |
+        from http.server import BaseHTTPRequestHandler
+
+        from hunterkai_test import sink
+
+
+        class UploadHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                sink(len(self.rfile.read(16)))

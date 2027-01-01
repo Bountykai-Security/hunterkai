@@ -1,0 +1,20 @@
+module var_let_const (var_let_const.js)
+  binding scopes = Function { func: 1 }
+  f0 Module var_let_const parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function var_let_const:scopes parent=Some(0) class=None
+    param input #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:17
+    v1 = const Undefined @4:7
+    v2 = global use @3:3
+    v3 = call#0 @3:3
+    v4 = const Str("outer") @5:11
+    v5 = const Str("inner") @7:13
+    v6 = global use @8:5
+    v7 = call#1 @8:5
+    v8 = global use @10:3
+    v9 = call#2 @10:3
+    call#0 Plain `use` callee=v2 recv=- args=[v1] -> v3 @3:3
+    call#1 Plain `use` callee=v6 recv=- args=[v5] -> v7 @8:5
+    call#2 Plain `use` callee=v8 recv=- args=[v4] -> v9 @10:3
+    return v4

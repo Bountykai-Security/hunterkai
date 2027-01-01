@@ -1,0 +1,90 @@
+module membership_narrowing (membership_narrowing.js)
+  binding KINDS = Value { value: 3 }
+  binding LEVELS = Value { value: 6 }
+  binding pick = Function { func: 1 }
+  f0 Module membership_narrowing parent=None class=None
+    v0 = func f1 @4:1
+    v1 = const Str("png") @1:16
+    v2 = const Str("jpg") @1:23
+    v3 = Array {v1, v2} @1:15
+    v4 = const Str("low") @2:15
+    v5 = const Str("high") @2:22
+    v6 = Array {v4, v5} @2:14
+  f1 Function membership_narrowing:pick parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param kind #1 Positional v1 ann=- default=None
+    param level #2 Positional v2 ann=- default=None
+    param mode #3 Positional v3 ann=- default=None
+    v0 = param#0 @4:15
+    v1 = param#1 @4:20
+    v2 = param#2 @4:26
+    v3 = param#3 @4:33
+    v4 = const Str("png") @5:16
+    v5 = const Str("gif") @5:23
+    v6 = Array {v4, v5} @5:15
+    v7 = v6.includes @5:15
+    v8 = v0.ext @5:39
+    v9 = call#0 @5:15
+    v10 = v0.ext @5:50
+    v11 = const Str("png") @5:60
+    v12 = select [v4, v5, v11] @5:15
+    v13 = const Num("1") @6:18
+    v14 = const Num("2") @6:21
+    v15 = Array {v13, v14} @6:17
+    v16 = v15.includes @6:17
+    v17 = v0.size @6:33
+    v18 = call#1 @6:17
+    v19 = op Unary [v18] @6:16
+    v20 = const Num("1") @6:45
+    v21 = v0.size @6:49
+    v22 = select [v20, v13, v14] @6:16
+    v23 = global KINDS @7:8
+    v24 = v23.includes @7:8
+    v25 = call#2 @7:8
+    v26 = op Unary [v25] @7:7
+    v27 = const Str("png") @7:8
+    v28 = const Str("jpg") @7:8
+    v29 = select [v27, v28] @7:6
+    v30 = global Error @8:15
+    v31 = const Str("kind") @8:21
+    v32 = call#3 @8:11
+    v33 = global LEVELS @10:7
+    v34 = v33.includes @10:7
+    v35 = call#4 @10:7
+    v36 = global use @11:5
+    v37 = call#5 @11:5
+    v38 = const Str("a") @13:8
+    v39 = const Str("b") @13:13
+    v40 = Array {v38, v39} @13:7
+    v41 = v40.includes @13:7
+    v42 = call#6 @13:7
+    v43 = select [v38, v39] @13:6
+    v44 = global use @14:5
+    v45 = call#7 @14:5
+    v46 = const Str("c") @15:17
+    v47 = Array {v46} @15:16
+    v48 = v47.includes @15:16
+    v49 = call#8 @15:16
+    v50 = op Unary [v49] @15:14
+    v51 = select [v46] @15:13
+    v52 = const Str("c") @16:12
+    v53 = phi [v43, v52, v51] @13:3
+    v54 = global allowed @18:17
+    v55 = call#9 @18:17
+    v56 = v55.includes @18:17
+    v57 = call#10 @18:17
+    v58 = const Str("png") @18:51
+    v59 = select [v29, v58] @18:17
+    v60 = Array {v12, v22, v29, v2, v53, v59} @19:10
+    call#0 Plain `["png", "gif"].includes` callee=v7 recv=v6 args=[v8] -> v9 @5:15
+    call#1 Plain `[1, 2].includes` callee=v16 recv=v15 args=[v17] -> v18 @6:17
+    call#2 Plain `KINDS.includes` callee=v24 recv=v23 args=[v1] -> v25 @7:8
+    call#3 New `Error` callee=v30 recv=- args=[v31] -> v32 @8:11
+    call#4 Plain `LEVELS.includes` callee=v34 recv=v33 args=[v2] -> v35 @10:7
+    call#5 Plain `use` callee=v36 recv=- args=[v2] -> v37 @11:5
+    call#6 Plain `["a", "b"].includes` callee=v41 recv=v40 args=[v3] -> v42 @13:7
+    call#7 Plain `use` callee=v44 recv=- args=[v43] -> v45 @14:5
+    call#8 Plain `["c"].includes` callee=v48 recv=v47 args=[v3] -> v49 @15:16
+    call#9 Plain `allowed` callee=v54 recv=- args=[] -> v55 @18:17
+    call#10 Plain `allowed().includes` callee=v56 recv=v55 args=[v29] -> v57 @18:17
+    return v60

@@ -1,0 +1,82 @@
+module with_statement (with_statement.py)
+  binding run = Function { func: 1 }
+  binding parentheses = Function { func: 2 }
+  f0 Module with_statement parent=None class=None
+    v0 = func f1 @1:1
+    v1 = func f2 @10:1
+  f1 Function with_statement.run parent=Some(0) class=None async
+    param path #0 Positional v0 ann=- default=None
+    param db #1 Positional v1 ann=- default=None
+    param obj #2 Positional v2 ann=- default=None
+    v0 = param#0 @1:15
+    v1 = param#1 @1:21
+    v2 = param#2 @1:25
+    v3 = global open @2:10
+    v4 = call#0 @2:10
+    v5 = v4.__enter__ @2:10
+    v6 = call#1 @2:10
+    v7 = global lock @2:28
+    v8 = v6.read @3:16
+    v9 = call#2 @3:16
+    v10 = v1.session @4:16
+    v11 = call#3 @4:16
+    v12 = v11.__aenter__ @4:16
+    v13 = call#4 @4:16
+    v14 = await v13 @4:16
+    v15 = unpack v14[0] @4:33
+    v16 = unpack v14[1] @4:36
+    v17 = v15.execute @5:15
+    v18 = call#5 @5:15
+    v19 = await v18 @5:9
+    v20 = global ctx @6:10
+    v21 = call#6 @6:10
+    v22 = v21.__enter__ @6:10
+    v23 = call#7 @6:10
+    call#0 Plain `open` callee=v3 recv=- args=[v0] -> v4 @2:10
+    call#1 Plain `open(path).__enter__` callee=v5 recv=v4 args=[] -> v6 @2:10
+    call#2 Plain `fh.read` callee=v8 recv=v6 args=[] -> v9 @3:16
+    call#3 Plain `db.session` callee=v10 recv=v1 args=[] -> v11 @4:16
+    call#4 Plain `db.session().__aenter__` callee=v12 recv=v11 args=[] -> v13 @4:16
+    call#5 Plain `s.execute` callee=v17 recv=v15 args=[v9] -> v18 @5:15
+    call#6 Plain `ctx` callee=v20 recv=- args=[] -> v21 @6:10
+    call#7 Plain `ctx().__enter__` callee=v22 recv=v21 args=[] -> v23 @6:10
+    store Field { base: 2, name: "attr" } <- v23 @6:19
+  f2 Function with_statement.parentheses parent=Some(0) class=None
+    param path #0 Positional v0 ann=- default=None
+    param make #1 Positional v1 ann=- default=None
+    v0 = param#0 @10:17
+    v1 = param#1 @10:23
+    v2 = global open @11:11
+    v3 = call#0 @11:11
+    v4 = v3.__enter__ @11:11
+    v5 = call#1 @11:11
+    v6 = v5.read @12:9
+    v7 = call#2 @12:9
+    v8 = global open @14:9
+    v9 = call#3 @14:9
+    v10 = v9.__enter__ @14:9
+    v11 = call#4 @14:9
+    v12 = v11.read @16:9
+    v13 = call#5 @16:9
+    v14 = global open @17:11
+    v15 = call#6 @17:11
+    v16 = v15.__enter__ @17:11
+    v17 = call#7 @17:11
+    v18 = call#8 @17:32
+    v19 = v18.__enter__ @17:32
+    v20 = call#9 @17:32
+    v21 = v17.read @18:9
+    v22 = call#10 @18:9
+    v23 = call#11 @19:11
+    call#0 Plain `open` callee=v2 recv=- args=[v0] -> v3 @11:11
+    call#1 Plain `open(path).__enter__` callee=v4 recv=v3 args=[] -> v5 @11:11
+    call#2 Plain `one.read` callee=v6 recv=v5 args=[] -> v7 @12:9
+    call#3 Plain `open` callee=v8 recv=- args=[v0] -> v9 @14:9
+    call#4 Plain `open(path).__enter__` callee=v10 recv=v9 args=[] -> v11 @14:9
+    call#5 Plain `last.read` callee=v12 recv=v11 args=[] -> v13 @16:9
+    call#6 Plain `open` callee=v14 recv=- args=[v0] -> v15 @17:11
+    call#7 Plain `open(path).__enter__` callee=v16 recv=v15 args=[] -> v17 @17:11
+    call#8 Plain `make` callee=v1 recv=- args=[] -> v18 @17:32
+    call#9 Plain `make().__enter__` callee=v19 recv=v18 args=[] -> v20 @17:32
+    call#10 Plain `first.read` callee=v21 recv=v17 args=[v20] -> v22 @18:9
+    call#11 Plain `make` callee=v1 recv=- args=[] -> v23 @19:11

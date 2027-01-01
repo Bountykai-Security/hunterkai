@@ -1,0 +1,16 @@
+module string_escapes (string_escapes.py)
+  binding a = Value { value: 0 }
+  binding b = Value { value: 1 }
+  binding c = Value { value: 2 }
+  binding d = Value { value: 3 }
+  binding e = Value { value: 4 }
+  binding f = Value { value: 5 }
+  binding g = Value { value: 6 }
+  f0 Module string_escapes parent=None class=None
+    v0 = const Str("tab\there") @1:5
+    v1 = const Str("raw\\d") @2:5
+    v2 = const Str("AéA") @3:5
+    v3 = const Bytes("�\0") @4:5
+    v4 = const Str("tab\there\n") @5:5
+    v5 = const Str("multi\nline") @6:5
+    v6 = const Str("linecontinued") @8:5

@@ -1,0 +1,45 @@
+import os
+
+from flask import Flask, request
+
+app = Flask(__name__)
+
+PAD0 = "echo "
+PAD1 = PAD0 + PAD0
+PAD2 = PAD1 + PAD1
+PAD3 = PAD2 + PAD2
+PAD4 = PAD3 + PAD3
+PAD5 = PAD4 + PAD4
+PAD6 = PAD5 + PAD5
+PAD7 = PAD6 + PAD6
+PAD8 = PAD7 + PAD7
+PAD9 = PAD8 + PAD8
+PAD10 = PAD9 + PAD9
+PAD11 = PAD10 + PAD10
+PAD12 = PAD11 + PAD11
+PAD13 = PAD12 + PAD12
+PAD14 = PAD13 + PAD13
+PAD15 = PAD14 + PAD14
+PAD16 = PAD15 + PAD15
+PAD17 = PAD16 + PAD16
+PAD18 = PAD17 + PAD17
+PAD19 = PAD18 + PAD18
+PAD20 = PAD19 + PAD19
+PAD21 = PAD20 + PAD20
+PAD22 = PAD21 + PAD21
+PAD23 = PAD22 + PAD22
+PAD24 = PAD23 + PAD23
+PAD25 = PAD24 + PAD24
+PAD26 = PAD25 + PAD25
+PAD27 = PAD26 + PAD26
+PAD28 = PAD27 + PAD27
+PAD29 = PAD28 + PAD28
+PAD30 = PAD29 + PAD29
+PAD31 = PAD30 + PAD30
+PAD32 = PAD31 + PAD31
+
+
+@app.route("/banner", methods=["POST"])
+def print_banner():
+    os.system(PAD32 + request.form.get("text", ""))
+    return {"ok": True}

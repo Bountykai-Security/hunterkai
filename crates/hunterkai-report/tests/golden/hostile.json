@@ -1,0 +1,478 @@
+{
+  "findings": [
+    {
+      "alt_witnesses": 0,
+      "atoms": [],
+      "attempt": "not_attempted",
+      "claim_type": "misuse",
+      "class": "hardcoded-secret",
+      "cone_signature": "cone1-000000000000000000000003",
+      "cwe": [
+        798
+      ],
+      "disposition": "open",
+      "fix_note": "hardcoded-secret",
+      "id": "HK-0003",
+      "location": {
+        "path": "config/keys.py",
+        "snippet": "[snippet withheld: it holds a secret]",
+        "span": {
+          "end_byte": 710,
+          "end_col": 10,
+          "end_line": 7,
+          "start_byte": 701,
+          "start_col": 1,
+          "start_line": 7
+        }
+      },
+      "message": "Engine-written explanation.",
+      "occurrence_id": "hk1-000000000000000000000003",
+      "path_condition": "unchecked",
+      "precision": "unmeasured",
+      "region_complete": true,
+      "rule_id": "test.hardcoded-secret",
+      "secret": {
+        "hash": "62b760d48e7e58eb",
+        "length": 45,
+        "prefix": "hunt"
+      },
+      "severity": "high",
+      "tier": "misuse-present",
+      "title": "Hard-coded secret: a credential is written in the source"
+    },
+    {
+      "alt_witnesses": 0,
+      "atoms": [],
+      "attempt": "not_attempted",
+      "claim_type": "misuse",
+      "class": "misconfiguration",
+      "cone_signature": "cone1-000000000000000000000001",
+      "cwe": [
+        16
+      ],
+      "disposition": "open",
+      "fix_note": "misconfiguration",
+      "id": "HK-0001",
+      "location": {
+        "path": "src/app/settings.py",
+        "snippet": "DEBUG = True  # ```fence```\nprint('```')",
+        "span": {
+          "end_byte": 321,
+          "end_col": 21,
+          "end_line": 3,
+          "start_byte": 309,
+          "start_col": 9,
+          "start_line": 3
+        },
+        "symbol": "app.settings"
+      },
+      "message": "The application starts with debug mode on.",
+      "occurrence_id": "hk1-000000000000000000000001",
+      "path_condition": "unchecked",
+      "precision": "unmeasured",
+      "region_complete": true,
+      "rule_id": "test.misconfiguration",
+      "severity": "medium",
+      "tier": "misuse-present",
+      "title": "Debug mode enabled in production code"
+    },
+    {
+      "alt_witnesses": 0,
+      "atoms": [],
+      "attempt": "not_attempted",
+      "claim_type": "flow",
+      "class": "sql-injection",
+      "cone_signature": "cone1-000000000000000000000002",
+      "cwe": [
+        89
+      ],
+      "disposition": "open",
+      "edge_tier": "strict",
+      "fix_note": "sql-injection",
+      "id": "HK-0002",
+      "location": {
+        "path": "packages/@org/team/src/db.js",
+        "snippet": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [10481760 more characters]",
+        "span": {
+          "end_byte": 2010,
+          "end_col": 10,
+          "end_line": 20,
+          "start_byte": 2001,
+          "start_col": 1,
+          "start_line": 20
+        },
+        "symbol": "runQuery"
+      },
+      "message": "Data from a request parameter reaches a SQL query without a sanitizer.",
+      "occurrence_id": "hk1-000000000000000000000002",
+      "path_condition": "unchecked",
+      "precision": "unmeasured",
+      "region_complete": true,
+      "rule_id": "test.sql-injection",
+      "severity": "critical",
+      "source": {
+        "path": "src/\\x1b[31mred\\x1b[0m\\x1b]8;;https://example.invalid\\x07link\\x1b]8;;\\x07.js",
+        "snippet": "const q = req.query.q; // \\u{202e} \\u{2066}admin\\u{2069} \\u{2066}",
+        "span": {
+          "end_byte": 410,
+          "end_col": 10,
+          "end_line": 4,
+          "start_byte": 401,
+          "start_col": 1,
+          "start_line": 4
+        },
+        "symbol": "handler"
+      },
+      "tier": "candidate",
+      "title": "SQL injection: request data reaches a query",
+      "witness": [
+        {
+          "edge": "strict",
+          "kind": "source",
+          "location": {
+            "path": "src/\\x1b[31mred\\x1b[0m\\x1b]8;;https://example.invalid\\x07link\\x1b]8;;\\x07.js",
+            "snippet": "const q = req.query.q; // \\u{202e} \\u{2066}admin\\u{2069} \\u{2066}",
+            "span": {
+              "end_byte": 410,
+              "end_col": 10,
+              "end_line": 4,
+              "start_byte": 401,
+              "start_col": 1,
+              "start_line": 4
+            },
+            "symbol": "handler"
+          },
+          "note": "request parameter read"
+        },
+        {
+          "edge": "strict",
+          "kind": "concat",
+          "location": {
+            "path": "packages/@org/team/src/util.js",
+            "snippet": "return '`' + q + '`';",
+            "span": {
+              "end_byte": 1010,
+              "end_col": 10,
+              "end_line": 10,
+              "start_byte": 1001,
+              "start_col": 1,
+              "start_line": 10
+            },
+            "symbol": "build\\u{200b}Query"
+          },
+          "note": "string building"
+        },
+        {
+          "edge": "strict",
+          "kind": "sink",
+          "location": {
+            "path": "packages/@org/team/src/db.js",
+            "snippet": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [10481760 more characters]",
+            "span": {
+              "end_byte": 2010,
+              "end_col": 10,
+              "end_line": 20,
+              "start_byte": 2001,
+              "start_col": 1,
+              "start_line": 20
+            },
+            "symbol": "runQuery"
+          },
+          "note": "argument 0 of `query`"
+        }
+      ]
+    },
+    {
+      "alt_witnesses": 0,
+      "atoms": [],
+      "attempt": "not_attempted",
+      "blocking_cause": "unknown-callee",
+      "claim_type": "flow",
+      "class": "path-traversal",
+      "cone_signature": "cone1-000000000000000000000004",
+      "cwe": [
+        22
+      ],
+      "disposition": "open",
+      "edge_tier": "unknown",
+      "fix_note": "path-traversal",
+      "id": "HK-0004",
+      "location": {
+        "path": "src/files.py",
+        "snippet": "open(path)",
+        "span": {
+          "end_byte": 1210,
+          "end_col": 10,
+          "end_line": 12,
+          "start_byte": 1201,
+          "start_col": 1,
+          "start_line": 12
+        },
+        "symbol": "files.read"
+      },
+      "message": "Engine-written explanation.",
+      "occurrence_id": "hk1-000000000000000000000004",
+      "path_condition": "unchecked",
+      "precision": "unmeasured",
+      "region_complete": true,
+      "rule_id": "test.path-traversal",
+      "severity": "high",
+      "tier": "plausible",
+      "title": "Path traversal: test finding"
+    },
+    {
+      "alt_witnesses": 0,
+      "atoms": [],
+      "attempt": "not_attempted",
+      "claim_type": "fact",
+      "class": "bola",
+      "cone_signature": "cone1-000000000000000000000005",
+      "cwe": [
+        639
+      ],
+      "disposition": "open",
+      "fix_note": "bola",
+      "id": "HK-0005",
+      "location": {
+        "path": "src/routes/items.py",
+        "span": {
+          "end_byte": 3010,
+          "end_col": 10,
+          "end_line": 30,
+          "start_byte": 3001,
+          "start_col": 1,
+          "start_line": 30
+        },
+        "symbol": "items.get"
+      },
+      "message": "Engine-written explanation.",
+      "occurrence_id": "hk1-000000000000000000000005",
+      "path_condition": "unchecked",
+      "precision": "unmeasured",
+      "region_complete": true,
+      "rule_id": "test.bola",
+      "severity": "high",
+      "tier": "assist",
+      "title": "Broken object-level authorization: test finding"
+    }
+  ],
+  "kind": "hunterkai-report",
+  "ledger": {
+    "call_sites": {
+      "strict": 10,
+      "unknown": 3,
+      "weak": 1,
+      "wide": 2
+    },
+    "candidates": {
+      "by_tier": [
+        [
+          "misuse-present",
+          2
+        ],
+        [
+          "candidate",
+          1
+        ],
+        [
+          "plausible",
+          1
+        ],
+        [
+          "assist",
+          1
+        ]
+      ],
+      "total": 5
+    },
+    "classes": [
+      {
+        "class": "sql-injection",
+        "state": "enabled",
+        "statement": "Sinks modelled for the test pack | two wrappers unmodelled."
+      },
+      {
+        "class": "xss-reflected",
+        "state": "held",
+        "statement": "Precision for this class is not measured yet."
+      }
+    ],
+    "config": [
+      {
+        "path": ".hunterkai/baseline.json",
+        "state": "ignored-untrusted"
+      }
+    ],
+    "files": [
+      {
+        "kind": {
+          "source": "python"
+        },
+        "path": "config/keys.py",
+        "size": 100,
+        "status": "analysed"
+      },
+      {
+        "kind": {
+          "source": "javascript"
+        },
+        "path": "packages/@org/team/src/db.js",
+        "size": 100,
+        "status": "analysed"
+      },
+      {
+        "kind": {
+          "source": "javascript"
+        },
+        "path": "packages/@org/team/src/util.js",
+        "size": 100,
+        "status": "analysed"
+      },
+      {
+        "kind": {
+          "source": "javascript"
+        },
+        "path": "src/\\x1b[31mred\\x1b[0m\\x1b]8;;https://example.invalid\\x07link\\x1b]8;;\\x07.js",
+        "ranges": [
+          {
+            "end": 20,
+            "start": 10
+          }
+        ],
+        "reason": "parse-errors",
+        "size": 100,
+        "status": "partial"
+      },
+      {
+        "kind": {
+          "source": "python"
+        },
+        "path": "src/app/settings.py",
+        "size": 100,
+        "status": "analysed"
+      },
+      {
+        "kind": {
+          "source": "python"
+        },
+        "path": "src/files.py",
+        "size": 100,
+        "status": "analysed"
+      },
+      {
+        "bound": "value visits",
+        "kind": {
+          "source": "python"
+        },
+        "path": "src/routes/items.py",
+        "size": 100,
+        "stage": "taint",
+        "status": "capped"
+      },
+      {
+        "detail": "worker stopped \\x1b[2J",
+        "kind": {
+          "source": "python"
+        },
+        "path": "src/broken\\u{202e}yp.py",
+        "size": 100,
+        "status": "crashed"
+      },
+      {
+        "kind": {
+          "source": "javascript"
+        },
+        "path": "dist/app.min.js",
+        "rule": "minified",
+        "size": 100,
+        "status": "skipped"
+      },
+      {
+        "kind": "other",
+        "path": "assets/logo.png",
+        "rule": "binary",
+        "size": 100,
+        "status": "skipped"
+      },
+      {
+        "kind": "template",
+        "path": "templates/index.html",
+        "size": 100,
+        "status": "not-analysed",
+        "what": "template"
+      }
+    ],
+    "frameworks": [],
+    "layers": [
+      {
+        "name": "parse",
+        "state": "ran",
+        "wall_ms": 12,
+        "work": 100
+      },
+      {
+        "name": "taint",
+        "state": "capped",
+        "wall_ms": 40,
+        "work": 5000
+      }
+    ],
+    "schema": "0.1",
+    "skipped_dirs": [
+      {
+        "files": 120,
+        "path": "node_modules",
+        "rule": "vendored"
+      }
+    ],
+    "totals": {
+      "analysed": 5,
+      "capped": 1,
+      "crashed": 1,
+      "not_analysed": 1,
+      "partial": 1,
+      "skipped": 2,
+      "skipped_dir_files": 120,
+      "universe": 131
+    },
+    "universe": "filesystem",
+    "unmodelled_calls": [
+      {
+        "callee": "somelib.client.send",
+        "family": "js",
+        "tainted_calls": 2
+      }
+    ]
+  },
+  "meta": {
+    "configuration": "interactive",
+    "derivation": "cold",
+    "engine_version": "0.1.0",
+    "finished_at": "2026-11-11T10:00:12Z",
+    "mode": "offline",
+    "occurrence_scheme": "v2",
+    "root": "demo-repo",
+    "scan_id": "20261111T100000Z-0a1b2c3d",
+    "spec_hash": "0123456789abcdef0123",
+    "started_at": "2026-11-11T10:00:00Z",
+    "wall_time": {
+      "unit": "milliseconds",
+      "value": 12345
+    }
+  },
+  "notes": [],
+  "schema": "0.1",
+  "summary": {
+    "by_tier": {
+      "assist": 1,
+      "candidate": 1,
+      "misuse-present": 2,
+      "plausible": 1
+    },
+    "coverage_line": "analysed 6 of 131 files (1 partially); 1 crashed; 1 capped by a work bound; 122 skipped: top rules vendored or installed dependency (120), binary (1), minified (1); 1 present but not analysed",
+    "listed": 5,
+    "precision": "unmeasured",
+    "printable": 5,
+    "withheld_locked_tier": 0
+  }
+}

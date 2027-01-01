@@ -1,0 +1,37 @@
+module async_await (async_await.py)
+  binding fetch = Function { func: 1 }
+  f0 Module async_await parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function async_await.fetch parent=Some(0) class=None async
+    param client #0 Positional v0 ann=- default=None
+    param urls #1 Positional v1 ann=- default=None
+    v0 = param#0 @1:17
+    v1 = param#1 @1:25
+    v2 = List {} @2:15
+    v3 = v0.stream @3:22
+    v4 = call#0 @3:22
+    v5 = iter v4 @3:15
+    v6 = v0.get @4:22
+    v7 = call#1 @4:22
+    v8 = await v7 @4:16
+    v9 = v2.append @5:9
+    v10 = v8.json @5:30
+    v11 = call#2 @5:30
+    v12 = await v11 @5:24
+    v13 = call#3 @5:9
+    v14 = v0.lock @6:16
+    v15 = call#4 @6:16
+    v16 = v15.__aenter__ @6:16
+    v17 = call#5 @6:16
+    v18 = await v17 @6:16
+    v19 = v18.release @7:15
+    v20 = call#6 @7:15
+    v21 = await v20 @7:9
+    call#0 Plain `client.stream` callee=v3 recv=v0 args=[v1] -> v4 @3:22
+    call#1 Plain `client.get` callee=v6 recv=v0 args=[v5] -> v7 @4:22
+    call#2 Plain `resp.json` callee=v10 recv=v8 args=[] -> v11 @5:30
+    call#3 Plain `results.append` callee=v9 recv=v2 args=[v12] -> v13 @5:9
+    call#4 Plain `client.lock` callee=v14 recv=v0 args=[] -> v15 @6:16
+    call#5 Plain `client.lock().__aenter__` callee=v16 recv=v15 args=[] -> v17 @6:16
+    call#6 Plain `lock.release` callee=v19 recv=v18 args=[] -> v20 @7:15
+    return v2

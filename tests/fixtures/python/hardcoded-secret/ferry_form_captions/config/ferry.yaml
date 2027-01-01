@@ -1,0 +1,8 @@
+maps:
+  host: maps
+  port: 443
+  api_key: "[votre_clé]"
+cache:
+  host: cache
+  port: 6379
+  password: Пароль

@@ -1,0 +1,10 @@
+# Route policy of the notes site: everything needs a signed-in user, reports need a
+# permission, and notes belong to their owners.
+version: 1
+default: authentication
+routes:
+  - path: "/reports/"
+    require: role
+objects:
+  - model: Note
+    require: ownership

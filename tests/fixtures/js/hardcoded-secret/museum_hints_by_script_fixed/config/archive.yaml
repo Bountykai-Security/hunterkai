@@ -1,0 +1,4 @@
+archive:
+  host: archive
+  user: museum
+  password: ${ARCHIVE_PASSWORD}

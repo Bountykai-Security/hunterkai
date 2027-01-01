@@ -1,0 +1,12 @@
+# Who opens the doors of the lockers.
+[mail]
+host = "mail.example.org"
+password = "replace-this-text"
+
+[cookies.visitor] # one for each day
+hours = 8
+secret = "replace-this-text"
+
+[[users]] # the first one
+name = "keeper"
+password = "replace-this-text"

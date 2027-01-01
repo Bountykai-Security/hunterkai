@@ -1,0 +1,9 @@
+module implicit_concat (implicit_concat.py)
+  binding q = Value { value: 1 }
+  binding r = Value { value: 2 }
+  binding s = Value { value: 3 }
+  f0 Module implicit_concat parent=None class=None
+    v0 = global uid @3:20
+    v1 = concat ["SELECT * FROM t WHERE id = ", v0] @1:6
+    v2 = const Str("abc") @4:5
+    v3 = const Bytes("xy") @5:5

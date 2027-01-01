@@ -1,0 +1,11 @@
+{
+  // The gallery's server. The snippets it shows are text, not part of the build.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "esModuleInterop": true,
+    "outDir": "dist"
+  },
+  "exclude": ["snippets", "dist", "node_modules"]
+}

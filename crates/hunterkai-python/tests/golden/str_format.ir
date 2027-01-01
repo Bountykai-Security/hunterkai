@@ -1,0 +1,36 @@
+module str_format (str_format.py)
+  binding fmt = Function { func: 1 }
+  f0 Module str_format parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function str_format.fmt parent=Some(0) class=None
+    param user #0 Positional v0 ann=- default=None
+    param items #1 Positional v1 ann=- default=None
+    param kw #2 Positional v2 ann=- default=None
+    param args #3 Positional v3 ann=- default=None
+    v0 = param#0 @1:9
+    v1 = param#1 @1:15
+    v2 = param#2 @1:22
+    v3 = param#3 @1:26
+    v4 = concat ["Hello ", v0, ", you have ", v1, " items"] @2:9
+    v5 = v0.name @3:9
+    v6 = v1.0 @3:9
+    v7 = concat [v5, " owns ", v6] @3:9
+    v8 = concat [v0, " {literal}"] @4:9
+    v9 = const Str("id={}") @5:16
+    v10 = concat ["id=", v0] @6:9
+    v11 = v2.name @7:9
+    v12 = concat [v11] @7:9
+    v13 = v0.format @8:9
+    v14 = call#0 @8:9
+    v15 = const Str("{0}{}") @9:9
+    v16 = v15.format @9:9
+    v17 = const Num("1") @9:24
+    v18 = const Num("2") @9:27
+    v19 = call#1 @9:9
+    v20 = unpack v3[0] @10:9
+    v21 = unpack v3[1] @10:9
+    v22 = concat [v20, " ", v21] @10:9
+    v23 = Tuple {v4, v7, v8, v10, v12, v14, v19, v22} @11:12
+    call#0 Plain `user.format` callee=v13 recv=v0 args=[v1] -> v14 @8:9
+    call#1 Plain `"{0}{}".format` callee=v16 recv=v15 args=[v17, v18] -> v19 @9:9
+    return v23

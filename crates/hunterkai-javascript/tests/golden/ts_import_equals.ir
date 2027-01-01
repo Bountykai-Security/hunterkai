@@ -1,0 +1,20 @@
+module ts_import_equals (ts_import_equals.ts)
+  import#0 Require local=fs module=fs member=- in f0
+  export Re = Local { name: "Re" }
+  export * = Value { value: 7 }
+  export text = Value { value: 6 }
+  export Alias = Value { value: 2 }
+  binding fs = Import { import: 0 }
+  binding Alias = Value { value: 2 }
+  binding Re = Value { value: 3 }
+  binding text = Value { value: 6 }
+  f0 Module ts_import_equals parent=None class=None
+    v0 = import#0 @2:8
+    v1 = global Validation @3:16
+    v2 = v1.Rules @3:16
+    v3 = global Validation @4:20
+    v4 = v0.readFileSync @5:14
+    v5 = const Str("a") @5:30
+    v6 = call#0 @5:14
+    v7 = Object {text: v6, Alias: v2} @6:10
+    call#0 Plain `fs.readFileSync` callee=v4 recv=v0 args=[v5] -> v6 @5:14

@@ -1,0 +1,1766 @@
+# The Python standard library. See builtins.yaml for the conventions shared by every pack.
+pack: python/stdlib
+family: python
+version: 1
+description: >-
+  The Python standard library: process execution (os, subprocess, asyncio), the results of
+  asyncio's awaitable wrappers, file system access (open variants, os, shutil, pathlib,
+  tarfile), archive members (zipfile, tarfile), sqlite3 queries, pickle-family
+  deserialization, urllib and http.client requests and URL joins, dynamic imports, regular
+  expressions, command-line and environment sources, and the common sanitizers and
+  propagators.
+models: [python-stdlib]
+detect:
+  - os
+  - posixpath
+  - ntpath
+  - sys
+  - fileinput
+  - subprocess
+  - asyncio
+  - shutil
+  - pathlib
+  - tarfile
+  - zipfile
+  - gzip
+  - bz2
+  - lzma
+  - zlib
+  - codecs
+  - sqlite3
+  - pickle
+  - marshal
+  - shelve
+  - urllib
+  - http
+  - importlib
+  - runpy
+  - re
+  - shlex
+  - pipes
+  - html
+  - argparse
+  - hashlib
+  - hmac
+  - uuid
+  - datetime
+  - decimal
+  - fractions
+  - json
+  - base64
+  - binascii
+  - copy
+  - textwrap
+
+types:
+  - id: py.stdlib.type.sqlite3-connection
+    paths: ["sqlite3.connect()", "sqlite3.dbapi2.connect()", "sqlite3.Connection.__enter__()"]
+    type: sqlite3.Connection
+  - id: py.stdlib.type.sqlite3-cursor
+    paths: ["sqlite3.Connection.{cursor(),execute(),executemany(),executescript()}"]
+    type: sqlite3.Cursor
+  - id: py.stdlib.type.pathlib-path
+    paths:
+      - "pathlib.{Path(),PurePath(),PosixPath(),WindowsPath(),PurePosixPath(),PureWindowsPath()}"
+      - "pathlib.{PurePath,PosixPath,WindowsPath,PurePosixPath,PureWindowsPath}"
+      - "pathlib.Path.{joinpath(),resolve(),absolute(),expanduser(),with_name(),with_suffix(),with_stem(),with_segments(),relative_to(),cwd(),home()}"
+      - "pathlib.Path.parent"
+    type: pathlib.Path
+  - id: py.stdlib.type.tarfile
+    paths: ["tarfile.{open(),TarFile()}", "tarfile.TarFile.{open(),__enter__()}"]
+    type: tarfile.TarFile
+  - id: py.stdlib.type.zipfile
+    paths: ["zipfile.ZipFile()", "zipfile.ZipFile.__enter__()"]
+    type: zipfile.ZipFile
+  - id: py.stdlib.type.argparse
+    paths: ["argparse.ArgumentParser()"]
+    type: argparse.ArgumentParser
+  - id: py.stdlib.type.hash
+    paths:
+      - "hashlib.{md5(),sha1(),sha224(),sha256(),sha384(),sha512(),sha3_224(),sha3_256(),sha3_384(),sha3_512(),blake2b(),blake2s(),new(),file_digest()}"
+      - "hmac.{new(),HMAC()}"
+      - "hashlib.Hash.copy()"
+    type: hashlib.Hash
+  - id: py.stdlib.type.url-opener
+    paths: ["urllib.request.{build_opener(),OpenerDirector()}"]
+    type: urllib.request.OpenerDirector
+  - id: py.stdlib.type.url-request
+    paths: ["urllib.request.Request()"]
+    type: urllib.request.Request
+  - id: py.stdlib.type.regex-pattern
+    paths: ["re.compile()"]
+    type: re.Pattern
+  - id: py.stdlib.type.regex-match
+    paths: ["re.{match(),search(),fullmatch()}", "re.Pattern.{match(),search(),fullmatch()}"]
+    type: re.Match
+
+sources:
+  - id: py.stdlib.argv
+    paths: [sys.argv, sys.orig_argv]
+    label: cli
+    note: Command-line arguments. Findings need the cli label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        import sys
+
+        from hunterkai_test import sink
+
+        sink(sys.argv[1])
+      must_not_flow: |
+        import sys
+
+        from hunterkai_test import sink
+
+        sink(len(sys.argv))
+
+  - id: py.stdlib.stdin
+    paths: [sys.stdin, "sys.stdin.{read(),readline(),readlines()}", "fileinput.input()"]
+    label: cli
+    note: Standard input. Findings need the cli label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        import sys
+
+        from hunterkai_test import sink
+
+        expression = sys.stdin.readline()
+        sink(expression)
+      must_not_flow: |
+        import sys
+
+        from hunterkai_test import sink
+
+        count = int(sys.stdin.readline())
+        sink(count)
+
+  - id: py.stdlib.argparse
+    paths: ["argparse.ArgumentParser.{parse_args(),parse_known_args(),parse_intermixed_args()}"]
+    label: cli
+    note: Parsed command-line options. Findings need the cli label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        import argparse
+
+        from hunterkai_test import sink
+
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--expression")
+        options = parser.parse_args()
+        sink(options.expression)
+      must_not_flow: |
+        import argparse
+
+        from hunterkai_test import sink
+
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--count", type=int, default=1)
+        options = parser.parse_args()
+        sink(int(options.count))
+
+  - id: py.stdlib.environment
+    paths: [os.environ, os.environb, "os.{getenv(),getenvb()}"]
+    label: env
+    note: The process environment. Findings need the env label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import sink
+
+        sink(os.environ.get("REPORT_FORMULA", "0"))
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import sink
+
+        sink(int(os.getenv("WORKER_COUNT", "4")))
+
+sinks:
+  - id: py.stdlib.shell-command
+    paths:
+      - "os.{system,popen}"
+      - "subprocess.{getoutput,getstatusoutput}"
+      - asyncio.create_subprocess_shell
+    class: command-injection
+    args: [0, command, cmd]
+    position: shell-string
+    fix_note: command-no-shell
+    note: These calls always hand their command to a shell.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        host = source()
+        os.system("ping -c 1 " + host)
+      must_not_flow: |
+        import os
+        import shlex
+
+        from hunterkai_test import source
+
+        host = source()
+        os.system("ping -c 1 " + shlex.quote(host))
+
+  - id: py.stdlib.subprocess-shell
+    paths: ["subprocess.{run,call,check_call,check_output,Popen}"]
+    class: command-injection
+    args: [0, args, executable]
+    position: shell-string
+    when:
+      - arg: shell
+        equals: true
+    fix_note: command-no-shell
+    tests:
+      must_flow: |
+        import subprocess
+
+        from hunterkai_test import source
+
+        archive = source()
+        subprocess.run(f"tar -xzf {archive}", shell=True, check=True)
+      must_not_flow:
+        - |
+          import shlex
+          import subprocess
+
+          from hunterkai_test import source
+
+          archive = source()
+          subprocess.run(f"tar -xzf {shlex.quote(archive)}", shell=True, check=True)
+        - |
+          import subprocess
+
+          from hunterkai_test import source
+
+          archive = source()
+          subprocess.run("pack-archive", shell=True, check=True, env={"args": archive})
+
+  - id: py.stdlib.subprocess-argv
+    paths: ["subprocess.{run,call,check_call,check_output,Popen}"]
+    class: command-injection
+    args: [0, args, executable]
+    field: "0"
+    position: argv
+    unless:
+      - arg: shell
+        equals: true
+    fix_note: command-no-shell
+    note: >-
+      Without a shell, the program is the first element of the argument vector (or the
+      executable argument), and tainted data there chooses what runs. A later element only
+      reaches a fixed program; whether it can inject options depends on that program, so it is
+      not reported as command injection.
+    tests:
+      must_flow: |
+        import subprocess
+
+        from hunterkai_test import source
+
+        tool = source()
+        subprocess.run([tool, "--version"], check=True)
+      must_not_flow:
+        - |
+          import subprocess
+
+          from hunterkai_test import source
+
+          revision = source()
+          subprocess.run(["git", "log", "--", revision], check=True)
+        - |
+          import subprocess
+
+          from hunterkai_test import source
+
+          pid = int(source())
+          subprocess.run(["kill", "-TERM", str(pid)], check=True)
+
+  - id: py.stdlib.process-spawn
+    paths:
+      - "os.{execl,execle,execlp,execlpe,execv,execve,execvp,execvpe}"
+      - "os.{posix_spawn,posix_spawnp}"
+      - asyncio.create_subprocess_exec
+    class: command-injection
+    args: [0, path, file, program]
+    position: argv
+    fix_note: command-no-shell
+    note: >-
+      The first argument is the program that runs. Later arguments only reach that program, as
+      with an argument vector (see py.stdlib.subprocess-argv).
+    tests:
+      must_flow: |
+        import asyncio
+
+        from hunterkai_test import source
+
+
+        async def run_tool():
+            program = source()
+            process = await asyncio.create_subprocess_exec(program, "--version")
+            await process.wait()
+      must_not_flow: |
+        import asyncio
+
+        from hunterkai_test import source
+
+
+        async def make_thumbnail():
+            name = source()
+            process = await asyncio.create_subprocess_exec("convert", "--", name, "thumb.png")
+            await process.wait()
+
+  - id: py.stdlib.process-spawn-mode
+    paths: ["os.{spawnl,spawnle,spawnlp,spawnlpe,spawnv,spawnve,spawnvp,spawnvpe}"]
+    class: command-injection
+    args: [1, path, file]
+    position: argv
+    fix_note: command-no-shell
+    note: The os.spawn functions take the mode first and the program second.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        program = source()
+        os.spawnlp(os.P_WAIT, program, program, "--version")
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        name = source()
+        os.spawnlp(os.P_WAIT, "gzip", "gzip", "-k", "--", name)
+
+  - id: py.stdlib.file-open
+    paths: ["{codecs,gzip,bz2,lzma}.open", os.open]
+    class: path-traversal
+    args: [0, filename, path]
+    position: file-path
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        import gzip
+
+        from hunterkai_test import source
+
+        name = source()
+        with gzip.open("/var/log/service/" + name, "rt") as handle:
+            lines = handle.readlines()
+      must_not_flow: |
+        import gzip
+        import os
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        with gzip.open(os.path.join("/var/log/service", name), "rt") as handle:
+            lines = handle.readlines()
+
+  - id: py.stdlib.file-modify
+    paths:
+      - "os.{remove,unlink,rmdir,removedirs,mkdir,makedirs,chmod,chown,lchown,truncate,utime,mkfifo,mknod,listdir,scandir,walk}"
+      - shutil.rmtree
+    class: path-traversal
+    args: [0, path, top]
+    position: file-path
+    whole_directory: ["os.{chmod,chown,lchown,listdir,scandir,walk}", shutil.rmtree]
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        name = source()
+        os.remove(os.path.join("/srv/uploads", name))
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        os.remove(os.path.join("/srv/uploads", name))
+
+  - id: py.stdlib.file-copy-move
+    paths:
+      - "os.{rename,renames,replace,link,symlink}"
+      - "shutil.{copy,copy2,copyfile,copytree,move}"
+    class: path-traversal
+    args: [0, 1, src, dst]
+    position: file-path
+    whole_directory: ["os.{rename,renames,replace,symlink}", "shutil.{copy,copy2,copytree,move}"]
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        import shutil
+
+        from hunterkai_test import source
+
+        target = source()
+        shutil.move("/srv/incoming/report.pdf", "/srv/archive/" + target)
+      must_not_flow: |
+        import os
+        import shutil
+
+        from hunterkai_test import source
+
+        target = os.path.basename(source())
+        shutil.move("/srv/incoming/report.pdf", os.path.join("/srv/archive", target))
+
+  - id: py.stdlib.file-copy-served
+    paths: ["shutil.{copy,copy2,copyfile,move}", "os.{rename,replace}"]
+    class: file-upload
+    args: [1, dst]
+    position: file-path
+    served: {}
+    note: >-
+      Copying or moving a file to a name the client chose in a directory the server serves
+      (the destination argument).
+    fix_note: upload-validate
+    tests:
+      must_flow: |
+        import os
+        import shutil
+
+        from flask import Flask
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        def publish(temp_path):
+            name = os.path.basename(source())
+            shutil.move(temp_path, os.path.join(app.static_folder, "files", name))
+      must_not_flow: |
+        import os
+        import shutil
+        import uuid
+
+        from flask import Flask
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        def publish(temp_path):
+            label = source()
+            shutil.move(temp_path, os.path.join(app.static_folder, "files", uuid.uuid4().hex + ".bin"))
+            return label
+
+  - id: py.stdlib.pathlib-file
+    paths: ["pathlib.Path.{open,read_text,read_bytes,write_text,write_bytes,unlink,rmdir,mkdir,touch,chmod,iterdir}"]
+    class: path-traversal
+    args: [receiver]
+    position: file-path
+    whole_directory: "pathlib.Path.{chmod,iterdir}"
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        name = source()
+        report = Path("/srv/reports").joinpath(name)
+        text = report.read_text()
+      must_not_flow: |
+        import os
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        report = Path("/srv/reports").joinpath(name)
+        text = report.read_text()
+
+  - id: py.stdlib.pathlib-move
+    paths: ["pathlib.Path.{rename,replace,symlink_to,hardlink_to,link_to,copy,copy_into,move,move_into}"]
+    class: path-traversal
+    args: [receiver, 0, target]
+    position: file-path
+    whole_directory: "pathlib.Path.{rename,replace,symlink_to,copy,copy_into,move,move_into}"
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        name = source()
+        Path("/srv/incoming/report.pdf").rename(Path("/srv/archive").joinpath(name))
+      must_not_flow: |
+        import os
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        Path("/srv/incoming/report.pdf").rename(Path("/srv/archive").joinpath(name))
+
+  - id: py.stdlib.pathlib-heuristic
+    paths: ["?.**.{read_text,read_bytes,write_text,write_bytes}"]
+    class: path-traversal
+    args: [receiver]
+    position: file-path
+    heuristic: true
+    fix_note: path-confine
+    note: >-
+      Paths built with the `/` operator have no API path, so these pathlib method names are
+      matched by name on receivers of unknown origin.
+    tests:
+      must_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        BASE = Path("/srv/reports")
+        name = source()
+        text = (BASE / name).read_text()
+      must_not_flow: |
+        import os
+        from pathlib import Path
+
+        from hunterkai_test import source
+
+        BASE = Path("/srv/reports")
+        name = source()
+        text = (BASE / os.path.basename(name)).read_text()
+
+  - id: py.stdlib.tarfile-extract
+    paths: ["tarfile.TarFile.{extractall,extract}"]
+    class: path-traversal
+    args: [receiver, 0, path]
+    position: file-path
+    whole_directory: "tarfile.TarFile.{extractall,extract}"
+    unless:
+      - arg: filter
+        equals: data
+      - arg: filter
+        equals: tar
+      - arg: filter
+        path: "tarfile.{data_filter,tar_filter}"
+    fix_note: path-confine
+    note: >-
+      Member names come from the archive ("zip slip"). Before Python 3.14 the default filter
+      lets them escape the destination; the "data" and "tar" filters refuse them.
+    tests:
+      must_flow: |
+        import tarfile
+
+        from hunterkai_test import source
+
+        upload = source()
+        with tarfile.open(fileobj=upload) as archive:
+            archive.extractall("/srv/imports")
+      must_not_flow: |
+        import tarfile
+
+        from hunterkai_test import source
+
+        upload = source()
+        with tarfile.open(fileobj=upload) as archive:
+            archive.extractall("/srv/imports", filter="data")
+
+  - id: py.stdlib.unpack-archive
+    paths: [shutil.unpack_archive]
+    class: path-traversal
+    args: [0, 1, filename, extract_dir]
+    position: file-path
+    whole_directory: shutil.unpack_archive
+    unless:
+      - arg: filter
+        equals: data
+      - arg: filter
+        equals: tar
+      - arg: filter
+        path: "tarfile.{data_filter,tar_filter}"
+    fix_note: path-confine
+    note: Tar archives are unpacked with tarfile; see py.stdlib.tarfile-extract.
+    tests:
+      must_flow: |
+        import shutil
+
+        from hunterkai_test import source
+
+        archive_path = source()
+        shutil.unpack_archive(archive_path, "/srv/imports")
+      must_not_flow: |
+        import shutil
+
+        from hunterkai_test import source
+
+        archive_path = source()
+        shutil.unpack_archive(archive_path, "/srv/imports", filter="data")
+
+  - id: py.stdlib.sqlite3-execute
+    paths: ["sqlite3.{Connection,Cursor}.{execute,executemany,executescript}"]
+    class: sql-injection
+    args: [0, sql, sql_script]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        cursor = conn.cursor()
+        name = source()
+        cursor.execute("SELECT id FROM users WHERE name = '" + name + "'")
+      must_not_flow:
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          conn = sqlite3.connect("app.db")
+          cursor = conn.cursor()
+          name = source()
+          cursor.execute("SELECT id FROM users WHERE name = ?", (name,))
+        - |
+          import sqlite3
+
+          from hunterkai_test import source
+
+          conn = sqlite3.connect("app.db")
+          cursor = conn.cursor()
+          name = source()
+          cursor.execute("SELECT id FROM users WHERE name = :sql", {"sql": name})
+
+  - id: py.stdlib.pickle-load
+    paths:
+      - "{pickle,_pickle}.{load,loads,Unpickler}"
+      - "marshal.{load,loads}"
+      - "shelve.{open,DbfilenameShelf}"
+    class: deserialization
+    args: [0, file, data, filename]
+    position: any
+    fix_note: deserialize-untrusted
+    note: Unpickling runs code chosen by whoever wrote the data; shelve unpickles its values.
+    tests:
+      must_flow: |
+        import base64
+        import pickle
+
+        from hunterkai_test import source
+
+        state = pickle.loads(base64.b64decode(source()))
+      must_not_flow: |
+        import base64
+        import json
+
+        from hunterkai_test import source
+
+        state = json.loads(base64.b64decode(source()))
+
+  - id: py.stdlib.urllib-request
+    paths:
+      - "urllib.request.{urlopen,urlretrieve,Request}"
+      - urllib.request.OpenerDirector.open
+    class: ssrf
+    args: [0, url, fullurl]
+    position: url-host
+    unless:
+      - arg: 0
+        path: urllib.request.Request
+      - arg: url
+        path: urllib.request.Request
+      - arg: fullurl
+        path: urllib.request.Request
+    fix_note: ssrf-allowlist
+    note: A Request object is checked where it is built, not again where it is opened.
+    tests:
+      must_flow:
+        - |
+          from urllib.request import urlopen
+
+          from hunterkai_test import source
+
+          host = source()
+          with urlopen("https://" + host + "/status", timeout=5) as response:
+              body = response.read()
+        - |
+          from urllib.request import Request, urlopen
+
+          from hunterkai_test import source
+
+          request = Request(source(), headers={"Accept": "application/json"})
+          with urlopen(request, timeout=5) as response:
+              body = response.read()
+      must_not_flow: |
+        from urllib.parse import quote
+        from urllib.request import urlopen
+
+        from hunterkai_test import source
+
+        term = source()
+        with urlopen("https://api.example.com/v1/search?q=" + quote(term), timeout=5) as response:
+            body = response.read()
+
+  - id: py.stdlib.http-client
+    paths: ["http.client.{HTTPConnection,HTTPSConnection}"]
+    class: ssrf
+    args: [0, host]
+    position: url-host
+    fix_note: ssrf-allowlist
+    note: The host is fixed when the connection is built; request() only takes a path.
+    tests:
+      must_flow: |
+        import http.client
+
+        from hunterkai_test import source
+
+        host = source()
+        connection = http.client.HTTPSConnection(host, timeout=5)
+        connection.request("GET", "/status")
+      must_not_flow: |
+        import http.client
+        from urllib.parse import quote
+
+        from hunterkai_test import source
+
+        item = source()
+        connection = http.client.HTTPSConnection("api.example.com", timeout=5)
+        connection.request("GET", "/v1/items/" + quote(item))
+
+  - id: py.stdlib.dynamic-import
+    paths: ["importlib.{import_module,__import__}", "runpy.{run_module,run_path}"]
+    class: code-injection
+    args: [0, name, mod_name, path_name]
+    position: any
+    fix_note: code-no-dynamic-eval
+    note: Importing or running a module executes its top-level code.
+    tests:
+      must_flow: |
+        import importlib
+
+        from hunterkai_test import source
+
+        plugin = source()
+        module = importlib.import_module(plugin)
+      must_not_flow: |
+        import importlib
+
+        from hunterkai_test import source
+
+        choice = source()
+        if choice == "yaml":
+            module = importlib.import_module("yaml")
+        else:
+            module = importlib.import_module("json")
+
+  - id: py.stdlib.regex-pattern
+    paths: ["re.{compile,match,search,fullmatch,findall,finditer,split,sub,subn}"]
+    class: redos
+    args: [0, pattern]
+    position: regex-pattern
+    fix_note: regex-safe-input
+    note: >-
+      Python's backtracking engine can take exponential time on a crafted pattern. A compiled
+      pattern is the dangerous value where it is compiled: it may be matched later anywhere,
+      through a bound method (filter(pattern.match, names)) or by library code it is passed to.
+    tests:
+      must_flow:
+        - |
+          import re
+
+          from hunterkai_test import source
+
+          pattern = source()
+          matches = re.findall(pattern, "first line\nsecond line")
+        - |
+          import re
+
+          from hunterkai_test import source
+
+          matcher = re.compile(source())
+          names = list(filter(matcher.match, ["alpha", "beta", "gamma"]))
+      must_not_flow: |
+        import re
+
+        from hunterkai_test import source
+
+        term = source()
+        matches = re.findall(re.escape(term), "first line\nsecond line")
+
+sanitizers:
+  - id: py.stdlib.basename
+    paths: [os.path.basename, posixpath.basename, ntpath.basename]
+    classes: [path-traversal]
+    note: >-
+      The result has no directory part. A bare ".." still names the parent directory, so reject
+      it before deleting or listing.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        os.system("convert /srv/uploads/" + name + " /srv/thumbs/out.png")
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        with open(os.path.join("/srv/uploads", name), "rb") as handle:
+            data = handle.read()
+
+  - id: py.stdlib.shell-quote
+    paths: ["shlex.{quote,join}", pipes.quote]
+    classes: [command-injection]
+    note: Quoting for a POSIX shell; it does not make a value safe for SQL or HTML.
+    tests:
+      must_flow: |
+        import shlex
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        name = shlex.quote(source())
+        conn.execute("SELECT id FROM users WHERE name = " + name)
+      must_not_flow: |
+        import shlex
+        import subprocess
+
+        from hunterkai_test import source
+
+        path = shlex.quote(source())
+        subprocess.run("wc -l " + path, shell=True, check=True)
+
+  - id: py.stdlib.html-escape
+    paths: [html.escape]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: HTML escaping; it does not make a value safe for a shell or SQL.
+    tests:
+      must_flow: |
+        import html
+        import os
+
+        from hunterkai_test import source
+
+        message = html.escape(source())
+        os.system("logger " + message)
+      must_not_flow: |
+        import html
+
+        from markupsafe import Markup
+
+        from hunterkai_test import source
+
+        fragment = Markup("<p>" + html.escape(source()) + "</p>")
+
+  - id: py.stdlib.regex-escape
+    paths: [re.escape]
+    classes: [redos]
+    escapes_patterns: true
+    note: The result matches the text literally; it is not escaped for SQL or a shell.
+    tests:
+      must_flow: |
+        import re
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        term = re.escape(source())
+        conn.execute("SELECT line FROM logs WHERE line REGEXP '" + term + "'")
+      must_not_flow: |
+        import re
+
+        from hunterkai_test import source
+
+        term = re.escape(source())
+        matches = re.findall(term, "first line\nsecond line")
+
+  - id: py.stdlib.fnmatch-translate
+    paths: [fnmatch.translate]
+    classes: [redos]
+    note: >-
+      The regular expression of a shell-style pattern: its other characters are escaped, a set
+      in brackets matches one character, and a `*` gives up no match it has found to try another
+      one. That holds since Python 3.9 (bpo-40480); before, several `*` could take exponential
+      time. The result is not escaped for SQL or a shell.
+    tests:
+      must_flow: |
+        import fnmatch
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        pattern = fnmatch.translate(source())
+        conn.execute("SELECT path FROM files WHERE path REGEXP '" + pattern + "'")
+      must_not_flow: |
+        import fnmatch
+        import re
+
+        from hunterkai_test import source
+
+        matcher = re.compile(fnmatch.translate(source()))
+        names = list(filter(matcher.match, ["alpha.txt", "beta.txt", "gamma.log"]))
+
+  - id: py.stdlib.uuid
+    paths: [uuid.UUID]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: UUID() rejects anything that is not a UUID; its text form is hex digits and dashes.
+    tests:
+      must_flow: |
+        import os
+        import uuid
+
+        from hunterkai_test import source
+
+        raw = source()
+        job_id = uuid.UUID(raw)
+        os.remove("/srv/jobs/" + raw)
+      must_not_flow: |
+        import os
+        import uuid
+
+        from hunterkai_test import source
+
+        job_id = uuid.UUID(source())
+        os.remove(f"/srv/jobs/{job_id}")
+
+  - id: py.stdlib.parsed-value
+    paths:
+      - decimal.Decimal
+      - fractions.Fraction
+      - "datetime.{datetime,date,time}.fromisoformat"
+      - datetime.datetime.strptime
+      - "datetime.{datetime,date}.{fromtimestamp,fromordinal,fromisocalendar}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: >-
+      Parsing into a number, date or time rejects anything else, and the parsed value prints as
+      digits and separators. SSRF is not cleared, as for int().
+    tests:
+      must_flow: |
+        import datetime
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        raw = source()
+        day = datetime.date.fromisoformat(raw)
+        conn.execute("SELECT total FROM sales WHERE day = '" + raw + "'")
+      must_not_flow: |
+        import datetime
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        day = datetime.date.fromisoformat(source())
+        conn.execute(f"SELECT total FROM sales WHERE day = '{day}'")
+
+  - id: py.stdlib.hex-digest
+    paths: [hashlib.Hash.hexdigest]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: A hexadecimal digest contains only the characters 0-9 and a-f.
+    tests:
+      must_flow: |
+        import hashlib
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        token = source()
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        conn.execute("SELECT id FROM sessions WHERE token = '" + token + "'")
+      must_not_flow: |
+        import hashlib
+        import sqlite3
+
+        from hunterkai_test import source
+
+        conn = sqlite3.connect("app.db")
+        token = source()
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        conn.execute("SELECT id FROM sessions WHERE token_hash = '" + digest + "'")
+
+propagators:
+  - id: py.stdlib.compiled-pattern
+    paths: [re.compile]
+    from: [0, pattern]
+    makes_pattern: true
+    only_classes: [nosql-injection]
+    note: >-
+      A MongoDB filter takes a compiled pattern like {"$regex": ...}, so who writes the pattern
+      chooses which documents are found: ".*" matches every one. It is no text anywhere else.
+    tests:
+      must_flow: |
+        import re
+
+        from pymongo import MongoClient
+
+        from hunterkai_test import source
+
+        berths = MongoClient("mongodb://localhost:27017").harbour.berths
+
+
+        def holder(name):
+            return berths.find_one({"holder": re.compile(name, re.IGNORECASE)})
+
+
+        holder(source().strip())
+      must_not_flow:
+        - |
+          import re
+
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          berths = MongoClient("mongodb://localhost:27017").harbour.berths
+
+
+          def holder(name):
+              return berths.find_one({"holder": re.compile(re.escape(name), re.IGNORECASE)})
+
+
+          holder(source().strip())
+        - |
+          import re
+
+          from hunterkai_test import sink, source
+
+          sink(re.compile(re.escape(source())))
+
+  - id: py.stdlib.os-path
+    paths:
+      - "os.path.{join,abspath,normpath,realpath,expanduser,expandvars,normcase,relpath,dirname,split,splitext,commonpath}"
+      - "{posixpath,ntpath}.{join,abspath,normpath,realpath,expanduser,expandvars,normcase,relpath,dirname,split,splitext,commonpath}"
+      - "os.{fspath,fsencode,fsdecode}"
+    from: ["*"]
+    note: Path arithmetic keeps every input; normpath and realpath do not confine a path.
+    tests:
+      must_flow: |
+        import os
+
+        from hunterkai_test import source, sink
+
+        path = os.path.normpath(os.path.join("/srv/data", source()))
+        sink(path)
+      must_not_flow: |
+        import os
+
+        from hunterkai_test import source, sink
+
+        path = os.path.join("/srv/data", str(int(source())))
+        sink(path)
+
+  - id: py.stdlib.urllib-parse
+    paths:
+      - "urllib.parse.{quote,quote_plus,quote_from_bytes,unquote,unquote_plus,unquote_to_bytes,urlencode,urljoin,urlparse,urlsplit,urlunparse,urlunsplit,parse_qs,parse_qsl,urldefrag}"
+    from: ["*"]
+    # The result is a mapping, or pairs for one, with the names the text gives.
+    parses: ["urllib.parse.{parse_qs,parse_qsl}"]
+    note: URL encoding is not a sanitizer for most sinks (quote keeps "/" and ".").
+    tests:
+      must_flow: |
+        from urllib.parse import unquote
+
+        from hunterkai_test import source, sink
+
+        sink(unquote(source()))
+      must_not_flow: |
+        from urllib.parse import urlencode
+
+        from hunterkai_test import source, sink
+
+        sink(urlencode({"page": int(source())}))
+
+  - id: py.stdlib.data-transform
+    paths:
+      - "json.{loads,load,dumps}"
+      - html.unescape
+      - shlex.split
+      - "base64.{b64decode,b64encode,urlsafe_b64decode,urlsafe_b64encode,standard_b64decode,standard_b64encode,b32decode,b32encode,b16decode,b16encode,b85decode,b85encode,a85decode,a85encode,decodebytes,encodebytes}"
+      - "binascii.{unhexlify,hexlify,a2b_base64,b2a_base64,a2b_hex,b2a_hex}"
+      - "codecs.{decode,encode}"
+      - "{zlib,gzip,bz2,lzma}.{compress,decompress}"
+      - "copy.{copy,deepcopy}"
+      - "textwrap.{dedent,indent,fill,shorten}"
+    from: ["*"]
+    parses: ["json.{loads,load}", "codecs.{decode,encode}"]
+    note: Encoders, decoders and parsers whose result is made from their input.
+    tests:
+      must_flow: |
+        import base64
+        import json
+
+        from hunterkai_test import source, sink
+
+        payload = json.loads(base64.b64decode(source()))
+        sink(payload["expression"])
+      must_not_flow: |
+        import json
+
+        from hunterkai_test import source, sink
+
+        payload = json.dumps({"count": int(source())})
+        sink(payload)
+
+  - id: py.stdlib.regex-functions
+    paths:
+      - "re.{match,search,fullmatch,findall,finditer,split,sub,subn}"
+      - "re.Pattern.{match,search,fullmatch,findall,finditer,split,sub,subn}"
+      - "re.Match.{group,groups,groupdict,expand}"
+    from: [receiver, "*"]
+    note: A match does not validate its text; a group of a tainted string stays tainted.
+    tests:
+      must_flow: |
+        import re
+
+        from hunterkai_test import source, sink
+
+        match = re.match(r"(\w+)=(.*)", source())
+        sink(match.group(2))
+      must_not_flow: |
+        import re
+
+        from hunterkai_test import source, sink
+
+        count = len(re.findall(r"\d+", source()))
+        sink(count)
+
+  - id: py.stdlib.pathlib-new
+    paths: ["pathlib.{Path,PurePath,PosixPath,WindowsPath,PurePosixPath,PureWindowsPath}"]
+    from: ["*"]
+    tests:
+      must_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source, sink
+
+        sink(str(Path(source())))
+      must_not_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source, sink
+
+        sink(str(Path("/srv/data", str(int(source())))))
+
+  - id: py.stdlib.pathlib-derive
+    paths:
+      - "pathlib.Path.{joinpath,resolve,absolute,expanduser,with_name,with_suffix,with_stem,with_segments,relative_to,as_posix,as_uri}"
+    from: [receiver, "*"]
+    note: resolve() and absolute() do not confine a path to a directory.
+    tests:
+      must_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source, sink
+
+        target = Path("/srv/data").joinpath(source()).resolve()
+        sink(target.as_posix())
+      must_not_flow: |
+        from pathlib import Path
+
+        from hunterkai_test import source, sink
+
+        target = Path("/srv/data").joinpath(str(int(source()))).resolve()
+        sink(target.as_posix())
+
+  - id: py.stdlib.archive-open
+    paths: ["tarfile.{open,TarFile}", tarfile.TarFile.open, zipfile.ZipFile]
+    from: ["*"]
+    opens: true
+    note: An archive opened from tainted data carries the taint of its member names and contents.
+    tests:
+      must_flow: |
+        import tarfile
+
+        from hunterkai_test import source, sink
+
+        archive = tarfile.open(fileobj=source())
+        sink(archive)
+      must_not_flow: |
+        import tarfile
+
+        from hunterkai_test import source, sink
+
+        requested = source()
+        archive = tarfile.open("/srv/releases/current.tar.gz")
+        sink(archive)
+
+  - id: py.stdlib.archive-member
+    paths: ["zipfile.ZipFile.{read,open}", tarfile.TarFile.extractfile]
+    from: [receiver]
+    note: >-
+      A member's bytes come from the archive (ZipFile.read and open, TarFile.extractfile); the
+      member name only chooses which member is read.
+    tests:
+      must_flow: |
+        import zipfile
+
+        from hunterkai_test import source, sink
+
+        with zipfile.ZipFile(source()) as archive:
+            sink(archive.read("manifest.json"))
+      must_not_flow:
+        - |
+          import zipfile
+
+          from hunterkai_test import source, sink
+
+          member = source()
+          with zipfile.ZipFile("/srv/releases/current.zip") as archive:
+              sink(archive.read(member))
+        - |
+          import tarfile
+
+          from hunterkai_test import source, sink
+
+          member = source()
+          with tarfile.open("/srv/releases/current.tar.gz") as archive:
+              sink(archive.extractfile(member).read())
+
+  - id: py.stdlib.asyncio-awaitables
+    paths:
+      - "asyncio.{wait_for,shield,ensure_future,create_task,wait,as_completed,run}"
+      - "asyncio.tasks.{wait_for,shield,ensure_future,create_task,wait,as_completed}"
+      - asyncio.runners.run
+    from: [0, aw, fut, arg, obj, coro, coro_or_future, aws, fs, main]
+    note: >-
+      These return what the awaitable they are given returns, as its result, as a task or
+      future of it, or as the sets or iterator of such tasks (wait, as_completed); the
+      timeout, the task name and the loop only control how it runs. The awaitable is the first
+      argument, given by position or by its keyword: the names the documentation uses (aw,
+      obj, coro, aws) and those the functions are defined with (fut, arg, coro_or_future, fs,
+      main). asyncio.to_thread and loop.run_in_executor call a function with the arguments
+      after it, which the default rule passes on.
+    tests:
+      must_flow:
+        - |
+          import asyncio
+
+          from hunterkai_test import source, sink
+
+
+          async def lookup():
+              return source()
+
+
+          async def main():
+              value = await asyncio.wait_for(lookup(), timeout=5)
+              sink(value)
+        - |
+          import asyncio
+
+          from hunterkai_test import source, sink
+
+
+          async def lookup():
+              return source()
+
+
+          async def main():
+              task = asyncio.create_task(coro=lookup(), name="lookup")
+              sink(await task)
+      must_not_flow: |
+        import asyncio
+
+        from hunterkai_test import source, sink
+
+
+        async def lookup():
+            return "cached"
+
+
+        async def main():
+            value = await asyncio.wait_for(lookup(), timeout=source())
+            sink(value)
+
+  - id: py.stdlib.asyncio-gather
+    paths: [asyncio.gather, asyncio.tasks.gather]
+    from: ["*"]
+    note: gather(*aws) returns the results of every awaitable it is given, in order.
+    tests:
+      must_flow: |
+        import asyncio
+
+        from hunterkai_test import source, sink
+
+
+        async def lookup():
+            return source()
+
+
+        async def main():
+            first, second = await asyncio.gather(lookup(), asyncio.sleep(0))
+            sink(first)
+      must_not_flow: |
+        import asyncio
+
+        from hunterkai_test import source, sink
+
+
+        async def main():
+            count = int(source())
+            results = await asyncio.gather(asyncio.sleep(0, result=count))
+            sink(results)
+
+# Calls that replace characters of a text, for path traversal (see docs/engine-design.md,
+# "Replaced characters").
+character_replacements:
+  - id: py.stdlib.regex-replace
+    paths: [re.sub]
+    text: 2
+    form: pattern
+    replaced: 0
+    replacement: 1
+    built_by: [re.compile]
+    note: >-
+      re.sub(pattern, repl, string) replaces every match. With a count or flags, the row does
+      not apply.
+    tests:
+      must_flow: |
+        import os
+        import re
+
+        from hunterkai_test import source
+
+        name = re.sub(r"[^\w/.-]", "_", source())
+        with open(os.path.join("/srv/reports", name)) as handle:
+            report = handle.read()
+      must_not_flow: |
+        import os
+        import re
+
+        from hunterkai_test import source
+
+        name = re.sub(r"[^\w.-]", "_", source())
+        with open(os.path.join("/srv/reports", name)) as handle:
+            report = handle.read()
+
+  - id: py.stdlib.compiled-regex-replace
+    paths: [re.Pattern.sub]
+    text: 1
+    form: pattern
+    replaced: receiver
+    replacement: 0
+    built_by: [re.compile]
+    note: pattern.sub(repl, string) replaces every match of a compiled expression.
+    tests:
+      must_flow: |
+        import os
+        import re
+
+        from hunterkai_test import source
+
+        LEADING = re.compile(r"^[/\\:]")
+        with open(os.path.join("/srv/reports", LEADING.sub("", source()))) as handle:
+            report = handle.read()
+      must_not_flow: |
+        import os
+        import re
+
+        from hunterkai_test import source
+
+        UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
+        with open(os.path.join("/srv/reports", UNSAFE.sub("-", source()))) as handle:
+            report = handle.read()
+
+# Values that name a known directory or file, and calls that build paths, for the sinks of
+# uploads into served directories (see docs/engine-design.md, "Uploads into served
+# directories").
+path_bases:
+  - id: py.stdlib.module-file
+    paths: [__file__, builtins.__file__]
+    base: module-file
+    note: The module's own file; os.path.dirname(__file__) is its directory.
+  - id: py.stdlib.working-directory
+    paths: ["os.getcwd()", "pathlib.Path.cwd()"]
+    base: working-directory
+    note: The process's working directory, where relative paths resolve.
+  - id: py.stdlib.path-separator
+    paths: ["os.{sep,altsep}", "os.path.{sep,altsep}", "{posixpath,ntpath}.sep"]
+    base: separator
+    note: The character that separates the parts of a path.
+
+path_builders:
+  - id: py.stdlib.os-path-join-segments
+    paths: [os.path.join, posixpath.join]
+    op: resolve
+    note: An absolute component starts the path again.
+  - id: py.stdlib.os-path-dirname
+    paths: [os.path.dirname, posixpath.dirname]
+    op: dirname
+  - id: py.stdlib.os-path-normalize
+    paths: ["os.path.{abspath,normpath,realpath}", "posixpath.{abspath,normpath,realpath}"]
+    op: normalize
+  - id: py.stdlib.pathlib-construct
+    paths: ["pathlib.{Path,PurePath,PosixPath,WindowsPath,PurePosixPath,PureWindowsPath}"]
+    op: resolve
+    note: Path(a, b) joins its parts; an absolute part starts the path again.
+  - id: py.stdlib.pathlib-joinpath
+    paths: [pathlib.Path.joinpath]
+    form: method
+    op: resolve
+    note: base.joinpath(a, b) is the path base / a / b.
+  - id: py.stdlib.pathlib-normalize
+    paths: ["pathlib.Path.{resolve,absolute}"]
+    form: method
+    op: normalize
+    note: The same path made absolute; it does not confine the path to a directory.
+  - id: py.stdlib.pathlib-parent
+    paths: [pathlib.Path.parent]
+    form: property
+    op: dirname
+    note: The logical parent of a path, its last part dropped.
+  - id: py.stdlib.pathlib-division
+    paths: [pathlib.Path]
+    form: operator
+    op: resolve
+    note: >-
+      The `/` operator joins a path and a part (or a part and a path); an absolute part starts
+      the path again. Arithmetic on a path is no other operation, so any arithmetic operator
+      with a path operand is this one. Every pathlib path object has the type pathlib.Path
+      (see the type rules above).
+
+# URL joins, for the URL host positions of SSRF and redirect sinks (see docs/engine-design.md,
+# "Sinks"): which argument is the base URL and which the reference resolved against it. A row
+# without a base hands its reference on, with every part of the URL where it was.
+url_joins:
+  - id: py.stdlib.urljoin
+    paths: [urllib.parse.urljoin]
+    base: {arg: 0, keyword: base}
+    reference: {arg: 1, keyword: url}
+    note: >-
+      urljoin(base, url) resolves url against base as RFC 3986 says: an absolute url, or one
+      that starts with two slashes, brings its own host; any other keeps the base's scheme and
+      host and replaces part of its path, query or fragment. The third argument,
+      allow_fragments, only decides whether a fragment is split off.
+    tests:
+      must_flow: |
+        from urllib.parse import urljoin
+
+        import requests
+
+        from hunterkai_test import source
+
+        target = source()
+        response = requests.get(urljoin("https://api.example.com/v1/", target), timeout=5)
+      must_not_flow: |
+        from urllib.parse import urljoin
+
+        import requests
+
+        from hunterkai_test import source
+
+        item = source()
+        response = requests.get(urljoin("https://api.example.com/v1/", "items/" + item), timeout=5)
+
+  - id: py.stdlib.urlsplit
+    paths: ["urllib.parse.{urlparse,urlsplit}"]
+    reference: {arg: 0, keyword: url}
+    note: >-
+      urlparse(url) and urlsplit(url) take a URL apart. The second argument is the scheme of a
+      URL that names none, and the third only decides whether a fragment is split off.
+    tests:
+      must_flow: |
+        from urllib.parse import urlsplit
+
+        import requests
+
+        from hunterkai_test import source
+
+        target = urlsplit(source())
+        response = requests.get(target.geturl(), timeout=5)
+      must_not_flow: |
+        from urllib.parse import urlsplit
+
+        import requests
+
+        from hunterkai_test import source
+
+        target = urlsplit("https://api.example.com/v1/items/" + source())
+        response = requests.get(target.geturl(), timeout=5)
+
+  - id: py.stdlib.urlunsplit
+    paths: [urllib.parse.urlunsplit]
+    reference: {arg: 0, keyword: components}
+    elements: [scheme, authority, path, query, fragment]
+    note: >-
+      urlunsplit(parts) puts the parts of a URL together again, from a result of urlsplit() or
+      from any five of them. A path without a network location before it starts the URL.
+    tests:
+      must_flow:
+        - |
+          from urllib.parse import urlsplit, urlunsplit
+
+          import requests
+
+          from hunterkai_test import source
+
+          response = requests.get(urlunsplit(urlsplit(source())), timeout=5)
+        - |
+          from urllib.parse import urlunsplit
+
+          import requests
+
+          from hunterkai_test import source
+
+          target = urlunsplit(("https", source(), "/v1/items", "", ""))
+          response = requests.get(target, timeout=5)
+      must_not_flow:
+        - |
+          from urllib.parse import urlsplit, urlunsplit
+
+          import requests
+
+          from hunterkai_test import source
+
+          target = urlsplit("https://api.example.com/v1/items/" + source())
+          response = requests.get(urlunsplit(target), timeout=5)
+        - |
+          from urllib.parse import urlunsplit
+
+          import requests
+
+          from hunterkai_test import source
+
+          target = urlunsplit(("https", "api.example.com", "/v1/items", "q=" + source(), ""))
+          response = requests.get(target, timeout=5)
+
+  - id: py.stdlib.urlunparse
+    paths: [urllib.parse.urlunparse]
+    reference: {arg: 0, keyword: components}
+    elements: [scheme, authority, path, path, query, fragment]
+    note: >-
+      urlunparse(parts) is urlunsplit(parts) for the six parts of urlparse(), whose fourth part,
+      the parameters of the last path segment, follows the path.
+    tests:
+      must_flow: |
+        from urllib.parse import urlparse, urlunparse
+
+        import requests
+
+        from hunterkai_test import source
+
+        response = requests.get(urlunparse(urlparse(source())), timeout=5)
+      must_not_flow: |
+        from urllib.parse import urlparse, urlunparse
+
+        import requests
+
+        from hunterkai_test import source
+
+        site = urlparse("https://api.example.com/v1/")
+        target = urlunparse((site.scheme, site.netloc, "/items/" + source(), "", "", ""))
+        response = requests.get(target, timeout=5)
+
+  - id: py.stdlib.geturl
+    paths:
+      - "urllib.parse.{urlparse(),urlsplit()}.**.geturl"
+      - "urllib.parse.{ParseResult,SplitResult}.**.geturl"
+    reference: {arg: receiver}
+    note: The text of the URL a result of urlparse() or urlsplit() holds.
+    tests:
+      must_flow: |
+        from urllib.parse import urlparse
+
+        import requests
+
+        from hunterkai_test import source
+
+        response = requests.get(urlparse("https://" + source() + "/items").geturl(), timeout=5)
+      must_not_flow: |
+        from urllib.parse import urlparse
+
+        import requests
+
+        from hunterkai_test import source
+
+        response = requests.get(urlparse("https://api.example.com/?q=" + source()).geturl(), timeout=5)
+
+# Values that are a URL, for the same positions: which of their fields and methods hold which
+# part of it.
+url_values:
+  - id: py.stdlib.split-url
+    paths: ["urllib.parse.{urlparse(),urlsplit(),ParseResult,SplitResult}"]
+    parts:
+      scheme: scheme
+      netloc: authority
+      username: authority
+      password: authority
+      hostname: authority
+      port: authority
+      path: path
+      params: path
+      query: query
+      fragment: fragment
+    changes: {_replace: named}
+    immutable: true
+    note: >-
+      The named tuple urlparse() and urlsplit() return. _replace() returns a new one with the
+      named parts replaced, as they are: a path of a URL without a host starts the URL, where
+      two slashes name a host.
+    tests:
+      must_flow: |
+        from urllib.parse import urlsplit
+
+        import requests
+
+        from hunterkai_test import source
+
+        target = urlsplit("https://api.example.com/status")._replace(netloc=source())
+        response = requests.get(target.geturl(), timeout=5)
+      must_not_flow: |
+        from urllib.parse import urlsplit
+
+        import requests
+
+        from hunterkai_test import source
+
+        target = urlsplit("https://api.example.com/items")._replace(query="q=" + source())
+        response = requests.get(target.geturl(), timeout=5)
+
+module_loaders:
+  - id: py.stdlib.module-loader
+    paths: [importlib.import_module]
+    arg: 0
+    keyword: name
+    package: {arg: 1, keyword: package}
+    note: >-
+      importlib.import_module(name, package) imports the module name names, which runs its
+      top-level code. A name that starts with a dot is relative to the package argument.
+    tests:
+      must_flow: |
+        import importlib
+
+        from hunterkai_test import source
+
+        handler = importlib.import_module("." + source(), package="hunterkai_test_modules")
+      must_not_flow: |
+        import importlib
+
+        from hunterkai_test import source
+
+        handler = importlib.import_module("." + source(), package="hunterkai_test_other")
+
+  - id: py.stdlib.import-function
+    paths: [importlib.__import__]
+    arg: 0
+    keyword: name
+    note: importlib.__import__(name) imports the module name names, as the built-in __import__ does.
+    tests:
+      must_flow: |
+        import importlib
+
+        from hunterkai_test import source
+
+        handler = importlib.__import__("hunterkai_test_modules." + source())
+      must_not_flow: |
+        import importlib
+
+        from hunterkai_test import source
+
+        handler = importlib.__import__("hunterkai_test_other." + source())
+
+  - id: py.stdlib.module-runner
+    paths: [runpy.run_module]
+    arg: 0
+    keyword: mod_name
+    note: runpy.run_module(mod_name) runs the module mod_name names as a script.
+    tests:
+      must_flow: |
+        import runpy
+
+        from hunterkai_test import source
+
+        results = runpy.run_module(f"hunterkai_test_modules.{source()}")
+      must_not_flow: |
+        import runpy
+
+        from hunterkai_test import source
+
+        results = runpy.run_module(f"hunterkai_test_other.{source()}")
+
+  - id: py.stdlib.path-runner
+    paths: [runpy.run_path]
+    arg: 0
+    keyword: path_name
+    note: >-
+      runpy.run_path(path_name) runs the file, directory or archive path_name names as a script.
+    tests:
+      must_flow: |
+        import runpy
+
+        from hunterkai_test import source
+
+        results = runpy.run_path("hunterkai_test_modules/" + source())
+      must_not_flow: |
+        import runpy
+
+        from hunterkai_test import source
+
+        results = runpy.run_path("hunterkai_test_other/" + source())
+
+  - id: py.stdlib.file-location-loader
+    paths: [importlib.util.spec_from_file_location]
+    arg: 1
+    keyword: location
+    note: >-
+      importlib.util.spec_from_file_location(name, location) makes the import specification of the
+      source file at the path location; importlib.util.module_from_spec and the loader's
+      exec_module then run that file as a module.
+    tests:
+      must_flow: |
+        import importlib.util
+
+        from hunterkai_test import source
+
+        spec = importlib.util.spec_from_file_location("plugin", "hunterkai_test_modules/" + source())
+      must_not_flow: |
+        import importlib.util
+
+        from hunterkai_test import source
+
+        spec = importlib.util.spec_from_file_location("plugin", "hunterkai_test_other/" + source())

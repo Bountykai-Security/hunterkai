@@ -1,0 +1,7 @@
+module type_alias (type_alias.py)
+  binding Vector = Value { value: 0 }
+  binding x = Value { value: 0 }
+  f0 Module type_alias parent=None class=None
+    v0 = unknown type alias @1:1
+    type-alias Vector v0 ann=float
+  unsupported type_alias_statement @1:1

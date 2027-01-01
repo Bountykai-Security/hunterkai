@@ -1,0 +1,24 @@
+module docstrings_and_constants (docstrings_and_constants.py)
+  binding x = Value { value: 0 }
+  binding h = Value { value: 1 }
+  binding c = Value { value: 3 }
+  binding n = Value { value: 4 }
+  binding t = Value { value: 5 }
+  binding fl = Value { value: 6 }
+  binding b = Value { value: 7 }
+  binding e = Value { value: 8 }
+  binding neg = Value { value: 9 }
+  binding f = Function { func: 1 }
+  f0 Module docstrings_and_constants parent=None class=None
+    v0 = const Num("10") @4:5
+    v1 = const Num("0x1F") @5:5
+    v2 = const Num("1.5e3") @6:5
+    v3 = const Num("2j") @7:5
+    v4 = const Null @8:5
+    v5 = const Bool(true) @9:5
+    v6 = const Bool(false) @10:6
+    v7 = const Bytes("A\n") @11:5
+    v8 = global Ellipsis @12:5
+    v9 = const Num("-1") @13:7
+    v10 = func f1 @16:1
+  f1 Function docstrings_and_constants.f parent=Some(0) class=None

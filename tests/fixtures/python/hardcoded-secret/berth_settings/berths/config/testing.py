@@ -1,0 +1,2 @@
+DEBUG = False
+SESSION_SECRET = "mooring-0123456789"

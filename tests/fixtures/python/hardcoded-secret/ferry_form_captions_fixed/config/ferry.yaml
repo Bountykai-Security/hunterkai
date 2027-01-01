@@ -1,0 +1,8 @@
+maps:
+  host: maps
+  port: 443
+  api_key: ${MAPS_API_KEY}
+cache:
+  host: cache
+  port: 6379
+  password: ${CACHE_PASSWORD}

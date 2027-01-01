@@ -1,0 +1,363 @@
+# Shared definitions for the misuse rules: path sets and name patterns.
+#
+# Names are compared after normalisation to lower-case snake_case words, so `apiKey`,
+# `API_KEY` and `api-key` all read `api_key`. Patterns anchor on word boundaries with
+# `(^|_)word(_|$)`.
+version: 1
+description: Shared path sets and name patterns used by several misuse rules.
+
+path_sets:
+  # Test, fixture, example, sample-data and build-tool code: code that does not run in the
+  # deployed application. Rules with the default `production` scope skip these paths unless the
+  # caller asks for them: a weak hash in a unit test or a build script is not a production
+  # misuse.
+  non-production:
+    - "**/test/**"
+    - "**/tests/**"
+    - "**/testing/**"
+    - "**/__tests__/**"
+    - "**/__mocks__/**"
+    - "**/spec/**"
+    - "**/e2e/**"
+    - "**/fixtures/**"
+    - "**/__fixtures__/**"
+    - "**/testdata/**"
+    - "**/test-data/**"
+    - "**/test_data/**"
+    - "**/example/**"
+    - "**/examples/**"
+    - "**/sample/**"
+    - "**/samples/**"
+    - "**/test_*.py"
+    - "**/*_test.py"
+    - "**/tests.py"
+    - "**/conftest.py"
+    - "**/*.test.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/*.spec.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/*.stories.{js,jsx,mjs,ts,tsx}"
+    - "**/cypress/**"
+    - "**/playwright/**"
+    # Environment files frameworks and test runners read in test runs only, on a developer's
+    # machine or in continuous integration.
+    - "**/.env.{test,testing,e2e,ci}"
+    - "**/.env.{test,testing,e2e,ci}.local"
+    # The settings of tox, which makes a project's test environments and runs its tests in them,
+    # and those of pytest (https://docs.pytest.org/en/stable/reference/customize.html).
+    - "**/tox.ini"
+    - "**/{pytest,.pytest}.ini"
+    # What a test runner loads before the tests, called after the runner or after the tests
+    # (`jest.setup.ts`, `setup-vitest.js`, `setupTests.js`).
+    - "**/{jest,vitest,test,tests}{.,-,_}setup.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/setup{.,-,_}{jest,vitest,test,tests}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/setup{Jest,Vitest,Test,Tests}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    # Storybook reads its own settings and decorators from this folder; it shows the components
+    # of a user interface to those who build them, as the stories do.
+    - "**/.storybook/**"
+    # Load tests: the file that Locust looks for in the current folder
+    # (https://docs.locust.io/en/stable/quickstart.html), and scripts called a load test.
+    - "**/locustfile.py"
+    - "**/{load-test,loadtest}.{js,mjs,cjs,ts,mts,cts}"
+    # The settings of `emulate`, a stand-in on the developer's own machine and in continuous
+    # integration for the services of others. They hold the keys it hands out itself, and these
+    # are the names it looks for (https://www.npmjs.com/package/emulate, "Configuration").
+    - "**/{emulate,service-emulator}.config.{yaml,yml,json}"
+    # Folders of user-interface tests; `.maestro` holds the flows of mobile ones.
+    - "**/{ui,e2e}[-_]{test,tests}/**"
+    - "**/.maestro/**"
+    # Sample, mock, fake and demo data, by directory or by file name (`mockUsers.ts`,
+    # `sample_data.py`, `demo.js`).
+    - "**/{mock,mocks,fake,fakes,dummy,demo,demos}/**"
+    - "**/{sample,mock,fake,dummy,demo}[A-Z_.-]*"
+    - "**/{Sample,Mock,Fake,Dummy,Demo}[A-Z_.-]*"
+    # The settings of test runners, run on developer and CI machines.
+    - "**/{vitest,jest,karma,protractor,cypress,playwright}.config.{js,cjs,mjs,ts,cts,mts}"
+    - "**/{karma,protractor,wdio}.conf.{js,cjs,mjs,ts}"
+    - "@build-tools"
+
+  # Build-tool scripts and their configuration, run on developer and CI machines. They are no
+  # tests: what one of them names, it builds for production.
+  build-tools:
+    - "**/{Gruntfile,gruntfile,Gulpfile,gulpfile,Jakefile,jakefile}.{js,cjs,mjs,ts,coffee}"
+    - "**/{webpack,rollup,vite,babel,postcss,tailwind,esbuild,tsup}.config.{js,cjs,mjs,ts,cts,mts}"
+    - "**/eslint.config.{js,cjs,mjs,ts}"
+    - "**/.eslintrc.{js,cjs}"
+
+  # Modules whose file name alone reads as one of test fixtures (`orderFixtures.ts`,
+  # `orders.fixture.ts`). The name is no proof, since a league and a lighting desk have fixtures
+  # too. So the rules for production code read these files, and a scan leaves out what they
+  # find where it sees that test code, and nothing else, uses the module.
+  fixture-modules:
+    - "**/*{Fixtures,.fixture,.fixtures}.{js,jsx,mjs,cjs,ts,tsx,mts,cts,py}"
+
+  # Modules whose file name alone reads as one of helpers for tests (`test-utils.ts`,
+  # `orderTestHelpers.js`, `billing_test_utils.py`). The same holds for them, and a scan puts the
+  # flows that start or end in one into the scope of tests as well. A file called `test.py` says
+  # less: the gateway for test payments is called that.
+  test-helper-modules:
+    - "**/{test,tests}{,-,_,.}{util,utils,helper,helpers}.{js,jsx,mjs,cjs,ts,tsx,mts,cts,py}"
+    - "**/{test,tests}{Util,Utils,Helper,Helpers}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/*{-,_,.}{test,tests}{-,_,.}{util,utils,helper,helpers}.{js,jsx,mjs,cjs,ts,tsx,mts,cts,py}"
+    - "**/*{Test,Tests}{Util,Utils,Helper,Helpers}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+
+  # Modules that a framework runs by their place, for whoever types their name: the commands of a
+  # Django project (https://docs.djangoproject.com/en/stable/howto/custom-management-commands/).
+  command-modules:
+    - "**/management/commands/*.py"
+
+  # Folders whose modules a host runs by their place, each for the address that is its path, when
+  # they export a function under one of the names in `function-exports` below
+  # (https://vercel.com/docs/functions, https://docs.netlify.com/functions/overview/,
+  # https://developers.cloudflare.com/pages/functions/routing/). No code loads them.
+  function-modules:
+    - "**/{api,functions,edge-functions}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,py}"
+
+  # Sample, mock, fake and dummy data, by directory or by file name (`sampleAccounts.ts`,
+  # `mock_users.py`). The module's own name says its values are samples, the way a binding
+  # named `sample` or `examples` does, so rules that judge a literal by the name it is bound to
+  # skip these files even when production code imports them. Demo data is left out on purpose:
+  # a seeded demo account can be live.
+  sample-data:
+    - "**/{sample,samples,mock,mocks,fake,fakes,dummy}/**"
+    - "**/{sample,mock,fake,dummy}[A-Z_.-]*"
+    - "**/{Sample,Mock,Fake,Dummy}[A-Z_.-]*"
+
+  # Settings modules (Django and frameworks with the same layout).
+  settings-modules:
+    - "**/settings.py"
+    - "**/settings/*.py"
+    - "**/settings_*.py"
+    - "**/*_settings.py"
+
+  # Settings modules that are, by their name, for development, local runs or tests.
+  dev-settings:
+    - "**/settings/{dev,devel,develop,development,local,test,tests,testing,ci}*.py"
+    - "**/settings_{dev,devel,develop,development,local,test,tests,testing,ci}*.py"
+    - "**/{dev,devel,develop,development,local,test,tests,testing,ci}_settings.py"
+
+  # Settings modules that are, by their name, for tests: only a test run loads them.
+  test-settings:
+    - "**/settings/{test,tests,testing,ci}*.py"
+    - "**/settings_{test,tests,testing,ci}*.py"
+    - "**/{test,tests,testing,ci}_settings.py"
+
+  # More modules of settings whose name says that they are for tests: a word for settings and the
+  # word test or testing side by side (`testing_config.py`, `settings.testing.ts`), or the word
+  # alone in a folder of settings (`config/testing.js`). The words have to be neighbours, since a
+  # product can have settings of its own for the tests it sells or runs on its visitors
+  # (`ab_testing_config.py`). The name is a hint and no proof: a scan asks who uses the module.
+  settings-named-for-tests:
+    - "**/{config,configuration,conf,cfg,settings}[_.-]{test,tests,testing}.{py,js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/*[_.-]{config,configuration,conf,cfg,settings}[_.-]{test,tests,testing}.{py,js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/{test,tests,testing}[_.-]{config,configuration,conf,cfg,settings}.{py,js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/{config,configuration,settings}{Test,Testing}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/{test,testing}{Config,Configuration,Settings}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    - "**/{config,configs,configuration,configurations,conf,settings}/{test,tests,testing}.{py,js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+    # The settings of a Django project, which are named for continuous integration as well.
+    - "**/settings/{test,tests,testing,ci}{,_*}.py"
+    - "**/settings_{test,tests,testing,ci}{,_*}.py"
+    - "**/ci_settings.py"
+
+  # Configuration files whose name ends in the word test or testing, or begins with it before a
+  # word for settings (`testing.ini`, `app-test.toml`, `application-test.yml`). `cypress.env.json`
+  # is, by the documentation of Cypress, the file from which its browser tests get their values.
+  configuration-named-for-tests:
+    - "**/{test,tests,testing}.{ini,cfg,cnf,conf,toml,yaml,yml,json,json5,properties,env}"
+    - "**/*[_.-]{test,tests,testing}.{ini,cfg,cnf,conf,toml,yaml,yml,json,json5,properties,env}"
+    - "**/*.{Test,Testing}.json"
+    - "**/{test,tests,testing}[_.-]{config,configuration,conf,cfg,settings,env}.{ini,cfg,cnf,conf,toml,yaml,yml,json,json5,properties}"
+    - "**/.env[_-]{test,tests,testing}"
+    - "**/cypress.env.json"
+
+  # Those of them that are about an experiment with the visitors of the live application.
+  configuration-of-experiments:
+    - "**/{ab,a-b,a_b,split,multivariate}[_-]{test,tests,testing}.*"
+    - "**/*[_.-]{ab,a-b,a_b,split,multivariate}[_-]{test,tests,testing}.*"
+
+# The classes by which libraries define test data, and the modules that are settings for tests by
+# their name, for the secrets in them. Each class is the API path that its library documents. The
+# scan resolves the base classes of the project through its imports, and one of unknown origin
+# decides nothing (`crates/hunterkai-engine/src/test_data.rs` says what follows).
+test_data:
+  # The base classes of test cases: that of unittest, and those that the documentation of other
+  # libraries builds on it.
+  cases:
+    - unittest.TestCase
+    - unittest.IsolatedAsyncioTestCase
+    - django.test.SimpleTestCase
+    - django.test.TransactionTestCase
+    - django.test.TestCase
+    - django.test.LiveServerTestCase
+    - django.contrib.staticfiles.testing.StaticLiveServerTestCase
+    - rest_framework.test.APISimpleTestCase
+    - rest_framework.test.APITransactionTestCase
+    - rest_framework.test.APITestCase
+    - rest_framework.test.APILiveServerTestCase
+    - rest_framework.test.URLPatternsTestCase
+    - flask_testing.TestCase
+    - flask_testing.LiveServerTestCase
+    - twisted.trial.unittest.TestCase
+    - twisted.trial.unittest.SynchronousTestCase
+    - tornado.testing.AsyncTestCase
+    - tornado.testing.AsyncHTTPTestCase
+    - tornado.testing.AsyncHTTPSTestCase
+    - aiohttp.test_utils.AioHTTPTestCase
+    - testtools.TestCase
+    - absl.testing.absltest.TestCase
+    - absl.testing.parameterized.TestCase
+  # Where unittest and Django look for them, unless the command line says something else.
+  case_files:
+    - "**/test*.py"
+  settings: ["@settings-named-for-tests"]
+  # Hosts in settings that are no other machine: the address that a server listens on for every
+  # network of its own (RFC 1122, 3.2.1.3; RFC 4291, 2.5.2), and the names that nobody can have
+  # (RFC 2606, RFC 6761 and RFC 6762).
+  invented_hosts: '(?i)^(0\.0\.0\.0|\[?::\]?)$|(^|\.)(example\.(com|net|org)|test|example|invalid|localhost|local)$'
+  # The base classes of factory_boy, which its documentation calls a replacement for fixtures.
+  factories:
+    - factory.Factory
+    - factory.DictFactory
+    - factory.ListFactory
+    - factory.django.DjangoModelFactory
+    - factory.alchemy.SQLAlchemyModelFactory
+    - factory.mongoengine.MongoEngineFactory
+    - factory.mogo.MogoFactory
+  # The methods of a factory that take the values of a record.
+  factory_methods:
+    - build
+    - build_batch
+    - create
+    - create_batch
+    - stub
+    - stub_batch
+    - generate
+    - generate_batch
+    - simple_generate
+    - simple_generate_batch
+  # The rules that know a secret by the name of what holds it. A key in the format of a provider
+  # is none that somebody made up for a record.
+  by_name:
+    - py.hardcoded-secret
+    - js.hardcoded-secret
+
+regexes:
+  # Python packages, by the name they are imported under, that make objects for tests and have no
+  # other use: factory_boy, which calls itself a replacement of fixtures
+  # (https://factoryboy.readthedocs.io). A module that imports one, which is no module of the
+  # project, and defines a class on a base with a name in `test-data-classes` is one of factories.
+  # Like the names of `fixture-modules` this is no proof: a scan leaves out what the rules for
+  # production code find in such a module only where it sees that test code, and nothing else,
+  # uses the module.
+  test-data-packages: '^factory(\.|$)'
+  test-data-classes: 'Factory$'
+
+  # The names under which a module of `function-modules` gives a host the function to run, from the
+  # pages named there; `lambda_handler` is that of AWS Lambda
+  # (https://docs.aws.amazon.com/lambda/latest/dg/python-handler.html).
+  function-exports: '^(default|handler|lambda_handler|app|fetch|GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|onRequest([A-Z][a-z]+)?)$'
+
+  # A value bound to one of these names must be unpredictable.
+  secret-value-name: '(^|_)(token|tokens|secret|secrets|password|passwd|passphrase|pwd|nonce|otp|totp|hotp|pin|salt|sid|session|session_id|session_key|session_token|api_key|apikey|auth_key|access_key|secret_key|private_key|signing_key|encryption_key|master_key|aes_key|hmac_key|crypto_key|cipher_key|csrf|xsrf|verification_code|verify_code|reset_code|auth_code|activation_code|confirmation_code|invite_code|invitation_code|one_time_code|magic_link|reset_link|key_material|iv)(_|$)'
+
+  # Card values that must be unpredictable. They are read ahead of the names that only size or
+  # count, so `number` in card_number does not exclude it.
+  card-value-name: '(^|_)(cvv|cvv2|cvc|cvc2|card_number)(_|$)'
+
+  # An authorisation code is two things. OAuth's is a credential: whoever holds it exchanges it
+  # for tokens. A card payment's is a reference to an approval already given, printed on the
+  # receipt. The name alone does not tell them apart, so it counts only in a file that speaks
+  # of OAuth.
+  authorization-code-name: '(^|_)authori[sz]ation_code(_|$)'
+  oauth-text: '(?i)oauth|openid|oidc|redirect_?uri|client_?id|client_?secret|code_?challenge|code_?verifier|grant_?type'
+
+  # A name that only sizes, orders, schedules or describes a value.
+  not-secret-value-name: '(^|_)(len|length|size|count|num|number|min|max|limit|index|idx|pos|position|offset|delay|sleep|wait|timeout|ttl|interval|retry|retries|attempt|attempts|backoff|jitter|weight|weights|probability|prob|chance|ratio|rate|percent|percentage|sample|seed|shuffle|order|sort|color|colour|width|height|duration|expiry|expires|expiration|lifetime|age|bits|digits|chars|charset|alphabet|type|kind|name|label|field|header|prefix|suffix|format|regex|pattern|url|uri|path|file|dir|mode|level|version)(_|$)'
+
+  # The entries of a signed request (see `request_nonce` in rules/README.md): its nonce, the time
+  # it was made, and the signature or the key or account that signs; what an OAuth or OpenID
+  # Connect sign-in request holds and a signed one does not; the functions that sign or hash; and
+  # those that only turn a number into text or the other way round.
+  request-nonce-name: '(^|_)nonce(_(str|string|value))?$'
+  request-time-name: '(^|_)(timestamp|time_stamp|ts|created|date)$'
+  request-signer-name: '(^|_)(signature|sign|sign_type|signature_method|signature_version|access_key|access_key_id|api_key|app_id|appid|app_key|consumer_key|key_id)$'
+  sign-in-request-name: '^(response_type|response_mode|redirect_uri|redirect_url|scope|scopes|login_hint|code_challenge)$'
+  signing-function-name: '(^|_)(sign|signature|hmac|digest|hash)(_|$)|^(update|md5|sha1|sha256|sha512)$'
+  number-conversion-name: '^(string|str|int|number|float|floor|round|trunc|abs|hex|join|format|parse_int)$'
+
+  # A digest bound to one of these names, or computed in a function named so, is a checksum,
+  # cache key, tag or content address rather than a security control.
+  non-security-digest-name: '(^|_)(checksum|checksums|crc|etag|e_tag|etags|cache|cached|cache_key|cachekey|cache_id|file_hash|file_digest|file_md5|file_sha1|md5_file|sha1_file|content_hash|content_digest|md5sum|sha1sum|dedup|dedupe|deduplicate|shard|sharding|bucket|partition|color|colour|hue|gravatar|avatar|identicon|websocket|ws_accept|accept_key|sec_websocket_accept|object_id|blob_id|git_hash|commit_hash|tree_hash)(_|$)'
+
+  # Names of values that are public by design: hashing only them (to stretch or shorten an IV,
+  # nonce or salt) protects nothing, so a weak hash of them is not a security use. The name
+  # (the last attribute or key of `self.iv` or `config["salt"]`) must be the word itself,
+  # optionally followed by a word for its encoding (`iv_hex`), so names that combine it with
+  # something else (`password_with_salt`, `key_and_iv`, `salt_and_password`) do not count.
+  non-secret-derivation-name: '^(iv|nonce|salt)(_(str|string|text|hex|bytes|raw|value|b64|base64|encoded))?$'
+
+  # What the weak-hash rules count as a security use of a digest (see `security_use` in
+  # rules/README.md). Names are normalised; the call patterns are matched against the callee's
+  # API path (through imports) and its source text.
+  #
+  # A hashed input that reads as a credential, or a value the digest is compared with that does.
+  # Short words must be whole words of the name (`pw`, `user_pin`, `user_pass`, `req.body.pass`);
+  # the long ones may sit inside one (`reset_token`, `passwordWithSalt`, `new_passwd`).
+  credential-input-words: '(^|_)(pw|pwd|pin|otp|pass|getpass)(_|$)|password|passwd|passwort|passphrase|passcode|secret|token|credential|private_key|secret_key|signing_key|api_key'
+  # A destination that reads as a security value: the local, attribute, key or keyword the
+  # digest is stored under, the function that computes it, takes it or returns it, or a value
+  # the digest is tested for equality with (`digest == user.password`). Codes and keys need the
+  # word that says what they protect (`reset_code`, `encryption_key`).
+  security-destination-words: '(^|_)(password|passwords|passwd|passwort|passphrase|passcode|pwd|pw|secret|secrets|token|tokens|signature|signatures|sign|signed|signing|sig|mac|hmac|auth|authenticate|login|log_in|signin|sign_in|credential|credentials|otp|verifier|verify|session|sessions|sid|csrf|xsrf|api_key|(encryption|encrypt|cipher|crypto|aes|hmac|master|private|secret|signing|session)_key|(reset|verification|activation|confirmation|auth|invite)_code)(_|$)'
+  # The credential words that name the application's own secret (Django's and Flask's
+  # SECRET_KEY, an APP_SECRET). Code mixes it into any digest nobody else should be able to
+  # compute, so on its own it does not say that the digest protects something.
+  own-secret-name: '^((app|application|server|site|django|flask)_)?secret(_key)?$'
+  # Counters and caches, by any name in `RateLimiter.take`, `cache.get` or `sendCounter.hit`: a
+  # digest that is only ever a key of one protects nothing. A bucket counts only where its name
+  # says that it holds tokens: `bucket` alone is most often file storage, where a digest in the
+  # name of a file keeps its public address secret.
+  counter-or-cache-words: '(^|_)(cache|caches|cached|memcache|memcached|counter|counters|(token|rate|leaky)_buckets?|incr|incrby|increment|rate_limit|rate_limits|ratelimit|rate_limiter|ratelimiter|limiter|throttle|throttler)(_|$)'
+  # Calls that join their arguments to a path: Python's os.path.join and pathlib, Node's
+  # path.join and path.resolve. What a digest in a path is made of protects nothing.
+  path-joining-calls: '(^|\.)(os\.path\.join|posixpath\.join|pathlib\.(Pure)?(Posix|Windows)?Path|joinpath|path\.(posix\.|win32\.)?(join|resolve))$'
+  # Constant-time comparisons (Node's crypto.timingSafeEqual, Python's hmac and secrets
+  # compare_digest, and the same helper in common web frameworks).
+  constant-time-compare-calls: '(^|\.)(timingSafeEqual|compare_digest|constant_time_compare|safe_str_cmp|bytes_eq)$'
+  # Calls whose arguments include a key: Node crypto ciphers, HMACs, key objects and key
+  # derivation; WebCrypto key import; crypto-js ciphers and HMACs; token signing with
+  # jsonwebtoken, jose and PyJWT; Python's hmac and hashlib key derivation, PyCryptodome cipher
+  # constructors and the cryptography package's ciphers, Fernet and key-derivation functions.
+  key-argument-calls: '(^|\.)(createCipheriv|createDecipheriv|createHmac|createSecretKey|createPrivateKey|importKey|pbkdf2|pbkdf2Sync|pbkdf2_hmac|scrypt|scryptSync|hkdf|hkdfSync|PBKDF2HMAC|HKDF|Scrypt|Fernet|AESGCM|AESCCM|ChaCha20Poly1305|Hmac(MD5|SHA1|SHA224|SHA256|SHA384|SHA512|SHA3|RIPEMD160))$|(^|\.)(AES|DES|DES3|ARC2|ARC4|Blowfish|CAST|ChaCha20|Salsa20)\.new$|(^|\.)hmac\.(new|digest|HMAC)$|(^|\.)algorithms\.[A-Za-z0-9]+$|(^|\.)(AES|DES|TripleDES|RC4|RC4Drop|Rabbit|RabbitLegacy)\.(encrypt|decrypt)$|^(jsonwebtoken|jwt|jose|PyJWT)\.(sign|verify|encode|decode)$|(^|\.)(SignJWT|jwtVerify)$'
+
+  # A constant string that reads as a label or version tag (`archive-format-2`, `cache.v3`):
+  # lower-case words joined by separators, optionally ending in a version number. Used with
+  # `secret-word` so a label-shaped passphrase (`my-secret-key`) is not taken for a label.
+  constant-label: '^[a-z]+([-_.:/]([a-z]+|v?[0-9]+))+$'
+  # Words that make a constant string read as a secret rather than a label (raw value, any case).
+  secret-word: '(?i)(secret|pass|pwd|key|token|credential|private|master)'
+
+  # Bindings whose content is documentation or sample data (`examples=[...]`,
+  # `json_schema_extra={"example": ...}`): a credential-looking value inside them is an example.
+  example-container-name: '^(example|examples|sample|samples|openapi_example|openapi_examples|json_schema_extra|schema_extra|example_value|example_values|example_payload|example_request|example_response|mock|mocks|fixture|fixtures|demo)$'
+
+  # Cookie names that carry a session or credential (raw cookie name, not normalised). The CSRF
+  # cookie is meant to be readable by scripts and is matched separately.
+  # Short words must stand as words of the name (`connect.sid`, `auth-key`), so that
+  # `sideboard_drawer`, `authorship_line` and `assessor_desk` are none.
+  sensitive-cookie-name: '(?i:(^|[^a-z])sess|sess(ion|id)|token|(^|[^a-z])o?auth([^a-z]|$)|auth(entication|enticated|orization|cookie|key|user|data|state|id)|jwt|(^|[^a-z])sid([^a-z]|$)|login|remember|(^|[^a-z])access([^a-z]|$)|refresh|credential|identity)|[a-z]S(id|ID)([^a-zA-Z]|$)'
+  # Cookies of the same names that end in what they hold instead: a setting, a label, an address
+  # or a time (`auth_mode`, `loginReturnTo`, `ferry_session_expiry`).
+  setting-cookie-name: '(?i)(method|type|kind|provider|mode|level|callback|_cb|-cb|redirect|return|return[-_]?to|next|url|uri|path|page|lang|language|locale|theme|hint|enabled|disabled|expiry|expires|expiration|expires[-_]?(at|in)|count|step|status|attempts?)$'
+  csrf-cookie-name: '(?i)(csrf|xsrf)'
+  # A cookie that keeps the `state` or the `nonce` of a login at another service. Neither may be a
+  # constant: the state "MUST contain a non-guessable value"
+  # (https://www.rfc-editor.org/rfc/rfc6749.html#section-10.12), and "sufficient entropy MUST be
+  # present in the nonce values" (section 3.1.2.1 of
+  # https://openid.net/specs/openid-connect-core-1_0.html). The word stands alone or in camel case,
+  # so `stateless` and `estate` are none.
+  login-binding-cookie-name: '(?i:(^|[^a-z])(state|nonce)([^a-z]|$)|auth(state|nonce))|[a-z0-9](State|Nonce)([^a-z]|$)|(^|[^a-zA-Z])([sS]tate|[nN]once)[A-Z]'
+  # A string literal that says yes or no, or that somebody is signed in, as written with its quotes.
+  # Such a cookie tells whoever reads it nothing that opens anything. Any other word may be a
+  # password that somebody chose, so only words that name a state are here.
+  flag-or-state-literal: '(?i)^[bru]{0,2}["''`]([0-9]|true|false|yes|no|on|off|ok|null|none|(un)?set|(in)?active|(in)?valid|enabled|disabled|present|absent|started|done|expired|deleted|cleared|anonymous|guest|(un)?authenticated|(un)?authori[sz]ed|(logged|signed)[-_ ]?(in|out))["''`]$'
+  # An integer literal below 2048: an RSA key size below current guidance.
+  key-size-below-2048: '^(?:[0-9]{1,3}|1[0-9]{3}|20[0-3][0-9]|204[0-7])$'

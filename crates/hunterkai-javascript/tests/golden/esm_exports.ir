@@ -1,0 +1,49 @@
+module esm_exports (esm_exports.js)
+  export a = Local { name: "a" }
+  export b = Local { name: "b" }
+  export counter = Local { name: "counter" }
+  export handler = Local { name: "handler" }
+  export Service = Local { name: "Service" }
+  export default = Value { value: 5 }
+  export renamed = Local { name: "local" }
+  export alias = Local { name: "handler" }
+  export join = ReExport { module: "path", member: Some("join") }
+  export pathDefault = ReExport { module: "path", member: Some("default") }
+  export * = ReExport { module: "./all", member: None }
+  export ns = ReExport { module: "./ns", member: None }
+  export x = Local { name: "x" }
+  export z = Local { name: "z" }
+  binding a = Value { value: 1 }
+  binding b = Function { func: 2 }
+  binding counter = Value { value: 3 }
+  binding handler = Function { func: 1 }
+  binding Service = Class { class: 0 }
+  binding local = Value { value: 6 }
+  binding x = Value { value: 9 }
+  binding z = Value { value: 11 }
+  class#0 esm_exports:Service bases=[] methods=[] in f0
+  f0 Module esm_exports parent=None class=None
+    v0 = func f1 @4:8
+    v1 = const Num("1") @2:18
+    v2 = func f2 @2:25
+    v3 = const Num("0") @3:22
+    v4 = class#0 @5:8
+    v5 = func f3 @6:16
+    v6 = const Str("l") @7:15
+    v7 = global source @12:30
+    v8 = call#0 @12:30
+    v9 = v8.x @12:16
+    v10 = v8.y @12:19
+    v11 = unpack v10[0] @12:23
+    call#0 Plain `source` callee=v7 recv=- args=[] -> v8 @12:30
+  f1 Function esm_exports:handler parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:25
+    return v0
+  f2 Arrow esm_exports:b parent=Some(0) class=None
+    v0 = global a @2:31
+    return v0
+  f3 Function esm_exports:default parent=Some(0) class=None
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:26
+    return v0

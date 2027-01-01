@@ -1,0 +1,7 @@
+{
+  "output": "static/app.min.js",
+  "target_bytes": 5242880,
+  "prefix": "/*! app bundle 1.0.0 */!function(){",
+  "chunk": "var u=function(n){return n<2?n:u(n-1)+u(n-2)},l=[3,1,4,1,5,9,2,6].map(function(n){return n*n}).filter(function(n){return n%2}),s=l.reduce(function(n,t){return n+t},0),p=function(n,t){for(var r=[],e=0;e<n.length;e+=t)r.push(n.slice(e,e+t));return r},m={a:p(l,2),b:s,c:u(10)};",
+  "suffix": "document.getElementById(\"out\").innerHTML=decodeURIComponent(location.hash.slice(1))}();"
+}

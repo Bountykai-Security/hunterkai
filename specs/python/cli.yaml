@@ -1,0 +1,66 @@
+# Command-line frameworks. See builtins.yaml for the conventions shared by every pack; sys.argv,
+# argparse and standard input are in stdlib.yaml.
+#
+# Every parameter of a Click or Typer command is a command-line argument or option, so it is a
+# source with the cli label (findings need that label enabled), except the context object.
+pack: python/cli
+family: python
+version: 1
+description: >-
+  Command-line frameworks: Click and Typer commands, whose parameters are command-line arguments
+  and options, Typer applications run with typer.run, and interactive prompts.
+models: [click, typer]
+detect: [click, typer]
+
+types:
+  - id: py.cli.type.typer
+    paths: ["typer.Typer()", "typer.main.Typer()"]
+    type: typer.Typer
+  # A function decorated with @click.group() or @click.command() becomes a Group or Command.
+  - id: py.cli.type.click-group
+    paths: ["click.group()()", "click.Group()", "click.Group.group()()"]
+    type: click.Group
+
+decorators:
+  - id: py.cli.click-command
+    paths: ["click.{command,group}", "click.decorators.{command,group}", "click.Group.{command,group}"]
+    all_params: cli
+    except_type: [click.Context, click.core.Context]
+    note: Click passes every declared option and argument to the command function.
+  - id: py.cli.typer-command
+    paths: ["typer.Typer.{command,callback}"]
+    all_params: cli
+    except_type: [typer.Context, click.Context, click.core.Context]
+    note: Typer turns every parameter of a command into a command-line argument or option.
+
+callbacks:
+  - id: py.cli.typer-run
+    paths: [typer.run, typer.main.run]
+    callbacks: [0, function]
+    params:
+      - {index: 0, source: cli}
+      - {index: 1, source: cli}
+      - {index: 2, source: cli}
+      - {index: 3, source: cli}
+    note: typer.run(main) makes the parameters of main command-line arguments and options.
+
+sources:
+  - id: py.cli.prompt
+    paths: ["{click,typer}.prompt()", "click.termui.prompt()"]
+    label: cli
+    note: Text typed at an interactive prompt. Findings need the cli label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        import click
+
+        from hunterkai_test import sink
+
+        expression = click.prompt("Expression")
+        sink(expression)
+      must_not_flow: |
+        import click
+
+        from hunterkai_test import sink
+
+        count = click.prompt("How many items", type=int)
+        sink(int(count))

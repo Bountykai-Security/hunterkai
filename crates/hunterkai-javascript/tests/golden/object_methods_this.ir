@@ -1,0 +1,28 @@
+module object_methods_this (object_methods_this.js)
+  binding service = Value { value: 4 }
+  f0 Module object_methods_this parent=None class=None
+    v0 = const Str("/api") @3:9
+    v1 = func f1 @4:3
+    v2 = func f2 @6:11
+    v3 = Object {deep: v2} @5:11
+    v4 = Object {base: v0, url: v1, nested: v3} @2:17
+    v5 = func f3 @9:17
+    store Field { base: 4, name: "extra" } <- v5 @9:1
+  f1 Method object_methods_this:service.url parent=Some(0) class=None
+    param path #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:7
+    v1 = this @4:22
+    v2 = v1.base @4:22
+    v3 = op Arith [v2, v0] @4:22
+    return v3
+  f2 Function object_methods_this:service.nested.deep parent=Some(0) class=None
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:21
+    v1 = this @6:33
+    v2 = v1.base @6:33
+    v3 = op Arith [v2, v0] @6:33
+    return v3
+  f3 Function object_methods_this:service.extra parent=Some(0) class=None
+    param y #0 Positional v0 ann=- default=None
+    v0 = param#0 @9:27
+    return v0

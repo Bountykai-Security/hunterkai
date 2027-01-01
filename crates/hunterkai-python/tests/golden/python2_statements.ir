@@ -1,0 +1,18 @@
+module python2_statements (python2_statements.py)
+  f0 Module python2_statements parent=None class=None
+    v0 = global print @1:1
+    v1 = const Str("hello") @1:7
+    v2 = global name @1:16
+    v3 = call#0 @1:1
+    v4 = global print @2:1
+    v5 = global sys @2:9
+    v6 = v5.stderr @2:9
+    v7 = const Str("warn") @2:21
+    v8 = call#1 @2:1
+    v9 = global exec @3:1
+    v10 = global code @3:6
+    v11 = global namespace @3:14
+    v12 = call#2 @3:1
+    call#0 Plain `print` callee=v0 recv=- args=[v1, v2] -> v3 @1:1
+    call#1 Plain `print` callee=v4 recv=- args=[file=v6, v7] -> v8 @2:1
+    call#2 Plain `exec` callee=v9 recv=- args=[v10, v11] -> v12 @3:1

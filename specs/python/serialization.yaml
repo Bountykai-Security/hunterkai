@@ -1,0 +1,241 @@
+# Deserializers outside the standard library. See builtins.yaml for the conventions shared by
+# every pack; the standard library's pickle, marshal and shelve are in stdlib.yaml.
+#
+# Each of these can build arbitrary objects, and so run code, from the bytes it reads.
+pack: python/serialization
+family: python
+version: 1
+description: >-
+  Deserializers that can build objects or run code chosen by the data's author: PyYAML without
+  a safe loader, pickle-compatible libraries (dill, cloudpickle), jsonpickle, PyTorch and joblib
+  model files, NumPy files with pickles allowed, and pandas pickles.
+models: [pyyaml, dill, cloudpickle, jsonpickle, torch, joblib, numpy, pandas]
+detect: [yaml, dill, cloudpickle, jsonpickle, torch, joblib, numpy, pandas]
+
+sinks:
+  - id: py.serialization.yaml-load
+    paths: ["yaml.{load,load_all}"]
+    class: deserialization
+    args: [0, stream]
+    position: any
+    unless:
+      - arg: Loader
+        path: "yaml.{SafeLoader,CSafeLoader,BaseLoader,CBaseLoader}"
+      - arg: Loader
+        path: "yaml.{loader,cyaml}.{SafeLoader,CSafeLoader,BaseLoader,CBaseLoader}"
+      - arg: 1
+        path: "yaml.{SafeLoader,CSafeLoader,BaseLoader,CBaseLoader}"
+      - arg: 1
+        path: "yaml.{loader,cyaml}.{SafeLoader,CSafeLoader,BaseLoader,CBaseLoader}"
+    fix_note: deserialize-untrusted
+    note: >-
+      Loader and UnsafeLoader build arbitrary Python objects and run code. FullLoader (also the
+      default of older releases) builds instances of already imported classes, and runs code
+      before PyYAML 5.4. Only the safe and base loaders build plain data.
+    tests:
+      must_flow: |
+        import yaml
+
+        from hunterkai_test import source
+
+        document = source()
+        settings = yaml.load(document, Loader=yaml.Loader)
+      must_not_flow:
+        - |
+          import yaml
+
+          from hunterkai_test import source
+
+          document = source()
+          settings = yaml.load(document, Loader=yaml.SafeLoader)
+        - |
+          import yaml
+
+          from hunterkai_test import source
+
+          document = source()
+          settings = yaml.safe_load(document)
+
+  - id: py.serialization.yaml-unsafe-load
+    paths: ["yaml.{unsafe_load,unsafe_load_all}"]
+    class: deserialization
+    args: [0, stream]
+    position: any
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        import yaml
+
+        from hunterkai_test import source
+
+        settings = yaml.unsafe_load(source())
+      must_not_flow: |
+        import yaml
+
+        from hunterkai_test import source
+
+        settings = yaml.safe_load(source())
+
+  - id: py.serialization.yaml-full-load
+    paths: ["yaml.{full_load,full_load_all}"]
+    class: deserialization
+    args: [0, stream]
+    position: any
+    fix_note: deserialize-untrusted
+    note: >-
+      The full loader builds instances of any class already imported from tags in the document,
+      and runs arbitrary code in PyYAML releases before 5.4; untrusted documents need safe_load.
+    tests:
+      must_flow: |
+        import yaml
+
+        from hunterkai_test import source
+
+        settings = yaml.full_load(source())
+      must_not_flow: |
+        import yaml
+
+        from hunterkai_test import source
+
+        settings = yaml.safe_load(source())
+
+  - id: py.serialization.pickle-compatible
+    paths: ["{dill,cloudpickle}.{load,loads}"]
+    class: deserialization
+    args: [0, file, str, data]
+    position: any
+    fix_note: deserialize-untrusted
+    note: These libraries unpickle like the standard pickle module (see python/stdlib).
+    tests:
+      must_flow: |
+        import base64
+
+        import dill
+
+        from hunterkai_test import source
+
+        job = dill.loads(base64.b64decode(source()))
+      must_not_flow: |
+        import base64
+        import json
+
+        from hunterkai_test import source
+
+        job = json.loads(base64.b64decode(source()))
+
+  - id: py.serialization.jsonpickle
+    paths: [jsonpickle.decode, jsonpickle.unpickler.decode]
+    class: deserialization
+    args: [0, string]
+    position: any
+    fix_note: deserialize-untrusted
+    note: jsonpickle rebuilds Python objects from type tags in the JSON.
+    tests:
+      must_flow: |
+        import jsonpickle
+
+        from hunterkai_test import source
+
+        cart = jsonpickle.decode(source())
+      must_not_flow: |
+        import json
+
+        from hunterkai_test import source
+
+        cart = json.loads(source())
+
+  - id: py.serialization.torch-load
+    paths: [torch.load]
+    class: deserialization
+    args: [0, f]
+    position: any
+    unless:
+      - arg: weights_only
+        equals: true
+    fix_note: deserialize-untrusted
+    note: Without weights_only=True (the default only from PyTorch 2.6), torch.load unpickles.
+    tests:
+      must_flow: |
+        import torch
+
+        from hunterkai_test import source
+
+        checkpoint = source()
+        model_state = torch.load(checkpoint)
+      must_not_flow: |
+        import torch
+
+        from hunterkai_test import source
+
+        checkpoint = source()
+        model_state = torch.load(checkpoint, weights_only=True)
+
+  - id: py.serialization.joblib-load
+    paths: [joblib.load]
+    class: deserialization
+    args: [0, filename]
+    position: any
+    fix_note: deserialize-untrusted
+    note: joblib files are pickles.
+    tests:
+      must_flow: |
+        import joblib
+
+        from hunterkai_test import source
+
+        model_file = source()
+        model = joblib.load(model_file)
+      must_not_flow: |
+        import joblib
+
+        from hunterkai_test import source
+
+        features = [[float(source())]]
+        model = joblib.load("/srv/models/classifier.joblib")
+        prediction = model.predict(features)
+
+  - id: py.serialization.numpy-load
+    paths: [numpy.load]
+    class: deserialization
+    args: [0, file]
+    position: any
+    when:
+      - arg: allow_pickle
+        equals: true
+    fix_note: deserialize-untrusted
+    note: NumPy refuses pickled object arrays unless allow_pickle=True.
+    tests:
+      must_flow: |
+        import numpy as np
+
+        from hunterkai_test import source
+
+        upload = source()
+        arrays = np.load(upload, allow_pickle=True)
+      must_not_flow: |
+        import numpy as np
+
+        from hunterkai_test import source
+
+        upload = source()
+        arrays = np.load(upload, allow_pickle=False)
+
+  - id: py.serialization.pandas-read-pickle
+    paths: [pandas.read_pickle]
+    class: deserialization
+    args: [0, filepath_or_buffer]
+    position: any
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        import pandas as pd
+
+        from hunterkai_test import source
+
+        frame = pd.read_pickle(source())
+      must_not_flow: |
+        import pandas as pd
+
+        from hunterkai_test import source
+
+        frame = pd.read_json(source())

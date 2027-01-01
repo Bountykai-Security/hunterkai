@@ -1,0 +1,25 @@
+module assignment_chains (assignment_chains.js)
+  export alias = Value { value: 8 }
+  export handler = Value { value: 8 }
+  binding a = Value { value: 3 }
+  binding b = Value { value: 3 }
+  binding obj = Value { value: 4 }
+  f0 Module assignment_chains parent=None class=None
+    v0 = const Undefined @2:5
+    v1 = const Undefined @2:8
+    v2 = global input @3:9
+    v3 = call#0 @3:9
+    v4 = Object {} @4:13
+    v5 = global exports @6:1
+    v6 = global module @6:19
+    v7 = v6.exports @6:19
+    v8 = func f1 @6:42
+    call#0 Plain `input` callee=v2 recv=- args=[] -> v3 @3:9
+    store Field { base: 4, name: "y" } <- v3 @5:9
+    store Field { base: 4, name: "x" } <- v3 @5:1
+    store Field { base: 7, name: "alias" } <- v8 @6:19
+    store Field { base: 5, name: "handler" } <- v8 @6:1
+  f1 Arrow assignment_chains:module.exports.alias parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:43
+    return v0

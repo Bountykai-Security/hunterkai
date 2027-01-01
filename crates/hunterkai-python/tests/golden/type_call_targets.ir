@@ -1,0 +1,74 @@
+module type_call_targets (type_call_targets.py)
+  binding Job = Class { class: 0 }
+  binding Row = Value { value: 1 }
+  class#0 type_call_targets.Job bases=[] methods=[2, 4] in f0
+  f0 Module type_call_targets parent=None class=None
+    v0 = class#0 @2:1
+    v1 = unknown type alias @19:1
+    v2 = unknown type alias @20:1
+    type-alias Row v1 ann=int
+  f1 ClassBody type_call_targets.Job parent=Some(0) class=Some(0)
+    v0 = func f2 @3:5
+    v1 = func f4 @11:5
+  f2 Method type_call_targets.Job.count parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    param by #1 Positional v1 ann=- default=None
+    v0 = param#0 @3:15
+    v1 = param#1 @3:21
+    v2 = global add @4:28
+    v3 = v0.total @4:32
+    v4 = call#0 @4:28
+    v5 = global type @4:9
+    v6 = call#1 @4:9
+    v7 = const Num("1") @5:33
+    v8 = global type @5:9
+    v9 = call#2 @5:9
+    v10 = v9.limits @5:13
+    v11 = iter v1 @6:40
+    v12 = List {v11} @6:33
+    v13 = global type @6:9
+    v14 = call#3 @6:9
+    v15 = v14.names @6:13
+    v16 = const Num("3") @7:32
+    v17 = global type @7:9
+    v18 = call#4 @7:9
+    v19 = func f3 @8:31
+    v20 = global type @8:9
+    v21 = call#5 @8:9
+    v22 = global type @9:9
+    v23 = call#6 @9:9
+    call#0 Plain `add` callee=v2 recv=- args=[v3, v1] -> v4 @4:28
+    call#1 Plain `type` callee=v5 recv=- args=[v0] -> v6 @4:9
+    call#2 Plain `type` callee=v8 recv=- args=[v0] -> v9 @5:9
+    call#3 Plain `type` callee=v13 recv=- args=[v0] -> v14 @6:9
+    call#4 Plain `type` callee=v17 recv=- args=[v0] -> v18 @7:9
+    call#5 Plain `type` callee=v20 recv=- args=[v0, v1] -> v21 @8:9
+    call#6 Plain `type` callee=v22 recv=- args=[v0] -> v23 @9:9
+    store Field { base: 6, name: "total" } <- v4 @4:9
+    store Index { base: 10, key: 1 } <- v7 @5:9
+    store Field { base: 15, name: "a" } <- v12 @6:9
+    store Field { base: 18, name: "size" } <- v16 @7:9
+    store Field { base: 21, name: "kind" } <- v19 @8:9
+    store Field { base: 23, name: "last" } <- v1 @9:9
+  f3 Lambda type_call_targets.Job.count.<lambda> parent=Some(2) class=None
+    capture#0 self outer=Some((2, 0))
+    v0 = capture#0 @8:39
+    return v0
+  f4 Method type_call_targets.Job.later parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    v0 = param#0 @11:15
+    v1 = func f5 @12:9
+    return v1
+  f5 Function type_call_targets.Job.later.now parent=Some(4) class=None
+    capture#0 self outer=Some((4, 0))
+    v0 = global next_step @13:43
+    v1 = call#0 @13:43
+    v2 = global type @13:13
+    v3 = capture#0 @13:18
+    v4 = call#1 @13:13
+    call#0 Plain `next_step` callee=v0 recv=- args=[] -> v1 @13:43
+    call#1 Plain `type` callee=v2 recv=- args=[v3] -> v4 @13:13
+    store Field { base: 4, name: "waiting" } <- v1 @13:13
+    return v1
+  unsupported type_alias_statement @19:1
+  unsupported type_alias_statement @20:1

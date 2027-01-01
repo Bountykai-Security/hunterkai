@@ -1,0 +1,1217 @@
+# GitHub Actions workflow rules (`.github/workflows/*.yml`).
+#
+# Two misuses, both found from the parsed workflow structure:
+#
+# * script injection: an expression whose value an outside contributor controls is pasted into
+#   a `run:` script (or an inline github-script) before the shell or interpreter reads it;
+# * untrusted checkout: a privileged workflow (pull_request_target, workflow_run, a comment
+#   trigger) checks out the code of the pull request or triggering run. Since June 2026 the
+#   checkout action refuses the code of a fork itself, under two of these triggers and unless the
+#   step opts in (`refusal`).
+#
+# Expressions are analysed by their value: comparisons, `!` and the functions listed in
+# `safe_functions` give booleans or hashes, `&&` yields its last operand and `||` any operand.
+# Paths are matched in lower-case dotted form, so `github['event'].commits[0].message` reads
+# `github.event.commits.*.message`.
+version: 1
+description: Script injection and untrusted checkouts in GitHub Actions workflows.
+
+trusted_guards:
+  # Conditions that limit a job or step to pull requests and runs from the base repository
+  # itself, whose branches only people with push access create. Each compares the head
+  # repository's full name with the base repository's name; when the head repository is gone
+  # (its fork was deleted), the full name is null and the comparison is false. A pattern must
+  # match one whole condition that the `if:` requires (an operand of its top-level `&&` chain),
+  # never text inside an `||`, under a `!` or next to other operands.
+  #
+  # A test of the head repository's fork flag is not such a guard. A pull request whose fork
+  # was deleted has no head repository: workflow expressions compare null with false as equal
+  # (both read as 0) and read `!null` as true, so `fork == false` and `!fork` hold for it
+  # although the fork's owner wrote its code and named its branch.
+  same-repository:
+    - 'github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository\b'
+    - 'github\.repository\s*==\s*github\.event\.pull_request\.head\.repo\.full_name\b'
+    - 'github\.event\.workflow_run\.head_repository\.full_name\s*==\s*github\.repository\b'
+    - 'github\.repository\s*==\s*github\.event\.workflow_run\.head_repository\.full_name\b'
+    - 'github\.event\.workflow_run\.event\s*==\s*.push.'
+
+untrusted_expressions:
+  - id: issue-text
+    label: the issue title or body
+    pattern: '^github\.event\.issue\.(title|body)$'
+    triggers: [issues, issue_comment]
+  - id: pull-request-text
+    label: the pull request title or body
+    pattern: '^github\.event\.pull_request\.(title|body)$'
+    triggers: [pull_request, pull_request_target, pull_request_review, pull_request_review_comment]
+  # A branch of the base repository is named by someone who can push to it and so already
+  # controls the workflow's code: under a same-repository guard the name crosses no trust
+  # boundary. Titles, bodies and comments get no such guard, because anyone can open a pull
+  # request from an existing branch and write them. A fork-flag test is not enough: it also
+  # holds for a pull request whose fork was deleted.
+  - id: pull-request-branch
+    label: the pull request's branch name or label
+    pattern: '^(github\.head_ref|github\.event\.pull_request\.head\.(ref|label|repo\.default_branch))$'
+    triggers: [pull_request, pull_request_target, pull_request_review, pull_request_review_comment]
+    trusted_when: same-repository
+  - id: comment-body
+    label: a comment body
+    pattern: '^github\.event\.(comment|review_comment)\.body$'
+    triggers: [issue_comment, pull_request_review_comment, commit_comment, discussion_comment]
+  - id: review-body
+    label: a pull request review body
+    pattern: '^github\.event\.review\.body$'
+    triggers: [pull_request_review]
+  - id: discussion-text
+    label: the discussion title or body
+    pattern: '^github\.event\.discussion\.(title|body)$'
+    triggers: [discussion, discussion_comment]
+  # Commit messages and author fields are chosen by whoever wrote the commit, which may be an
+  # outside contributor whose pull request was merged.
+  - id: commit-text
+    label: a commit message or author
+    pattern: '^github\.event\.(head_commit|commits\.\*)\.(message|author\.(name|email)|committer\.(name|email))$'
+    triggers: [push]
+  - id: merge-group-commit
+    label: the merge queue commit's message or author
+    pattern: '^github\.event\.merge_group\.head_commit\.(message|author\.(name|email)|committer\.(name|email))$'
+    triggers: [merge_group]
+  - id: wiki-page
+    label: a wiki page name or title
+    pattern: '^github\.event\.pages\.\*\.(page_name|title|summary)$'
+    triggers: [gollum]
+  - id: workflow-run-head
+    label: the triggering run's branch, title or commit
+    pattern: '^github\.event\.workflow_run\.(head_branch|display_title|head_commit\.(message|author\.(name|email)|committer\.(name|email))|pull_requests\.\*\.head\.ref)$'
+    triggers: [workflow_run]
+  # A whole event object (for example `toJSON(github.event)`) contains the text above.
+  - id: event-object
+    label: a whole event object, which holds contributor-controlled text
+    pattern: '^github(\.event(\.(issue|pull_request|pull_request\.head|comment|review|review_comment|discussion|head_commit|commits|commits\.\*|pages|pages\.\*|merge_group|merge_group\.head_commit|workflow_run|workflow_run\.head_commit|workflow_run\.pull_requests|workflow_run\.pull_requests\.\*))?)?$'
+    triggers: [issues, issue_comment, pull_request, pull_request_target, pull_request_review, pull_request_review_comment, commit_comment, discussion, discussion_comment, push, merge_group, gollum, workflow_run]
+
+rules:
+  - id: gha.script-injection
+    held_for_review: true
+    kind: workflow
+    class: actions-injection
+    scope: any
+    title: Untrusted input interpolated into a workflow script
+    message: >-
+      A workflow expression whose value an outside contributor controls is pasted into this
+      script before it runs. Quotes, `$(...)` or backticks in that text then run as part of the
+      script, with the job's token and secrets. Pass the value through an environment variable
+      and quote it in the script instead.
+    fix_note: actions-untrusted-input-env
+    filters:
+      - Only `run:` scripts and the `script:` input of actions/github-script; `env:`, `with:`
+        inputs of other actions and `if:` conditions are not scripts.
+      - Only values listed under untrusted_expressions, and only when the workflow has a
+        trigger that delivers them (a reusable workflow inherits its caller's trigger).
+      - Expressions whose value is a boolean or a hash (comparisons, `!`, contains,
+        startsWith, endsWith, hashFiles, status functions) are skipped; numbers, SHAs and
+        other values outside the list are never reported.
+      - The pull request's branch name or label is skipped in a job or step whose `if:`
+        requires a pull request from the same repository by comparing the head repository's
+        full name with github.repository (the whole condition or an operand of its top-level
+        `&&`), since only people with push access name those branches. A test of the head
+        repository's fork flag is not enough, since it also holds when the fork was deleted. Titles,
+        bodies and comments are never skipped.
+    workflow:
+      check: expression-in-script
+      scripts:
+        - key: run
+        - uses: '^actions/github-script@'
+          with: script
+      safe_functions: [contains, startsWith, endsWith, hashFiles, success, failure, always, cancelled]
+    tests:
+      must_match:
+        - |
+          on:
+            issues:
+              types: [opened]
+          jobs:
+            triage:
+              runs-on: ubuntu-latest
+              steps:
+                - name: Label
+                  run: echo "New issue - ${{ github.event.issue.title }}"
+        - |
+          on: pull_request_target
+          jobs:
+            check:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - run: |
+                    echo "Checking branch"
+                    ./scripts/check.sh "${{ github.head_ref }}"
+        - |
+          on: issue_comment
+          jobs:
+            respond:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/github-script@v7
+                  with:
+                    script: |
+                      const body = `${{ github.event.comment.body }}`;
+                      console.log(body);
+        - |
+          on: push
+          jobs:
+            notify:
+              runs-on: ubuntu-latest
+              steps:
+                - run: ./notify.sh "${{ github.event.head_commit.message }}"
+        - |
+          on: [issues]
+          jobs:
+            dump:
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo '${{ toJSON(github.event) }}'
+                - run: echo "${{ github.event['issue']['body'] }}"
+        - |
+          on: workflow_call
+          jobs:
+            reusable:
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo "${{ github.event.pull_request.title || 'none' }}"
+        - |
+          on: pull_request
+          jobs:
+            preview:
+              if: github.event.pull_request.head.repo.full_name == github.repository
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo "Previewing ${{ github.event.pull_request.title }}"
+        - |
+          on: pull_request_target
+          jobs:
+            preview:
+              if: github.event.pull_request.head.repo.full_name == github.repository || github.event.action == 'labeled'
+              runs-on: ubuntu-latest
+              steps:
+                - run: ./deploy-preview.sh "${{ github.head_ref }}"
+        - |
+          on: pull_request
+          jobs:
+            preview:
+              runs-on: ubuntu-latest
+              steps:
+                - if: github.event.pull_request.head.repo.full_name == github.repository
+                  run: echo "same repository"
+                - run: ./deploy-preview.sh "${{ github.event.pull_request.head.ref }}"
+        - |
+          on: pull_request
+          jobs:
+            preview:
+              if: ${{ !(github.event.pull_request.head.repo.full_name == github.repository) }}
+              runs-on: ubuntu-latest
+              steps:
+                - run: ./deploy-preview.sh "${{ github.head_ref }}"
+        - |
+          on:
+            pull_request_target:
+              types: [edited, labeled]
+          jobs:
+            label:
+              runs-on: ubuntu-latest
+              steps:
+                - if: ${{ github.event.pull_request.head.repo.fork == false && github.event.action == 'labeled' }}
+                  run: ./label.sh "${{ github.head_ref }}"
+        - |
+          on: pull_request_target
+          jobs:
+            label:
+              if: ${{ !github.event.pull_request.head.repo.fork }}
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo "${{ github.head_ref }}"
+      must_not_match:
+        - |
+          on: issues
+          jobs:
+            triage:
+              runs-on: ubuntu-latest
+              steps:
+                - name: Label
+                  env:
+                    TITLE: ${{ github.event.issue.title }}
+                  run: echo "New issue - $TITLE"
+        - |
+          on: issues
+          jobs:
+            triage:
+              runs-on: ubuntu-latest
+              if: contains(github.event.issue.body, 'crash')
+              steps:
+                - run: echo "${{ contains(github.event.issue.title, 'bug') }}"
+                - run: echo "${{ github.event.issue.title == 'help' && 'yes' || 'no' }}"
+                - run: echo "Issue ${{ github.event.issue.number }} at ${{ github.sha }}"
+        - |
+          on: push
+          jobs:
+            build:
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo "${{ github.event.issue.title }}"
+        - |
+          on: pull_request_target
+          jobs:
+            build:
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo "${{ github.event.pull_request.head.sha }}"
+        - |
+          on: pull_request
+          jobs:
+            preview:
+              if: github.event.pull_request.head.repo.full_name == github.repository
+              runs-on: ubuntu-latest
+              steps:
+                - run: ./deploy-preview.sh "${{ github.event.pull_request.head.ref }}"
+                - run: echo "${{ github.head_ref }}"
+        - |
+          on: pull_request_target
+          jobs:
+            label:
+              runs-on: ubuntu-latest
+              steps:
+                - if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'opened' }}
+                  run: ./label.sh "${{ github.head_ref }}"
+
+  - id: gha.untrusted-checkout
+    held_for_review: true
+    kind: workflow
+    class: actions-injection
+    scope: any
+    title: Privileged workflow checks out untrusted code
+    message: >-
+      This workflow runs with the base repository's privileges (pull_request_target,
+      workflow_run or a comment trigger: a write token and access to secrets), yet checks out
+      the code of a pull request or of the run that triggered it. Any build, install or script
+      step that follows runs that code with those privileges. Build untrusted code in a
+      pull_request workflow without secrets, and pass only its results to the privileged one.
+    fix_note: actions-pr-target-checkout
+    filters:
+      - Only workflows triggered by pull_request_target, workflow_run or issue_comment.
+      - The checkout action told to fetch the pull request head, merge commit, branch or fork
+        (or the triggering run's head), or a script that fetches pull request refs or runs
+        `gh pr checkout`.
+      - Jobs, steps and checkout values limited to pull requests and runs from the same
+        repository are skipped, when the job's or step's condition, or the `&&` chain that
+        picks the checkout value, requires as one whole condition that the head repository's
+        full name equals github.repository. A comparison inside an `||` or under a `!`, and a
+        test of the fork flag (which holds for a pull request whose fork was deleted), do not
+        count.
+      - A step whose version of actions/checkout is known to refuse the code of a fork and that
+        does not opt in is held at Plausible as refused when nothing of the workflow can run after
+        that. `continue-on-error` on the step, and an `if:` of any step or job with always(),
+        failure() or cancelled(), take this reason away, whatever runs then.
+    workflow:
+      check: untrusted-checkout
+      triggers: [pull_request_target, workflow_run, issue_comment]
+      checkout_uses: '^actions/checkout@'
+      checkout_inputs: [ref, repository]
+      head_refs:
+        - 'github\.event\.pull_request\.(head\.(sha|ref|repo\.full_name)|merge_commit_sha)'
+        - 'github\.head_ref'
+        - 'github\.event\.workflow_run\.(head_sha|head_branch|head_repository\.full_name|head_commit\.id)'
+        - 'refs/pull/'
+      run_checkouts:
+        - '\bgh\s+pr\s+checkout\b'
+        # The number is a word (`$NUMBER`) or an expression, which may hold spaces:
+        # https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/checking-out-pull-requests-locally
+        # `git pull` "runs git fetch with the same arguments": https://git-scm.com/docs/git-pull
+        - '\bgit\s+(fetch|pull)\b[^\n]*\bpull/(\$\{\{[^{}\n]*\}\}|[^\s/]+)/(head|merge)\b'
+        - '\bgit\s+(checkout|switch|reset)\b[^\n]*\$\{\{\s*github\.(event\.pull_request\.head\.(sha|ref)|head_ref|event\.workflow_run\.head_(sha|branch))'
+      trusted_guards: ["@same-repository"]
+      # What actions/checkout refuses itself since 18 June 2026:
+      # https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/
+      # The names of the inputs, and what the action compares, are in its own repository:
+      # https://github.com/actions/checkout (action.yml, src/unsafe-pr-checkout-helper.ts).
+      refusal:
+        # https://github.com/actions/checkout/releases: v7.0.0 brought the refusal, and on 20 July
+        # 2026 each older line got it in a release of its own, except v1. A tag such as `v4` moves
+        # with its line; a commit or a full version stays what it was. A line after v7 is not
+        # known here and stays listed until it is added.
+        versions: ['2.8.0', '3.7.0', '4.4.0', '5.1.0', '6.1.0', '7.0.0']
+        # The comment that keeps the version of a commit id, "on the same line, such as
+        # actions/checkout@<commit> #<tag or link>":
+        # https://docs.github.com/en/actions/reference/security/secure-use
+        # Any other text beside the version could say something else about it, so the version has
+        # to be all of the comment.
+        version_comment: '(?:https://github\.com/actions/checkout/releases/tag/)?v?([0-9]+(?:\.[0-9]+){0,2})'
+        # The action knows a fork by the head repository in the event, and refuses nothing when the
+        # event names none. For a pull request that is documented as `object or null`, null once
+        # the fork was deleted:
+        # https://docs.github.com/en/webhooks/webhook-events-and-payloads#pull_request
+        # The default activity types need the fork: somebody opens or reopens the pull request from
+        # it, or pushes to it. The others (`edited`, `labeled`, `closed`) can come after it is gone.
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target
+        # For workflow_run the same page of the events documents an object that is always there, and
+        # the changelog names no exception for this trigger, so every activity counts. Not known is
+        # what the event says when the fork was deleted before the run it starts: the records of
+        # past runs (https://docs.github.com/en/rest/actions/workflow-runs) hold null there once
+        # the fork is gone. The sentences `note` and `not_covered` and the fix note say so.
+        triggers:
+          pull_request_target: [opened, synchronize, reopened]
+          workflow_run: []
+        # The fork's repository, the commits of the event, and the event's own `refs/pull/`. The
+        # name of a branch is not refused, nor is a pull request that the workflow found in
+        # another way: a run that no fork started may name one, and the action refuses nothing in
+        # a workflow_run whose first run was not one of a pull request. The `pull_requests` of a
+        # run are such another way: a push to a branch lists the pull requests that others opened
+        # from that branch in their own forks, with the numbers of those forks.
+        values:
+          ref:
+            - 'github\.event\.pull_request\.(head\.sha|merge_commit_sha)'
+            - 'github\.event\.workflow_run\.(head_sha|head_commit\.id)'
+            - 'refs/pull/\$\{\{\s*github\.event\.(pull_request\.)?number\s*\}\}/(head|merge)'
+          repository:
+            - 'github\.event\.pull_request\.head\.repo\.full_name'
+            - 'github\.event\.workflow_run\.head_repository\.full_name'
+        # The branch of the event is not refused alone, but it is with the fork's repository. When
+        # no fork started the run, it is a branch of the base repository.
+        beside_refused:
+          ref:
+            - 'github\.event\.pull_request\.head\.ref'
+            - 'github\.head_ref'
+            - 'github\.event\.workflow_run\.head_branch'
+        opt_in: allow-unsafe-pr-checkout
+        # "A default status check of success() is applied unless you include one of these functions",
+        # which are success, always, cancelled and failure:
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions
+        # So a step or a job whose `if:` names one can run after the refused step. What it does then
+        # is not asked: a script can hide a fetch anywhere.
+        failure_check: '(?i)\b(always|failure|cancelled)\s*\('
+        success_check: '(?i)\bsuccess\s*\(\s*\)'
+        cause: assumed-safe-use
+        note: >-
+          This version of actions/checkout refuses the code of a pull request from a fork by
+          default, so the step fails instead of fetching it. What follows is true as soon as
+          somebody sets `allow-unsafe-pr-checkout: true` on the step, uses an older version of the
+          action, or lets another step fetch that code after the failure. One thing is not known: whether the action still refuses under `workflow_run`
+          when the fork was deleted before this run started.
+        earlier: >-
+          Update actions/checkout first: this version still fetches the code of a fork. v7 and the
+          newest releases of v2 to v6 refuse it, unless the step sets
+          `allow-unsafe-pr-checkout: true`, which brings the danger back.
+        unknown_version: >-
+          The step does not say which version of actions/checkout it uses. v7 and the newest
+          releases of v2 to v6 refuse the code of a fork, unless the step sets
+          `allow-unsafe-pr-checkout: true`, which brings the danger back. Use one of them first, and
+          keep the version in a comment behind a commit id.
+        opted_in: >-
+          This step sets `allow-unsafe-pr-checkout`. Wherever that is true, the protection that
+          actions/checkout has by default against the code of a fork is off, and the danger is back.
+        # A step that fails ends its job, unless it sets this:
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepscontinue-on-error
+        failure_ignored: >-
+          This version of actions/checkout refuses the code of a fork by default, but the step sets
+          `continue-on-error`: wherever that is true, the job goes on after the refusal, and a later
+          step can still fetch that code itself and run it. Leave `continue-on-error` out of this
+          step.
+        runs_after_failure: >-
+          This version of actions/checkout refuses the code of a fork by default, but this workflow
+          has a step or a job that can run after that failure, because its `if:` replaces the default
+          check for success, for example with `always()`, `failure()` or `cancelled()`. Such a step
+          can still fetch that code itself and run it. HunterKai did not look at what it does: make
+          sure that nothing which runs after a refused checkout fetches or starts the code of the
+          pull request.
+        not_covered: >-
+          This version of actions/checkout refuses the code of a fork by default, but not in every
+          way this step can run: it does not look at comment triggers, at a workflow that another
+          one calls, at the name of a branch, at a pull request that the step names in a run that
+          no fork started, or at a pull request whose fork was deleted, which activity such as
+          `edited`, `labeled` or `closed` can follow. Whether it still refuses under `workflow_run`
+          when the fork was deleted before this run started is not known.
+    tests:
+      must_match:
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: npm ci && npm test
+        - |
+          on:
+            workflow_run:
+              workflows: [CI]
+              types: [completed]
+          jobs:
+            preview:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: ${{ github.event.workflow_run.head_sha }}
+                - run: ./deploy-preview.sh
+        - |
+          on: issue_comment
+          jobs:
+            retest:
+              if: github.event.comment.body == '/retest'
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                - run: |
+                    gh pr checkout ${{ github.event.issue.number }}
+                    make test
+        # The fork flag also reads false for a pull request whose fork was deleted.
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              if: github.event.pull_request.head.repo.fork == false
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make test
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  if: ${{ !github.event.pull_request.head.repo.fork }}
+                  with:
+                    ref: ${{ github.event.pull_request.head.ref }}
+                - run: make test
+        # A guard inside an `||` or under a `!` restricts nothing.
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              if: github.event.pull_request.head.repo.full_name == github.repository || github.event.action == 'labeled'
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make test
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              if: ${{ !(github.event.pull_request.head.repo.full_name == github.repository) }}
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make test
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                - run: make test
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4.3.1
+                  with:
+                    ref: refs/pull/${{ github.event.number }}/merge
+                - run: make test
+        # A version from before the refusal: a release, a line that never got it, a commit.
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v6.0.3
+                    with:
+                      repository: ${{ github.event.pull_request.head.repo.full_name }}
+                      ref: ${{ github.event.pull_request.head.ref }}
+                  - run: make docs
+          message: Update actions/checkout first
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v1
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: Update actions/checkout first
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v4.3.1
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: Update actions/checkout first
+        # Nothing says which version this is: a commit alone, one that names only a line whose
+        # older releases do not refuse, one whose comment says more, a branch, a later line.
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  # v7.0.1
+                  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: The step does not say which version of actions/checkout it uses
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v4
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: The step does not say which version of actions/checkout it uses
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v7.0.1 once the runners are ready
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make docs
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@main # v7.0.1
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make docs
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v8
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make docs
+        # The step opts in, or may.
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                      allow-unsafe-pr-checkout: true
+                  - run: make docs
+          message: This step sets `allow-unsafe-pr-checkout`
+        - code: |
+            on:
+              workflow_run:
+                workflows: [Docs]
+                types: [completed]
+            jobs:
+              publish:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7.0.1
+                    with:
+                      ref: ${{ github.event.workflow_run.head_sha }}
+                      Allow-Unsafe-PR-Checkout: 'TRUE'
+                  - run: make publish
+          message: This step sets `allow-unsafe-pr-checkout`
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                      allow-unsafe-pr-checkout: ${{ vars.BUILD_FORKS }}
+                  - run: make docs
+          message: This step sets `allow-unsafe-pr-checkout`. Wherever that is true
+        # The refusal does not cover comment triggers, also not beside one that it covers.
+        - |
+          on: issue_comment
+          jobs:
+            docs:
+              if: github.event.comment.body == '/docs'
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: refs/pull/${{ github.event.issue.number }}/merge
+                - run: make docs
+        - code: |
+            on: [pull_request_target, issue_comment]
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: refs/pull/${{ github.event.number || github.event.issue.number }}/merge
+                  - run: make docs
+          message: it does not look at comment triggers
+        # A called workflow runs under the trigger of whoever calls it.
+        - code: |
+            on:
+              pull_request_target:
+              workflow_call:
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: at a workflow that another one calls
+        # Activity that can follow the deletion of the fork: the event then names no fork.
+        - code: |
+            on:
+              pull_request_target:
+                types: [opened, synchronize, edited]
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: at a pull request whose fork was deleted
+        # The name of a branch, alone or as one of two values.
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.head_ref }}
+                  - run: make docs
+          message: at the name of a branch
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha || github.head_ref }}
+                - run: make docs
+        # A pull request that the workflow looked up itself.
+        - |
+          on:
+            workflow_run:
+              workflows: [Docs]
+          jobs:
+            publish:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: refs/pull/${{ steps.found.outputs.number }}/merge
+                - run: make publish
+        # The pull requests of a run can be those of other repositories, with the numbers of theirs,
+        # and the run need not be one of a pull request at all.
+        - code: |
+            on:
+              workflow_run:
+                workflows: [Docs]
+                types: [completed]
+            jobs:
+              publish:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: refs/pull/${{ github.event.workflow_run.pull_requests[0].number }}/merge
+                  - run: make publish
+          message: at a pull request that the step names in a run that no fork started
+        # The repository is refused only when a fork started the run. After a push it is the base
+        # repository, and the number names whatever pull request has it there.
+        - |
+          on:
+            workflow_run:
+              workflows: [Docs]
+          jobs:
+            publish:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    repository: ${{ github.event.workflow_run.head_repository.full_name }}
+                    ref: refs/pull/${{ github.event.workflow_run.pull_requests[0].number }}/head
+                - run: make publish
+        # A script fetches the code beside a checkout that refuses it.
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                - run: git fetch origin pull/${{ github.event.number }}/head:proposal
+                - run: git checkout proposal && make docs
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                - env:
+                    NUMBER: ${{ github.event.number }}
+                  run: |
+                    git fetch origin "pull/$NUMBER/head"
+                    git checkout FETCH_HEAD
+                    make docs
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: gh pr checkout ${{ github.event.number }} && make docs
+        # `git pull` fetches a pull request just as `git fetch` does.
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                - run: git pull origin pull/${{ github.event.number }}/head && make docs
+        - |
+          on: issue_comment
+          jobs:
+            docs:
+              if: github.event.comment.body == '/docs'
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                - env:
+                    NUMBER: ${{ github.event.issue.number }}
+                  run: |
+                    git pull --no-rebase origin "refs/pull/$NUMBER/merge"
+                    make docs
+        # The refusal fails the step, but the job goes on, or may.
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    continue-on-error: true
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: ./scripts/fetch-pages.sh && make docs
+          message: wherever that is true, the job goes on after the refusal
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    continue-on-error: ${{ matrix.optional }}
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: ./scripts/fetch-pages.sh && make docs
+          message: wherever that is true, the job goes on after the refusal
+        # The refusal ends the job for every step but one that asks to run after a failure. That one
+        # fetches the change in another way, and what comes behind it runs the change.
+        - code: |
+            on:
+              pull_request_target:
+                paths: ['seeds/**']
+            jobs:
+              germination:
+                runs-on: ubuntu-latest
+                permissions:
+                  packages: write
+                steps:
+                  - id: change
+                    uses: actions/checkout@v5
+                    with:
+                      ref: refs/pull/${{ github.event.number }}/head
+                  - name: Second try
+                    if: ${{ failure() && steps.change.outcome == 'failure' }}
+                    env:
+                      SOURCE: ${{ github.event.pull_request.head.repo.ssh_url }}
+                    run: |
+                      git clone --branch "$GITHUB_HEAD_REF" "$SOURCE" trial
+                      make -C trial germination
+          message: this workflow has a step or a job that can run after that failure
+        - code: |
+            on: pull_request_target
+            jobs:
+              weigh:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.event.pull_request.merge_commit_sha }}
+                  - if: always()
+                    run: python3 -m pip install "git+$HEAD_URL@$GITHUB_HEAD_REF"
+                    env:
+                      HEAD_URL: ${{ github.event.pull_request.head.repo.html_url }}
+                      SCALE_KEY: ${{ secrets.SCALE_KEY }}
+          message: this workflow has a step or a job that can run after that failure
+        - |
+          on: pull_request_target
+          jobs:
+            weigh:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v6.1.0
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: |
+                    wget -qO- "https://codeload.github.com/$FORK/zip/$GITHUB_HEAD_REF" > trial.zip
+                    unzip -q trial.zip && ./*/weigh.sh
+                  if: "!cancelled()"
+                  env:
+                    FORK: ${{ github.event.pull_request.head.repo.full_name }}
+        - |
+          on:
+            workflow_run:
+              workflows: [Weigh]
+              types: [completed]
+          jobs:
+            seal:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                  with:
+                    ref: ${{ github.event.workflow_run.head_sha }}
+                - run: make seal
+                - name: Seal without the checkout
+                  if: cancelled() || failure()
+                  run: ./seal.sh "$(gh api "repos/$FORK/contents/seal.json" --jq .content | base64 -d)"
+                  env:
+                    FORK: ${{ github.event.workflow_run.head_repository.full_name }}
+                    GH_TOKEN: ${{ secrets.SEAL_TOKEN }}
+        # The code came before the refused checkout, and a last step that always runs starts it.
+        - |
+          on: pull_request_target
+          jobs:
+            sow:
+              runs-on: ubuntu-latest
+              steps:
+                - run: git remote add grower "$GROWER" && git fetch grower && git checkout grower/HEAD
+                  env:
+                    GROWER: ${{ github.event.pull_request.head.repo.git_url }}
+                - uses: actions/checkout@v3
+                  with:
+                    path: again
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - if: ${{ always() }}
+                  run: ./tidy.sh
+                  env:
+                    NURSERY_TOKEN: ${{ secrets.NURSERY_TOKEN }}
+        # Another job runs although the one with the checkout failed.
+        - code: |
+            on: pull_request_target
+            jobs:
+              sow:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v7
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make sow
+              harvest:
+                needs: [sow]
+                if: ${{ always() && github.event.number > 0 }}
+                runs-on: ubuntu-latest
+                steps:
+                  - env:
+                      GROWER: ${{ github.event.pull_request.head.repo.clone_url }}
+                    run: git clone "$GROWER" field && field/harvest.sh "${{ secrets.BARN_KEY }}"
+          message: this workflow has a step or a job that can run after that failure
+        # What the step does is not looked at, so one that only stores a log counts too. So does an
+        # `if:` that asks whether something failed in other words.
+        - |
+          on: pull_request_target
+          jobs:
+            sow:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make sow 2>&1 | tee sow.log
+                - uses: actions/upload-artifact@v5
+                  if: Always()
+                  with:
+                    name: log
+                    path: sow.log
+        - |
+          on: pull_request_target
+          jobs:
+            sow:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - if: ${{ !success() }}
+                  run: ./scripts/sow-without-checkout.sh
+      must_match_plausible:
+        # The tag of a line is its newest release, and every one of these lines has the refusal.
+        - code: |
+            on: pull_request_target
+            jobs:
+              docs:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v4
+                    with:
+                      ref: ${{ github.event.pull_request.head.sha }}
+                  - run: make docs
+          message: refuses the code of a pull request from a fork by default
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v2
+                  with:
+                    ref: refs/pull/${{ github.event.pull_request.number }}/merge
+                - run: make docs
+        - |
+          on:
+            pull_request_target:
+              types: [opened, synchronize]
+              branches: [main]
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v6.1.0
+                  with:
+                    ref: ${{ github.event.pull_request.merge_commit_sha }}
+                    allow-unsafe-pr-checkout: false
+                - run: make docs
+        # The refusal ends the job. What a job that may fail lets go on is other jobs.
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              continue-on-error: true
+              steps:
+                - uses: actions/checkout@v7
+                  continue-on-error: false
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make docs
+        # The fork's repository is refused with any of its branches.
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7.0.0
+                  with:
+                    ref: ${{ github.event.pull_request.head.ref }}
+                    repository: ${{ github.event.pull_request.head.repo.full_name }}
+                - run: make docs
+        - |
+          on:
+            workflow_run:
+              workflows: [Docs]
+              types: [completed]
+          jobs:
+            publish:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    repository: ${{ github.event.workflow_run.head_repository.full_name }}
+                    ref: ${{ github.event.workflow_run.head_branch }}
+                - run: make publish
+        # A commit with its version behind it. The event of a finished run is documented to name
+        # the fork; the message says what is not known about it.
+        - code: |
+            on:
+              workflow_run:
+                workflows: [Weigh]
+                types: [completed]
+            jobs:
+              seal:
+                if: github.event.workflow_run.conclusion == 'success'
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@89abcdef0123456789abcdef0123456789abcdef # v6.1.0
+                    with:
+                      ref: ${{ github.event.workflow_run.head_commit.id }}
+                  - run: make seal
+          message: when the fork was deleted before this run started
+        # Of two commits that a step can name, the one of the pull request is refused.
+        - |
+          on: pull_request_target
+          jobs:
+            sow:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v3
+                  with:
+                    fetch-depth: 2
+                    ref: ${{ github.event.pull_request.merge_commit_sha || github.event.repository.default_branch }}
+                - run: make sow
+        # These conditions leave the default check in place or ask for success themselves.
+        - |
+          on: pull_request_target
+          jobs:
+            sow:
+              if: github.event.number > 0
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - if: ${{ success() && !contains(github.event.pull_request.title, 'always') }}
+                  run: make sow
+            harvest:
+              needs: sow
+              if: success()
+              runs-on: ubuntu-latest
+              steps:
+                - run: ./harvest.sh
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v7
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - uses: actions/checkout@89abcdef0123456789abcdef0123456789abcdef # https://github.com/actions/checkout/releases/tag/v5.1.0
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                    path: again
+                - run: make docs
+      must_not_match:
+        # The script fetches a branch of the base repository.
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                - run: git fetch origin ${{ github.base_ref }} && git diff --stat FETCH_HEAD
+        - |
+          on: pull_request_target
+          jobs:
+            docs:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v7
+                - run: git pull --ff-only origin ${{ github.base_ref }} && make docs
+        - |
+          on: pull_request
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+        - |
+          on: pull_request_target
+          jobs:
+            label:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - run: ./label.sh
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              if: github.event.pull_request.head.repo.full_name == github.repository
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'labeled'
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                  with:
+                    ref: ${{ github.event.pull_request.head.sha }}
+                - run: make test
+        - |
+          on: pull_request_target
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                  with:
+                    ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.sha || github.sha }}
+                - run: make test
+        - |
+          on:
+            workflow_run:
+              workflows: [CI]
+              types: [completed]
+          jobs:
+            preview:
+              if: github.event.workflow_run.head_repository.full_name == github.repository
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                  with:
+                    ref: ${{ github.event.workflow_run.head_sha }}
+                - run: ./deploy-preview.sh

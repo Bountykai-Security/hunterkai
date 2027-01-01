@@ -1,0 +1,6 @@
+module syntax_error_glued (syntax_error_glued.py)
+  binding f = Function { func: 1 }
+  f0 Module syntax_error_glued parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function syntax_error_glued.f parent=Some(0) class=None
+  partial [ByteRange { start: 13, end: 29 }, ByteRange { start: 30, end: 50 }]

@@ -1,0 +1,59 @@
+# Cross-site request forgery knowledge for Express applications: cookie sessions, CSRF token
+# middleware and Origin checks. See core.yaml for the conventions shared by every pack, and
+# docs/engine-design.md ("Cross-site request forgery pointers") for how the rules combine into
+# Assist pointers. A pointer is a review pointer, never a finding; protection that is switched
+# off (csurf's ignoreMethods, lusca's csrf: false) is reported by the misuse rules instead.
+pack: js/request-forgery
+family: js
+version: 1
+description: >-
+  Cookie sessions (express-session, cookie-session) and where their SameSite attribute is set,
+  session reads in route handlers, CSRF token middleware (csurf, lusca, csrf-csrf, csrf-sync,
+  tiny-csrf), Origin and Referer reads, and state-changing Express routes.
+models: [express-session, cookie-session, csurf, lusca, csrf-csrf, csrf-sync, tiny-csrf]
+detect: [express-session, cookie-session, csurf, lusca, csrf-csrf, csrf-sync, tiny-csrf]
+
+csrf:
+  - id: js.request-forgery.express-session
+    kind: session
+    paths: [express-session, express-session.default]
+    same_site: {arg: 0, field: cookie.sameSite}
+    note: express-session keeps the session id in a cookie set by its `cookie` options.
+  - id: js.request-forgery.cookie-session
+    kind: session
+    paths: [cookie-session, cookie-session.default]
+    same_site: {arg: 0, field: sameSite}
+    note: cookie-session keeps the whole session in a cookie set by its options.
+  - id: js.request-forgery.session-read
+    kind: session-read
+    paths: ["express.Request.session.**"]
+    note: Both session middlewares put the session on req.session.
+  - id: js.request-forgery.token-middleware
+    kind: protection
+    paths:
+      - csurf
+      - csurf.default
+      - lusca.csrf
+      - csrf-csrf.doubleCsrf
+      - csrf-sync.csrfSync
+      - tiny-csrf
+      - tiny-csrf.default
+    note: Middleware that issues and checks CSRF tokens.
+  - id: js.request-forgery.lusca-options
+    kind: protection
+    paths: [lusca, lusca.default]
+    when:
+      - {arg: 0, field: csrf, absent: false}
+    note: >-
+      lusca(options) checks CSRF tokens only when its options name csrf; lusca.csrf() always
+      does. Options that set csrf to false are the misuse rules' business.
+  - id: js.request-forgery.origin-header
+    kind: origin-read
+    paths: ["express.Request.headers.{origin,referer}"]
+    note: A check of where a request comes from.
+  - id: js.request-forgery.state-changing-route
+    kind: state-changing-route
+    paths:
+      - "express.{Application,Router}.{post,put,patch,delete}"
+      - "express.Route.{post,put,patch,delete}"
+    note: Routes for methods that change state.

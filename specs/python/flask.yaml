@@ -1,0 +1,1133 @@
+# Flask, Werkzeug and MarkupSafe. See builtins.yaml for the conventions shared by every pack.
+#
+# `flask.request` is a global proxy, so its data is matched as `flask.request.<field>`.
+# Parameters annotated with the request class are matched as `flask.Request.<field>`.
+pack: python/flask
+family: python
+version: 1
+description: >-
+  Flask and Werkzeug: application and blueprint routes, add_url_rule and class-based views,
+  request data sources, uploads, template rendering from strings, redirects, file responses,
+  response bodies and MarkupSafe.
+models: [flask, werkzeug, markupsafe]
+detect: [flask, werkzeug, markupsafe]
+
+types:
+  - id: py.flask.type.app
+    paths: ["flask.Flask()", "flask.app.Flask()", flask.current_app]
+    type: flask.Flask
+  - id: py.flask.type.blueprint
+    paths: ["flask.Blueprint()", "flask.blueprints.Blueprint()"]
+    type: flask.Blueprint
+  - id: py.flask.type.request
+    paths: [flask.wrappers.Request, werkzeug.Request, werkzeug.wrappers.Request, werkzeug.wrappers.request.Request]
+    type: flask.Request
+  - id: py.flask.type.jinja-environment
+    paths: [flask.Flask.jinja_env]
+    type: jinja2.Environment
+  - id: py.flask.type.markup
+    paths: ["markupsafe.Markup()", "flask.Markup()", "jinja2.Markup()"]
+    type: markupsafe.Markup
+
+decorators:
+  - id: py.flask.route
+    paths: ["flask.{Flask,Blueprint}.{route,get,post,put,patch,delete}"]
+    all_params: user-input
+    all_texts: true
+    route_arg: 0
+    note: Every view parameter receives a URL variable.
+
+callbacks:
+  - id: py.flask.add-url-rule
+    paths: ["flask.{Flask,Blueprint}.add_url_rule"]
+    callbacks: [2, view_func]
+    params:
+      - {index: 0, source: user-input, text: true}
+      - {index: 1, source: user-input, text: true}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+    route_arg: 0
+    note: Flask passes URL variables to the view function as keyword arguments.
+
+class_methods:
+  - id: py.flask.method-view
+    bases: ["flask.views.{MethodView,View}"]
+    methods: [get, post, put, patch, delete, head, options, dispatch_request]
+    params:
+      - {index: 1, source: user-input, text: true}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+    note: Flask passes URL variables to these methods; parameter 0 is self.
+
+sources:
+  - id: py.flask.request-params
+    paths: ["flask.{request,Request}.{args,form,values}"]
+    named_texts: ["flask.{request,Request}.{args,form,values}"]
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/calculate")
+        def calculate():
+            sink(request.args.get("expression", ""))
+            return "ok"
+      must_not_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/report")
+        def report():
+            sink(int(request.args.get("page", "1")))
+            return "ok"
+
+  - id: py.flask.request-body
+    paths: ["flask.{request,Request}.{json,data,stream,input_stream,get_json(),get_data()}"]
+    texts: ["flask.{request,Request}.{data,stream,input_stream,get_data()}"]
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.post("/rules")
+        def create_rule():
+            payload = request.get_json()
+            sink(payload["condition"])
+            return "created", 201
+      must_not_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.post("/rules")
+        def create_rule():
+            payload = request.get_json()
+            sink(int(payload["priority"]))
+            return "created", 201
+
+  - id: py.flask.request-files
+    paths: ["flask.{request,Request}.files"]
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.post("/import")
+        def import_script():
+            upload = request.files["script"]
+            sink(upload.read())
+            return "ok"
+      must_not_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.post("/import")
+        def import_script():
+            upload = request.files["script"]
+            sink(len(upload.read()))
+            return "ok"
+
+  - id: py.flask.upload-filename
+    paths: ["flask.{request,Request}.files.**.filename", werkzeug.datastructures.FileStorage.filename]
+    texts: ["flask.{request,Request}.files.**.filename", werkzeug.datastructures.FileStorage.filename]
+    note: The file name the client sent with an upload.
+    tests:
+      must_flow: |
+        import os
+
+        from flask import Flask, request
+
+        app = Flask(__name__)
+
+
+        @app.post("/upload")
+        def upload():
+            document = request.files["document"]
+            with open(os.path.join("/srv/uploads", document.filename), "wb") as handle:
+                handle.write(document.read())
+            return "stored"
+      must_not_flow: |
+        import os
+
+        from flask import Flask, request
+        from werkzeug.utils import secure_filename
+
+        app = Flask(__name__)
+
+
+        @app.post("/upload")
+        def upload():
+            document = request.files["document"]
+            name = secure_filename(document.filename)
+            with open(os.path.join("/srv/uploads", name), "wb") as handle:
+                handle.write(document.read())
+            return "stored"
+
+  - id: py.flask.request-headers
+    paths:
+      - "flask.{request,Request}.{headers,authorization,user_agent,referrer,environ,access_route,accept_languages,accept_mimetypes}"
+    texts: ["flask.{request,Request}.{referrer,access_route}"]
+    named_texts: ["flask.{request,Request}.{headers,authorization,user_agent,environ}"]
+    except_classes: [open-redirect]
+    note: >-
+      The headers of the request, and the WSGI environ that holds them. They choose no open
+      redirect: a page of another site cannot make a visitor's browser send a header, and the
+      Referer names the page the visitor came from.
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/preferences")
+        def preferences():
+            sink(request.headers.get("X-Layout"))
+            return "ok"
+      must_not_flow:
+        - |
+          from flask import Flask, request
+
+          from hunterkai_test import sink
+
+          app = Flask(__name__)
+
+
+          @app.route("/preferences")
+          def preferences():
+              sink(int(request.headers.get("X-Page-Size", "20")))
+              return "ok"
+        - |
+          from flask import Flask, redirect, request
+
+          app = Flask(__name__)
+
+
+          @app.post("/preferences")
+          def save_preferences():
+              return redirect(request.environ.get("HTTP_REFERER") or "/preferences")
+
+  - id: py.flask.request-cookies
+    paths: ["flask.{request,Request}.cookies"]
+    named_texts: ["flask.{request,Request}.cookies"]
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/preferences")
+        def preferences():
+            sink(request.cookies.get("layout"))
+            return "ok"
+      must_not_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/preferences")
+        def preferences():
+            sink(int(request.cookies.get("page-size", "20")))
+            return "ok"
+
+  - id: py.flask.request-url
+    paths:
+      - "flask.{request,Request}.{path,full_path,url,base_url,url_root,host,host_url,query_string,view_args}"
+      - "flask.{request,Request}.environ.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+    texts:
+      - "flask.{request,Request}.{path,full_path,url,base_url,url_root,host,host_url,query_string,view_args}"
+      - "flask.{request,Request}.environ.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+    note: The path, query string and Host header are chosen by the client.
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/<path:anything>")
+        def catch_all(anything):
+            sink(request.full_path)
+            return "ok"
+      must_not_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/status")
+        def status():
+            sink(len(request.full_path))
+            return "ok"
+
+  - id: py.flask.request-url-variables
+    paths: ["flask.{request,Request}.environ.get()"]
+    texts: ["flask.{request,Request}.environ.get()"]
+    first_argument: [PATH_INFO, QUERY_STRING, REQUEST_URI, RAW_URI]
+    note: The entries of the WSGI environ that hold the path and the query string.
+    tests:
+      must_flow: |
+        from flask import Flask, redirect, request
+
+        app = Flask(__name__)
+
+
+        @app.route("/leave")
+        def leave():
+            return redirect(request.environ.get("QUERY_STRING"))
+      must_not_flow: |
+        from flask import Flask, redirect, request
+
+        app = Flask(__name__)
+
+
+        @app.route("/leave")
+        def leave():
+            return redirect(request.environ.get("HTTP_X_SCRIPT_NAME"))
+
+# The address of a request, for the URL host positions of redirect sinks (see stdlib.yaml,
+# "Values that are a URL").
+url_values:
+  - id: py.flask.request-address
+    paths: ["flask.{request,Request}.{url,base_url,url_root,host_url}"]
+    absolute: true
+    immutable: true
+    own: [open-redirect]
+    note: >-
+      The absolute URL of the request, with or without its query and path. A browser took its
+      host from the address it asked for, so a redirect to it stays on the site.
+    tests:
+      must_flow: |
+        from urllib.parse import urljoin
+
+        import requests
+        from flask import Flask, request
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        @app.route("/status")
+        def status():
+            return requests.get(urljoin(request.host_url, "/api/status"), timeout=5).text
+      must_not_flow: |
+        from urllib.parse import urljoin
+
+        from flask import Flask, redirect, request
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        @app.route("/upload", methods=["POST"])
+        def upload():
+            if "document" not in request.files:
+                return redirect(request.url)
+            return redirect(urljoin(request.host_url, "/documents?added=" + source()))
+
+served_roots:
+  - id: py.flask.static-folder
+    values: [flask.Flask.static_folder]
+    note: >-
+      A Flask application serves the files under its static_folder at its static URL path
+      (/static by default).
+  - id: py.flask.application-static
+    calls: [flask.Flask, flask.app.Flask]
+    arg: static_folder
+    default: static
+    relative_to: module-directory
+    note: >-
+      Flask(import_name) serves the `static` directory next to the module its import name
+      names, which for Flask(__name__) is the module that creates the application; a relative
+      static_folder resolves there too, and static_folder=None serves nothing.
+
+sinks:
+  - id: py.flask.render-template-string
+    paths:
+      - "flask.{render_template_string,stream_template_string}"
+      - "flask.templating.{render_template_string,stream_template_string}"
+    class: template-injection
+    args: [0, source]
+    position: template-source
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        from flask import render_template_string
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = render_template_string("<h1>" + greeting + "</h1>")
+      must_not_flow: |
+        from flask import render_template_string
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = render_template_string("<h1>{{ greeting }}</h1>", greeting=greeting)
+
+  - id: py.flask.redirect
+    paths: [flask.redirect, flask.helpers.redirect, flask.Flask.redirect, werkzeug.utils.redirect]
+    class: open-redirect
+    args: [0, location]
+    position: redirect-host
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        from flask import redirect
+
+        from hunterkai_test import source
+
+        target = source()
+        response = redirect(target)
+      must_not_flow: |
+        from flask import redirect, url_for
+
+        from hunterkai_test import source
+
+        username = source()
+        response = redirect(url_for("profile", username=username))
+
+  - id: py.flask.send-file
+    paths: [flask.send_file, flask.helpers.send_file, werkzeug.utils.send_file]
+    class: path-traversal
+    args: [0, path_or_file, filename_or_fp]
+    position: file-path
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        from flask import send_file
+
+        from hunterkai_test import source
+
+        name = source()
+        response = send_file("/srv/exports/" + name)
+      must_not_flow: |
+        from flask import send_from_directory
+
+        from hunterkai_test import source
+
+        name = source()
+        response = send_from_directory("/srv/exports", name)
+
+  - id: py.flask.send-from-directory
+    paths: [flask.send_from_directory, flask.helpers.send_from_directory, werkzeug.utils.send_from_directory]
+    class: path-traversal
+    args: [0, directory]
+    position: file-path
+    whole_directory: [flask.send_from_directory, flask.helpers.send_from_directory, werkzeug.utils.send_from_directory]
+    fix_note: path-confine
+    note: The file name argument is joined safely; only the directory must not be tainted.
+    tests:
+      must_flow: |
+        from flask import send_from_directory
+
+        from hunterkai_test import source
+
+        folder = source()
+        response = send_from_directory(folder, "report.pdf")
+      must_not_flow: |
+        from flask import send_from_directory
+
+        from hunterkai_test import source
+
+        name = source()
+        response = send_from_directory("/srv/exports", name)
+
+  - id: py.flask.file-save
+    paths: ["flask.{request,Request}.files.**.save", werkzeug.datastructures.FileStorage.save]
+    class: path-traversal
+    args: [0, dst]
+    position: file-path
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        import os
+
+        from flask import Flask, request
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        @app.post("/upload")
+        def upload():
+            document = request.files["document"]
+            document.save(os.path.join("/srv/uploads", source()))
+            return "stored"
+      must_not_flow: |
+        import os
+
+        from flask import Flask, request
+        from werkzeug.utils import secure_filename
+
+        from hunterkai_test import source
+
+        app = Flask(__name__)
+
+
+        @app.post("/upload")
+        def upload():
+            document = request.files["document"]
+            document.save(os.path.join("/srv/uploads", secure_filename(source())))
+            return "stored"
+
+  - id: py.flask.file-save-served
+    paths: ["flask.{request,Request}.files.**.save", werkzeug.datastructures.FileStorage.save]
+    class: file-upload
+    args: [0, dst]
+    position: file-path
+    served: {}
+    note: >-
+      FileStorage.save(path) under a directory the server serves, with the client's file name
+      (and so its extension): an HTML or SVG file there runs script on the site's own origin.
+      secure_filename() keeps the extension, so it does not make such a name safe.
+    fix_note: upload-validate
+    tests:
+      must_flow:
+        - |
+          import os
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def store_avatar(upload: FileStorage):
+              upload.save(os.path.join(app.static_folder, "avatars", secure_filename(source())))
+        - |
+          from pathlib import Path
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+          AVATARS = Path(__file__).parent / "static" / "avatars"
+
+
+          def store_avatar(upload: FileStorage):
+              upload.save(AVATARS / secure_filename(source()))
+        - |
+          import os
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def store_in(directory, upload: FileStorage):
+              upload.save(os.path.join(directory, secure_filename(source())))
+
+
+          def store_avatar(upload: FileStorage):
+              store_in(os.path.join(app.static_folder, "avatars"), upload)
+      must_not_flow:
+        - |
+          import os
+          import uuid
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def store_avatar(upload: FileStorage):
+              label = source()
+              upload.save(os.path.join(app.static_folder, "avatars", uuid.uuid4().hex + ".png"))
+              return label
+        - |
+          import os
+
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+
+          def store_avatar(upload: FileStorage):
+              upload.save(os.path.join("/srv/avatars", secure_filename(source())))
+        - |
+          import os
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def store_avatar(upload: FileStorage):
+              name = secure_filename(source())
+              upload.save(os.path.join(os.path.dirname(__file__), "static", "avatars", name + ".png"))
+        - |
+          import os
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__, static_folder=None)
+
+
+          def store_avatar(upload: FileStorage):
+              name = secure_filename(source())
+              upload.save(os.path.join(os.path.dirname(__file__), "static", "avatars", name))
+        - |
+          from pathlib import Path
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+          AVATARS = Path(__file__).parent / "uploads" / "avatars"
+
+
+          def store_avatar(upload: FileStorage):
+              upload.save(AVATARS / secure_filename(source()))
+        - |
+          import os
+
+          from flask import Flask
+          from werkzeug.datastructures import FileStorage
+          from werkzeug.utils import secure_filename
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def store_in(directory, upload: FileStorage):
+              upload.save(os.path.join(directory, secure_filename(source())))
+
+
+          def store_avatar(upload: FileStorage):
+              store_in("/srv/uploads/avatars", upload)
+
+  - id: py.flask.markup
+    paths: [markupsafe.Markup, flask.Markup, jinja2.Markup]
+    class: xss-reflected
+    args: [0, base]
+    position: html
+    fix_note: xss-escape-output
+    note: Markup marks its argument as safe HTML, so templates no longer escape it.
+    tests:
+      must_flow: |
+        from markupsafe import Markup
+
+        from hunterkai_test import source
+
+        comment = source()
+        fragment = Markup("<p>" + comment + "</p>")
+      must_not_flow: |
+        from markupsafe import Markup
+
+        from hunterkai_test import source
+
+        comment = source()
+        fragment = Markup("<p>{}</p>").format(comment)
+
+  - id: py.flask.response-body
+    paths: ["flask.{make_response,Response}", flask.wrappers.Response, werkzeug.Response, werkzeug.wrappers.Response]
+    class: xss-reflected
+    args: [0, response]
+    position: html
+    unless:
+      - arg: mimetype
+        absent: false
+      - arg: content_type
+        absent: false
+    fix_note: xss-escape-output
+    note: A plain string body is served as text/html unless a mimetype or content type is set.
+    tests:
+      must_flow: |
+        from flask import make_response
+
+        from hunterkai_test import source
+
+        name = source()
+        response = make_response("<h1>Hello " + name + "</h1>")
+      must_not_flow:
+        - |
+          from flask import Response
+
+          from hunterkai_test import source
+
+          name = source()
+          response = Response("Hello " + name, mimetype="text/plain")
+        - |
+          from flask import make_response, render_template
+
+          from hunterkai_test import source
+
+          name = source()
+          response = make_response(render_template("hello.html", name=name))
+
+sanitizers:
+  - id: py.flask.secure-filename
+    paths: [werkzeug.utils.secure_filename, werkzeug.secure_filename]
+    classes:
+      - path-traversal
+      - sql-injection
+      - nosql-injection
+      - code-injection
+      - template-injection
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+    note: >-
+      The result keeps only ASCII letters, digits, dots, dashes and underscores, without a
+      leading dot. It may still start with a dash or name any program on the search path, so it
+      is not cleared for command lines.
+    tests:
+      must_flow: |
+        import subprocess
+
+        from werkzeug.utils import secure_filename
+
+        from hunterkai_test import source
+
+        tool = secure_filename(source())
+        subprocess.run([tool, "--version"], check=True)
+      must_not_flow: |
+        import os
+
+        from werkzeug.utils import secure_filename
+
+        from hunterkai_test import source
+
+        name = secure_filename(source())
+        with open(os.path.join("/srv/uploads", name), "wb") as handle:
+            handle.write(b"")
+
+  - id: py.flask.markup-escape
+    paths: [markupsafe.escape, markupsafe.escape_silent, markupsafe.Markup.escape, flask.escape, jinja2.escape]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: HTML escaping; it does not make a value safe for a shell or SQL.
+    tests:
+      must_flow: |
+        import os
+
+        from markupsafe import escape
+
+        from hunterkai_test import source
+
+        message = escape(source())
+        os.system("logger " + message)
+      must_not_flow: |
+        from markupsafe import Markup, escape
+
+        from hunterkai_test import source
+
+        fragment = Markup(f"<b>{escape(source())}</b>")
+
+  - id: py.flask.markup-format
+    paths: ["markupsafe.Markup.{format,format_map,join}"]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: >-
+      Formatting or joining with a Markup template escapes every argument that is not already
+      markup; the template itself is checked where the Markup is built.
+    tests:
+      must_flow: |
+        import os
+
+        from markupsafe import Markup
+
+        from hunterkai_test import source
+
+        fragment = Markup("<p>{}</p>").format(source())
+        os.system("logger " + fragment)
+      must_not_flow: |
+        from flask import make_response
+        from markupsafe import Markup
+
+        from hunterkai_test import source
+
+        response = make_response(Markup("<p>{}</p>").format(source()))
+
+  - id: py.flask.url-for
+    paths: [flask.url_for, flask.helpers.url_for, flask.Flask.url_for]
+    classes: [open-redirect]
+    note: The result is a URL of this application; its values are URL-encoded into the path or query.
+    tests:
+      must_flow: |
+        from flask import redirect, url_for
+
+        from hunterkai_test import source
+
+        target = source()
+        response = redirect(target or url_for("index"))
+      must_not_flow: |
+        from flask import redirect, url_for
+
+        from hunterkai_test import source
+
+        target = source()
+        response = redirect(url_for("search", q=target))
+
+  - id: py.flask.safe-response
+    paths:
+      - "flask.{render_template,render_template_string,jsonify,redirect,send_file,send_from_directory}"
+      - "flask.templating.{render_template,render_template_string}"
+      - "flask.json.jsonify"
+      - "flask.helpers.{redirect,send_file,send_from_directory}"
+      - flask.Flask.redirect
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: >-
+      Bodies built by autoescaping templates, JSON encoding, redirects and file responses do not
+      reflect their arguments as markup.
+    tests:
+      must_flow: |
+        from flask import jsonify
+
+        from hunterkai_test import source, sink
+
+        query = source()
+        sink(jsonify(results=[query]))
+      must_not_flow: |
+        from flask import jsonify, make_response
+
+        from hunterkai_test import source
+
+        query = source()
+        response = make_response(jsonify(results=[query]))
+
+propagators:
+  - id: py.flask.multidict-converted-value
+    paths: ["flask.{request,Request}.{args,form,values,files,headers,cookies}.get"]
+    from: [receiver, 1, default]
+    key: {arg: 0}
+    parses: ["**"]
+    when:
+      - arg: type
+        absent: false
+    # Functions whose results are texts or numbers.
+    unless:
+      - arg: type
+        is_empty: true
+      - arg: type
+        path: "{str,int,float,bool}"
+      - arg: type
+        path: "builtins.{str,int,float,bool}"
+      - arg: type
+        path: "str.*"
+      - arg: type
+        path: uuid.UUID
+      - arg: type
+        path: decimal.Decimal
+    instead_of: [py.builtins.mapping-get]
+    note: >-
+      get(name, type=convert) gives convert(value), so with json.loads the client chooses an object.
+      Without `type` the value is the text the client sent.
+    tests:
+      must_flow: |
+        import json
+
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"code": request.args.get("code", type=json.loads)}))
+      must_not_flow: |
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"code": request.args.get("code", type=str)}))
+
+  - id: py.flask.multidict-value-converted-by-position
+    paths: ["flask.{request,Request}.{args,form,values,files,headers,cookies}.get"]
+    from: [receiver, 1]
+    key: {arg: 0}
+    parses: ["**"]
+    when:
+      - arg: 2
+        absent: false
+    unless:
+      - arg: 2
+        is_empty: true
+      - arg: 2
+        path: "{str,int,float,bool}"
+      - arg: 2
+        path: "builtins.{str,int,float,bool}"
+      - arg: 2
+        path: "str.*"
+      - arg: 2
+        path: uuid.UUID
+      - arg: 2
+        path: decimal.Decimal
+    instead_of: [py.builtins.mapping-get]
+    note: The same with the arguments by their position, get(name, default, convert).
+    tests:
+      must_flow: |
+        import json
+
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find(request.args.get("filter", {}, json.loads)))
+      must_not_flow: |
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"floor": request.args.get("floor", 0, int)}))
+
+  - id: py.flask.multidict-converted-list
+    paths: ["flask.{request,Request}.{args,form,values,files,headers,cookies}.{getlist,get_all}"]
+    from: [receiver]
+    parses: ["**"]
+    when:
+      - arg: type
+        absent: false
+    unless:
+      - arg: type
+        is_empty: true
+      - arg: type
+        path: "{str,int,float,bool}"
+      - arg: type
+        path: "builtins.{str,int,float,bool}"
+      - arg: type
+        path: "str.*"
+      - arg: type
+        path: uuid.UUID
+      - arg: type
+        path: decimal.Decimal
+    instead_of: [py.flask.multidict-read]
+    note: getlist(name, type=convert) gives a list of what convert(value) returns.
+    tests:
+      must_flow: |
+        import json
+
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"$or": request.args.getlist("rule", type=json.loads)}))
+      must_not_flow: |
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"floor": {"$in": request.args.getlist("floor", type=int)}}))
+
+  - id: py.flask.multidict-list-converted-by-position
+    paths: ["flask.{request,Request}.{args,form,values,files,headers,cookies}.{getlist,get_all}"]
+    from: [receiver]
+    parses: ["**"]
+    when:
+      - arg: 1
+        absent: false
+    unless:
+      - arg: 1
+        is_empty: true
+      - arg: 1
+        path: "{str,int,float,bool}"
+      - arg: 1
+        path: "builtins.{str,int,float,bool}"
+      - arg: 1
+        path: "str.*"
+      - arg: 1
+        path: uuid.UUID
+      - arg: 1
+        path: decimal.Decimal
+    instead_of: [py.flask.multidict-read]
+    note: The same with the arguments by their position, getlist(name, convert).
+    tests:
+      must_flow: |
+        import json
+
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"$or": request.args.getlist("rule", json.loads)}))
+      must_not_flow: |
+        from flask import Blueprint, request
+        from pymongo import MongoClient
+
+        pages = Blueprint("pages", __name__)
+        rooms = MongoClient().hotel.rooms
+
+
+        @pages.route("/rooms")
+        def find_rooms():
+            return list(rooms.find({"floor": {"$in": request.args.getlist("floor", int)}}))
+
+  - id: py.flask.multidict-read
+    paths: ["flask.{request,Request}.{args,form,values,files,headers,cookies}.{getlist,to_dict,lists,listvalues,get_all}"]
+    from: [receiver]
+    texts: ["flask.{request,Request}.{args,form,values,headers,cookies}.{getlist,get_all}"]
+    tests:
+      must_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/filter")
+        def filter_items():
+            for clause in request.args.getlist("where"):
+                sink(clause)
+            return "ok"
+      must_not_flow: |
+        from flask import Flask, request
+
+        from hunterkai_test import sink
+
+        app = Flask(__name__)
+
+
+        @app.route("/filter")
+        def filter_items():
+            for item_id in request.args.getlist("id"):
+                sink(int(item_id))
+            return "ok"
+
+# Route inventory (Flask's routing documentation): the `route` decorator and its method
+# shortcuts, `add_url_rule` (with class-based views through `View.as_view`), blueprints with
+# their own `url_prefix`, which a prefix given to `register_blueprint` replaces, and request
+# hooks that run before every request of an application or blueprint. View parameters receive
+# the variables of the URL rule.
+routes:
+  - id: py.flask.route-decorator
+    kind: decorator
+    paths: ["flask.{Flask,Blueprint}.route"]
+    path_arg: 0
+    method_arg: methods
+    methods: [GET]
+    request_params: {from: 0}
+    note: "@app.route(rule, methods=[...]) answers GET unless methods are given."
+  - id: py.flask.method-decorator
+    kind: decorator
+    paths: ["flask.{Flask,Blueprint}.{get,post,put,patch,delete}"]
+    path_arg: 0
+    method_from_name: true
+    request_params: {from: 0}
+  - id: py.flask.url-rule
+    paths: ["flask.{Flask,Blueprint}.add_url_rule"]
+    path_arg: 0
+    handler: [2, view_func]
+    method_arg: methods
+    methods: [GET]
+    request_params: {from: 0}
+    class_methods:
+      - {name: get, method: GET}
+      - {name: post, method: POST}
+      - {name: put, method: PUT}
+      - {name: patch, method: PATCH}
+      - {name: delete, method: DELETE}
+      - {name: dispatch_request, method: ANY}
+
+route_mounts:
+  - id: py.flask.register-blueprint
+    paths: ["flask.{Flask,Blueprint}.register_blueprint"]
+    mounted: [0, blueprint]
+    prefix_arg: url_prefix
+    replaces_prefix: true
+  - id: py.flask.request-hooks
+    paths: ["flask.{Flask,Blueprint}.{before_request,before_app_request}"]
+    mounted: [0, f]
+    whole_owner: true
+    note: Functions registered as request hooks run before every view of the application or blueprint.
+
+route_owners:
+  - id: py.flask.blueprint-prefix
+    paths: [flask.Blueprint, flask.blueprints.Blueprint]
+    prefix_arg: url_prefix

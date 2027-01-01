@@ -1,0 +1,2 @@
+DEBUG = False
+SESSION_SECRET = "gangway-0123456789"

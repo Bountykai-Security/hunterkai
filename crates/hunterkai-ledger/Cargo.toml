@@ -1,0 +1,21 @@
+[package]
+name = "hunterkai-ledger"
+description = "HunterKai coverage ledger, run state outside the tree, disposition log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+hunterkai-core.workspace = true
+blake3.workspace = true
+getrandom.workspace = true
+hostname.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

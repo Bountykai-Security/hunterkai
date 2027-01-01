@@ -1,0 +1,105 @@
+# aiofiles: asynchronous file access. See builtins.yaml for the conventions shared by every pack.
+#
+# aiofiles.open() mirrors the built-in open() (same arguments) and runs the file operations in a
+# thread pool; aiofiles.os mirrors the os functions of the same names. A tainted path chooses
+# the file opened, removed, created or moved, as with their synchronous twins.
+pack: python/aiofiles
+family: python
+version: 1
+description: >-
+  aiofiles: the path of aiofiles.open() and of the aiofiles.os file functions (remove, rename,
+  mkdir, listdir and their kin) as path traversal sinks.
+models: [aiofiles]
+detect: [aiofiles]
+
+sinks:
+  - id: py.aiofiles.open
+    paths: [aiofiles.open, aiofiles.threadpool.open]
+    class: path-traversal
+    args: [0, file]
+    position: file-path
+    fix_note: path-confine
+    note: aiofiles.open(file, mode) opens the file as the built-in open() does.
+    tests:
+      must_flow: |
+        import aiofiles
+
+        from hunterkai_test import source
+
+
+        async def read_report():
+            name = source()
+            async with aiofiles.open("/srv/reports/" + name) as handle:
+                return await handle.read()
+      must_not_flow: |
+        import os
+
+        import aiofiles
+
+        from hunterkai_test import source
+
+
+        async def read_report():
+            name = os.path.basename(source())
+            async with aiofiles.open(os.path.join("/srv/reports", name)) as handle:
+                return await handle.read()
+
+  - id: py.aiofiles.os-file-modify
+    paths: ["aiofiles.os.{remove,unlink,rmdir,removedirs,mkdir,makedirs,listdir,scandir}"]
+    class: path-traversal
+    args: [0, path]
+    position: file-path
+    whole_directory: "aiofiles.os.{listdir,scandir}"
+    fix_note: path-confine
+    note: The aiofiles.os functions that remove, create or list the path they are given.
+    tests:
+      must_flow: |
+        import aiofiles.os
+
+        from hunterkai_test import source
+
+
+        async def discard_upload():
+            name = source()
+            await aiofiles.os.remove(f"/srv/uploads/{name}")
+      must_not_flow: |
+        import os
+
+        import aiofiles.os
+
+        from hunterkai_test import source
+
+
+        async def discard_upload():
+            name = os.path.basename(source())
+            await aiofiles.os.remove(os.path.join("/srv/uploads", name))
+
+  - id: py.aiofiles.os-file-copy-move
+    paths: ["aiofiles.os.{rename,renames,replace,link,symlink}"]
+    class: path-traversal
+    args: [0, 1, src, dst]
+    position: file-path
+    whole_directory: "aiofiles.os.{rename,renames,replace,symlink}"
+    fix_note: path-confine
+    note: The aiofiles.os functions that move or link a file; both paths choose a file.
+    tests:
+      must_flow: |
+        import aiofiles.os
+
+        from hunterkai_test import source
+
+
+        async def publish(draft_id):
+            target = source()
+            await aiofiles.os.rename(f"/srv/drafts/{draft_id}.md", "/srv/site/" + target)
+      must_not_flow: |
+        import os
+
+        import aiofiles.os
+
+        from hunterkai_test import source
+
+
+        async def publish(draft_id):
+            target = os.path.basename(source())
+            await aiofiles.os.rename(f"/srv/drafts/{int(draft_id)}.md", os.path.join("/srv/site", target))

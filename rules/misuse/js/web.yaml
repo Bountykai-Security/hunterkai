@@ -1,0 +1,785 @@
+# Web server configuration in JavaScript and TypeScript: CORS with credentials, insecure
+# cookie flags and hard-coded cookie signing secrets.
+version: 1
+family: js
+description: Permissive CORS with credentials, insecure session cookie flags and hard-coded cookie signing secrets.
+
+regexes:
+  # Source text of a request's Origin header (the origin echoed back to the caller).
+  js-request-origin: '(?i)(\.headers\.origin|\.headers\[\s*["''`]origin["''`]\s*\]|\.(get|header)\(\s*["''`]origin["''`]\s*\))$'
+  # A question about the same header that only some sites answer with yes: it is looked up among
+  # others (`trusted.includes(req.headers.origin)`), handed to a function whose name says that it
+  # checks, or compared with the address of a site. That the header is there, that it is a string
+  # (`typeof`, `Boolean(...)`), or that it is "null", which any page can send, is no such question.
+  js-checked-origin: >-
+    (?isx)
+    (
+      ( \.(includes|contains|has|indexOf|test|exec) | [\w$]*(allow|trust|accept|permit|valid|verif|check|match|known)[\w$]* )
+      \( \s* ( [^()]* , \s* )? [\w$.]*
+      | \.(some|find|findIndex)\( .*
+      | ^["'`][^"'`]*[.:][^"'`]*["'`] \s* [!=]==? \s* [\w$.]*
+    )
+    ( \.headers\.origin | \.headers\[\s*["'`]origin["'`]\s*\] | \.(get|header)\(\s*["'`]origin["'`]\s*\) )
+    | ^[\w$.]*
+    ( \.headers\.origin | \.headers\[\s*["'`]origin["'`]\s*\] | \.(get|header)\(\s*["'`]origin["'`]\s*\) )
+    \s* [!=]==? \s* ["'`][^"'`]*[.:]
+
+rules:
+  - id: js.cors-credentials-any-origin
+    held_for_review: true
+    class: misconfiguration
+    title: CORS allows credentials from any origin
+    message: >-
+      Cross-origin requests with cookies or other credentials are accepted from any origin, so
+      any website a user visits can call this API as that user and read the answers. List the
+      trusted origins explicitly, or do not allow credentials.
+    fix_note: cors-restrict-credentials
+    filters:
+      - The cors, @fastify/cors (fastify-cors) and NestJS enableCors options with credentials
+        true and an origin of true or a match-all regex, which answer with the caller's origin.
+        An origin of "*", which is also what they send when no origin is given, stays silent; a
+        browser refuses that answer to a request with credentials.
+      - The @koa/cors (or kcors) options with credentials true and no origin, or with "*" for
+        @koa/cors, which answer a request with credentials with the caller's origin.
+      - A handler that sets Access-Control-Allow-Origin to the request's Origin header, in a file
+        that also sends Access-Control-Allow-Credentials true. When another function of the file
+        sends that header, or the header is set only for an origin that was looked up, handed to a
+        check or compared with the address of a site, the finding is held at Plausible. A list of
+        blocked sites, a test that the header is there, or its type lets every other site pass.
+      - Held at Plausible when only a comparison with a development value leads to it
+        (`NODE_ENV === "development"`), or a setting that speaks of every origin
+        (`if (config.allowAllOrigins)`). A branch that runs unless this is production stays
+        misuse present, and so does one behind any other setting.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - any:
+          - all:
+              - any:
+                  - path: { capture: callee, is: "cors", imported: true }
+                  - arg: { pos: 0, value: { path: ["@fastify/cors", "fastify-cors"] } }
+                  - all:
+                      - path: { capture: callee, is: "**.enableCors" }
+                      - file_imports: ["@nestjs/core", "@nestjs/common"]
+              - arg: { name: credentials, value: { equals: true } }
+              - any:
+                  - arg: { name: origin, value: { equals: true } }
+                  - arg: { name: origin, value: { text: '^/\.[*+]/[a-z]*$' } }
+          - all:
+              - any:
+                  - all:
+                      - path: { capture: callee, is: ["@koa/cors", "kcors"], imported: true }
+                      - arg: { name: origin, absent: true }
+                  - all:
+                      - path: { capture: callee, is: "@koa/cors", imported: true }
+                      - arg: { name: origin, value: { string: '^\*$' } }
+              - arg: { name: credentials, value: { equals: true } }
+          - all:
+              - path: { capture: callee, is: "**.{header,setHeader,set}" }
+              - arg: { pos: 0, value: { string: '(?i)^access-control-allow-origin$' } }
+              - arg: { pos: 1, value: { text: "@js-request-origin" } }
+              - file_text: '(?i)access-control-allow-credentials["''`]\s*,\s*["''`]?true'
+    plausible:
+      - when:
+          all:
+            - path: { capture: callee, is: "**.{header,setHeader,set}" }
+            - not:
+                function_calls:
+                  is: "**.{header,setHeader,set}"
+                  args:
+                    - { pos: 0, value: { string: '(?i)^access-control-allow-credentials$' } }
+                    - { pos: 1, value: { text: '(?i)^["''`]?true["''`]?$' } }
+        cause: assumed-safe-use
+        note: >-
+          Another function of this file sends the header that allows credentials, and that may be
+          on other responses.
+      - when: { guarded_by: { text: "@js-checked-origin" } }
+        cause: assumed-safe-use
+        note: >-
+          The caller's origin is checked before the header is set, and the check may let only
+          trusted sites pass.
+      - when:
+          switched:
+            names: { matches: "@every-origin-choice" }
+            options: '^(origin|credentials)$'
+        cause: configured-setting
+        note: >-
+          Every origin passes here only when {setting} says so; HunterKai does not know its value
+          where the code runs.
+    tests:
+      must_match:
+        - |
+          const cors = require("cors");
+          app.use(cors({ origin: true, credentials: true }));
+        # Nobody has to say anything for this branch to run.
+        - |
+          const cors = require("cors");
+          if (process.env.NODE_ENV !== "production") {
+            app.use(cors({ origin: true, credentials: true }));
+          }
+        # Whether there is an interface says nothing about who may call it.
+        - |
+          const cors = require("cors");
+          if (config.apiEnabled) {
+            app.use(cors({ origin: true, credentials: true }));
+          }
+        # The other branch lets every origin pass too.
+        - |
+          const cors = require("cors");
+          if (process.env.NODE_ENV === "development") {
+            app.use(cors({ origin: true, credentials: true }));
+          } else {
+            app.use(cors({ origin: true, credentials: true, maxAge: 600 }));
+          }
+        - |
+          import cors from "cors";
+          app.use(cors({ origin: /.*/, credentials: true }));
+        - |
+          await app.register(require("@fastify/cors"), { origin: true, credentials: true });
+        - |
+          import { NestFactory } from "@nestjs/core";
+          const app = await NestFactory.create(AppModule);
+          app.enableCors({ origin: true, credentials: true });
+        # @koa/cors answers with the caller's origin once credentials are on.
+        - |
+          const cors = require("@koa/cors");
+          app.use(cors({ credentials: true }));
+        - |
+          import cors from "@koa/cors";
+          app.use(cors({ origin: "*", credentials: true }));
+        - |
+          app.use((req, res, next) => {
+            res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            next();
+          });
+        # A test that the header is there lets every site pass.
+        - |
+          app.use((req, res, next) => {
+            if (req.header("Origin")) {
+              res.set("Access-Control-Allow-Origin", req.header("Origin"));
+              res.set("Access-Control-Allow-Credentials", true);
+            }
+            next();
+          });
+        # So does one that it is a string, or a real origin.
+        - |
+          app.use((req, res, next) => {
+            if (typeof req.headers.origin === "string") {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        - |
+          app.use((req, res, next) => {
+            if (Boolean(req.headers.origin) && req.headers.origin !== "") {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        - |
+          app.use((req, res, next) => {
+            if (req.headers.origin !== "null") {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        # Any page can send the origin "null".
+        - |
+          app.use((req, res, next) => {
+            if (req.headers.origin === "null") {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        # Every site but the few blocked ones passes.
+        - |
+          app.use((req, res, next) => {
+            if (!blockedSites.includes(req.headers.origin)) {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        - |
+          app.use((req, res, next) => {
+            if (blockedSites.indexOf(req.headers.origin) !== -1) {
+              return res.status(403).end();
+            }
+            res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            next();
+          });
+      must_match_plausible:
+        - code: |
+            const cors = require("cors");
+            if (process.env.NODE_ENV === "development") {
+              app.use(cors({ origin: true, credentials: true }));
+            }
+          message: "the setting `NODE_ENV` (line 2)"
+        - code: |
+            app.use((req, res, next) => {
+              if (process.env.NODE_ENV === "development") {
+                res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+                res.setHeader("Access-Control-Allow-Credentials", "true");
+              }
+              next();
+            });
+          message: "the setting `NODE_ENV` (line 2)"
+        - code: |
+            const cors = require("cors");
+            if (config.allowAllOrigins) {
+              app.use(cors({ origin: true, credentials: true }));
+            }
+          message: only when the setting
+        - code: |
+            function allowCaller(req, res) {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+            }
+            function allowPartnerPage(req, res) {
+              res.setHeader("Access-Control-Allow-Origin", "https://partner.example.com");
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+          message: Another function of this file sends the header
+        - code: |
+            app.use((req, res, next) => {
+              if (trustedSites.includes(req.headers.origin)) {
+                res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+                res.setHeader("Access-Control-Allow-Credentials", "true");
+              }
+              next();
+            });
+          message: is checked before the header is set
+        - |
+          app.use((req, res, next) => {
+            if (!trustedSites.has(req.get("origin"))) {
+              return next();
+            }
+            res.set("Access-Control-Allow-Origin", req.get("origin"));
+            res.set("Access-Control-Allow-Credentials", "true");
+            next();
+          });
+        - |
+          app.use((req, res, next) => {
+            if (trustedSites.indexOf(req.headers["origin"]) !== -1) {
+              res.setHeader("Access-Control-Allow-Origin", req.headers["origin"]);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        - |
+          app.use(async (req, res, next) => {
+            if (req.headers.origin && !(await isTrustedSite(req.headers.origin))) {
+              return res.status(403).end();
+            }
+            res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            next();
+          });
+        - |
+          app.use((req, res, next) => {
+            if (trustedSites.some((site) => site.address === req.headers.origin)) {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+        - |
+          app.use((req, res, next) => {
+            if (req.headers.origin === "https://app.example.com" || "http://localhost:3000" === req.headers.origin) {
+              res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+              res.setHeader("Access-Control-Allow-Credentials", "true");
+            }
+            next();
+          });
+      must_not_match:
+        - |
+          const cors = require("cors");
+          app.use(cors({ origin: ["https://app.example.com"], credentials: true }));
+        # Sent as "*", which a browser refuses for a request with credentials.
+        - |
+          const cors = require("cors");
+          app.use(cors({ origin: "*", credentials: true }));
+        - |
+          const cors = require("cors");
+          app.use(cors({ credentials: true }));
+        - |
+          await app.register(require("@fastify/cors"), { origin: "*", credentials: true });
+        - |
+          import { NestFactory } from "@nestjs/core";
+          const app = await NestFactory.create(AppModule);
+          app.enableCors({ credentials: true });
+        - |
+          app.use((req, res, next) => {
+            res.setHeader("Access-Control-Allow-Origin", "*");
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            next();
+          });
+        - |
+          const cors = require("cors");
+          app.use(cors({ ...corsOptions, credentials: true }));
+        - |
+          const cors = require("@koa/cors");
+          app.use(cors({ origin: "https://app.example.com", credentials: true }));
+        - |
+          app.use((req, res, next) => {
+            res.setHeader("Access-Control-Allow-Origin", "https://app.example.com");
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            next();
+          });
+        # The caller is echoed, but nothing sends the user's cookies.
+        - |
+          app.use((req, res, next) => {
+            res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+            next();
+          });
+
+  - id: js.cookie-insecure
+    class: misconfiguration
+    title: Session cookie without Secure or HttpOnly
+    message: >-
+      A session or authentication cookie is configured without the Secure flag (it is sent over
+      plain HTTP) or without HttpOnly (page scripts, including injected ones, can read it).
+      Keep both flags on for cookies that carry credentials.
+    fix_note: cookie-secure-flags
+    filters:
+      - A cookie option object with secure or httpOnly set to false in a file that uses
+        express-session; cookie-session options with secure or httpOnly false.
+      - res.cookie(name, value, options) with httpOnly or secure false when the cookie name
+        says it holds a session or credential (CSRF cookies are meant to be readable; a name such
+        as auth_mode or login_redirect says that the cookie holds a setting).
+      - The same call with no options, or with an options object literal that leaves out
+        secure or httpOnly, in a file that imports express, since Express sets neither flag by
+        default. Other frameworks' cookie methods may take their defaults from the
+        application's configuration, so a file that does not import express stays silent.
+        Options passed as a variable, a call or with a spread may set them and stay silent, and
+        so does a cookie cleared with an empty value. The jQuery cookie plugin sets cookies from
+        page scripts, which cannot be HttpOnly, and is skipped.
+      - Held at Plausible when only a setting or a development value leads to it and the branch
+        taken otherwise turns the same flag on.
+      - Held at Plausible when the value of the cookie is true or false, a digit, or a word for a
+        state ("yes", "logged-in"), written in the program, which is no credential whatever the
+        name says. Any other constant may be a key or a password and stays misuse present. So does
+        a cookie that is signed or may be, whatever its value, by `signed` with anything but false,
+        options that are no object literal, and a spread or a computed key in them. Nobody can make
+        the signature without the key, so whoever copies such a cookie is let in with it. A cookie
+        named for the state or the nonce of a login stays too, because these must not be constants.
+    query: |
+      (pair
+        key: (_) @cookie
+        value: (object (pair key: (_) @flag value: (_) @value) @report))
+      (call_expression function: (_) @callee) @report
+    where:
+      - any:
+          - all:
+              - name: { capture: cookie, matches: '^cookie$' }
+              - name: { capture: flag, matches: '^(secure|http_only)$' }
+              - value: { capture: value, equals: false }
+              - file_imports: ["express-session"]
+          - all:
+              - path: { capture: callee, is: ["cookie-session"], imported: true }
+              - any:
+                  - arg: { name: secure, value: { equals: false } }
+                  - arg: { name: httpOnly, value: { equals: false } }
+          - all:
+              - path: { capture: callee, is: "**.cookie" }
+              - arg: { pos: 0, value: { string: "@sensitive-cookie-name" } }
+              - not: { arg: { pos: 0, value: { string: "@csrf-cookie-name" } } }
+              - not: { arg: { pos: 0, value: { string: "@setting-cookie-name" } } }
+              - any:
+                  - arg: { name: httpOnly, value: { equals: false } }
+                  - arg: { name: secure, value: { equals: false } }
+          - all:
+              - path: { capture: callee, is: "**.cookie" }
+              - not: { value: { capture: callee, text: '^(\$|jQuery)\.cookie$' } }
+              - arg: { pos: 0, value: { string: "@sensitive-cookie-name" } }
+              - not: { arg: { pos: 0, value: { string: "@csrf-cookie-name" } } }
+              - not: { arg: { pos: 0, value: { string: "@setting-cookie-name" } } }
+              - not: { arg: { pos: 1, value: { string: '^$' } } }
+              - any:
+                  - arg: { pos: 2, name: secure, absent: true }
+                  - arg: { pos: 2, name: httpOnly, absent: true }
+              - file_imports: ["express"]
+    plausible:
+      - when:
+          switched:
+            names: { matches: "@cookie-flag-choice" }
+            options: '^(secure|http_only)$'
+            secure: [true]
+            # Express leaves both flags off, so the other branch must set them.
+            on_by_default: false
+        cause: configured-setting
+        note: >-
+          The flag is off here only when {setting} says so; HunterKai does not know its value
+          where the code runs.
+      - when:
+          all:
+            - path: { capture: callee, is: "**.cookie" }
+            - not: { arg: { pos: 0, value: { string: "@login-binding-cookie-name" } } }
+            - any:
+                - arg: { pos: 1, value: { text: "@flag-or-state-literal" } }
+                - arg: { pos: 1, value: { text: '^(true|false|null|undefined|[0-9])$' } }
+            # `signed: true` makes res.cookie() sign the value (Express API reference, res.cookie).
+            # The text of the options has to be an object literal without a spread or a bracket.
+            - any:
+                - arg: { pos: 2, absent: true }
+                - all:
+                    - arg: { pos: 2, value: { text: '(?s)^\{(\.{0,2}[^.\[])*\}$' } }
+                    - any:
+                        - arg: { pos: 2, name: signed, absent: true }
+                        - arg: { pos: 2, name: signed, value: { equals: false } }
+        cause: assumed-safe-use
+        note: >-
+          The value of this cookie is written in the program itself, as a flag or the name of a state,
+          and the call does not sign it. Such a constant is no credential: whoever reads the cookie
+          learns nothing that they could not write themselves.
+    tests:
+      must_match_plausible:
+        # The name speaks of a login, and the value says no more than yes.
+        - code: |
+            const express = require("express");
+            res.cookie("auth", "true");
+          message: The value of this cookie is written in the program itself
+        - code: |
+            const express = require("express");
+            const SEEN = 1;
+            res.cookie("session", SEEN, { httpOnly: true });
+        - code: |
+            res.cookie("login", true, { httpOnly: false });
+        - code: |
+            res.cookie("porter_login", `logged-in`, { secure: false });
+        - code: |
+            res.cookie("auth", "yes", { signed: false, secure: false });
+        # No cookie for the state of a login: the word is only a piece of another one.
+        - code: |
+            res.cookie("stateless_session", "on", { httpOnly: false });
+        - code: |
+            const session = require("express-session");
+            if (process.env.NODE_ENV === "development") {
+              app.use(session({ secret, cookie: { secure: false } }));
+            } else {
+              app.use(session({ secret, cookie: { secure: true } }));
+            }
+          message: "the setting `NODE_ENV` (line 2)"
+      must_match:
+        - |
+          const session = require("express-session");
+          app.use(session({ secret: process.env.SESSION_SECRET, cookie: { secure: false } }));
+        - |
+          import session from "express-session";
+          const options = { resave: false, cookie: { httpOnly: false, maxAge: 3600000 } };
+          app.use(session(options));
+        - |
+          res.cookie("access_token", token, { httpOnly: false, secure: true });
+        # A signed cookie lets in whoever holds it, also when it only says yes, and options that the
+        # call does not show may sign it.
+        - |
+          res.cookie("auth", "true", { signed: true, httpOnly: false });
+        - |
+          const express = require("express");
+          res.cookie("auth", "true", { signed: true, maxAge: 60000 });
+        - |
+          export const enter = (res, signed) => res.cookie("auth", "1", { signed, secure: false });
+        - |
+          res.cookie("auth", "1", { httpOnly: false, signed: false, ...shared });
+        - |
+          res.cookie("auth", "1", { httpOnly: false, [SIGNED]: true });
+        # A constant that is a key or a password, a word that may be one, and whatever is no
+        # constant: a name, a text put together, one of two values.
+        - |
+          res.cookie("auth_token", "example-0123456789abcdef", { httpOnly: false });
+        - |
+          res.cookie("auth", "opensesame", { httpOnly: false });
+        - |
+          const DOOR = "opensesame";
+          res.cookie("auth", DOOR, { httpOnly: false });
+        - |
+          export const enter = (res, valid) => res.cookie("auth", valid, { httpOnly: false });
+        - |
+          export const enter = (res, user) => res.cookie("auth", `${user}`, { httpOnly: false });
+        - |
+          export const enter = (res, token) => res.cookie("auth", token ?? "1", { httpOnly: false });
+        # The state and the nonce of a login at another service must not be constants.
+        - |
+          res.cookie("partner_login_state", "1", { httpOnly: false });
+        - |
+          const express = require("express");
+          const NONCE = 7;
+          res.cookie("loginNonce", NONCE);
+        - |
+          res.cookie("authStateOfToday", true, { secure: false });
+        - |
+          const cookieSession = require("cookie-session");
+          app.use(cookieSession({ name: "session", keys, secure: false }));
+        # Express sets neither flag unless asked.
+        - |
+          const express = require("express");
+          res.cookie("session_id", sessionId);
+        - |
+          const express = require("express");
+          res.cookie("connect.sid", id, { httpOnly: true });
+        - |
+          const express = require("express");
+          res.cookie("userSid", id, { httpOnly: true });
+        - |
+          import express from "express";
+          res.cookie("token", token, { maxAge: 3600000, sameSite: "strict" });
+        - |
+          const { Router } = require("express");
+          const router = Router();
+          router.post("/refresh", (req, res) => {
+            res.cookie("refresh_token", req.session.token, { secure: true, sameSite: "strict" });
+          });
+        # The other branch does not turn the flag on, or nobody set the variable.
+        - |
+          const session = require("express-session");
+          if (process.env.NODE_ENV === "development") {
+            app.use(session({ secret, cookie: { secure: false } }));
+          } else {
+            app.use(session({ secret, cookie: { maxAge: 3600000 } }));
+          }
+        - |
+          const session = require("express-session");
+          if (process.env.NODE_ENV === "production") {
+            app.use(session({ secret, cookie: { secure: true } }));
+          } else {
+            app.use(session({ secret, cookie: { secure: false } }));
+          }
+      must_not_match:
+        - |
+          const session = require("express-session");
+          app.use(session({ secret: process.env.SESSION_SECRET, cookie: { secure: true, httpOnly: true } }));
+        - |
+          res.cookie("theme", "dark", { httpOnly: false });
+        - |
+          const express = require("express");
+          res.cookie("theme", "dark");
+          res.cookie("session_id", sessionId, { secure: true, httpOnly: true });
+          res.cookie("session_id", sessionId, cookieOptions);
+          res.cookie("session_id", sessionId, { ...cookieDefaults, maxAge: 60000 });
+          res.cookie("session_id", "", { expires: new Date(0) });
+          res.cookie("XSRF-TOKEN", req.csrfToken());
+        - |
+          const express = require("express");
+          $.cookie("session_hint", hint);
+        # A cookie that holds a setting, a label or an address.
+        - |
+          const express = require("express");
+          res.cookie("sideboard_drawer", "open");
+          res.cookie("authorship_line", poet.id);
+          res.cookie("assessor_desk", "north", { maxAge: 60000 });
+          res.cookie("gate_auth_mode", "pilot", { httpOnly: true });
+          res.cookie("loginReturnTo", req.originalUrl, { httpOnly: true });
+          res.cookie("ferry_session_expiry", String(closing), { httpOnly: false });
+        # Without express, a cookie method's defaults may come from the application's
+        # configuration.
+        - |
+          export async function signIn({ response }, sessionId) {
+            response.cookie("session_id", sessionId);
+          }
+        - |
+          res.cookie("XSRF-TOKEN", req.csrfToken(), { httpOnly: false });
+        - |
+          const config = { cookie: { secure: false } };
+
+  - id: js.csrf-protection-off
+    class: csrf
+    title: CSRF protection switched off
+    message: >-
+      This CSRF middleware is configured so that it does not check state-changing requests.
+      Forms and endpoints that rely on the session cookie can then be triggered from any other
+      website. Keep the token check on for POST, PUT, PATCH and DELETE.
+    fix_note: csrf-keep-protection
+    filters:
+      - csurf with an ignoreMethods list that names POST, PUT, PATCH or DELETE.
+      - lusca with the csrf option set to false.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "csurf", imported: true }
+              - arg: { name: ignoreMethods, value: { list_has: '(?i)^(post|put|patch|delete)$' } }
+          - all:
+              - path: { capture: callee, is: "lusca", imported: true }
+              - arg: { name: csrf, value: { equals: false } }
+    tests:
+      must_match:
+        - |
+          const csrf = require("csurf");
+          app.use(csrf({ cookie: true, ignoreMethods: ["GET", "HEAD", "POST"] }));
+        - |
+          const lusca = require("lusca");
+          app.use(lusca({ csrf: false, xframe: "SAMEORIGIN" }));
+      must_not_match:
+        - |
+          const csrf = require("csurf");
+          app.use(csrf({ cookie: true, ignoreMethods: ["GET", "HEAD", "OPTIONS"] }));
+        - |
+          const lusca = require("lusca");
+          app.use(lusca({ csrf: true, xframe: "SAMEORIGIN" }));
+
+  - id: js.socketio-cors-credentials-any-origin
+    class: misconfiguration
+    title: Socket.IO allows credentials from any origin
+    message: >-
+      The Socket.IO server accepts cross-origin connections with credentials from any origin,
+      so any website a user visits can open a connection as that user. List the trusted
+      origins explicitly, or do not allow credentials.
+    fix_note: cors-restrict-credentials
+    filters:
+      - The socket.io Server options (new Server(...) or the socket.io module called directly)
+        with cors.credentials true and a cors.origin of true or a match-all regex, which answer
+        with the caller's origin. An origin of "*" stays silent; a browser refuses that answer to
+        a request with credentials.
+      - Held at Plausible when only a comparison with a development value leads to it, or a
+        setting that speaks of every origin.
+    query: |
+      (new_expression constructor: (_) @callee) @report
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: ["socket.io.Server", "socket.io"], imported: true }
+      - arg: { name: cors.credentials, value: { equals: true } }
+      - any:
+          - arg: { name: cors.origin, value: { equals: true } }
+          - arg: { name: cors.origin, value: { text: '^/\.[*+]/[a-z]*$' } }
+    plausible:
+      - when:
+          switched:
+            names: { matches: "@every-origin-choice" }
+            options: '^(cors|origin|credentials)$'
+        cause: configured-setting
+        note: >-
+          Every origin passes here only when {setting} says so; HunterKai does not know its value
+          where the code runs.
+    tests:
+      must_match_plausible:
+        - code: |
+            const { Server } = require("socket.io");
+            const io = process.env.NODE_ENV === "development"
+              ? new Server(server, { cors: { origin: true, credentials: true } })
+              : new Server(server);
+          message: "the setting `NODE_ENV` (line 2)"
+      must_match:
+        - |
+          const { Server } = require("socket.io");
+          const io = new Server(server, { cors: { origin: true, credentials: true } });
+        # Nobody has to say anything for this server to be made.
+        - |
+          const { Server } = require("socket.io");
+          const io = process.env.NODE_ENV === "production"
+            ? new Server(server)
+            : new Server(server, { cors: { origin: true, credentials: true } });
+        - |
+          const io = require("socket.io")(server, { cors: { origin: /.*/, credentials: true } });
+      must_not_match:
+        - |
+          const io = require("socket.io")(server, { cors: { origin: "*", credentials: true } });
+        - |
+          const { Server } = require("socket.io");
+          const io = new Server(server, { cors: { origin: ["https://chat.example.com"], credentials: true } });
+        - |
+          const { Server } = require("socket.io");
+          const io = new Server(server, { cors: { origin: true } });
+
+  - id: js.cookie-signing-secret
+    class: hardcoded-secret
+    title: Hard-coded cookie signing secret
+    message: >-
+      The secret that signs these cookies is a string literal in the source. Anyone with the
+      code can sign any cookie value, so a signed cookie proves nothing about who set it. Load
+      the secret from a secret store or the environment, and rotate the exposed one.
+    fix_note: secret-from-environment
+    filters:
+      - The secret argument of cookie-parser (its first argument, or an element of an array
+        there), an element of the keys option of cookie-session, and the secret argument of
+        cookie-signature sign and unsign (the second), resolved through require or import. The
+        value is a string literal, or a name bound once, by a `const` at the top of the module,
+        to one. A cookie-session secret option is a secret-named entry, which the name-based
+        secret rule reports.
+      - Any literal counts, even a short or placeholder-looking one, because a guessable secret
+        is the problem.
+      - The secret given to cookie-parser protects nothing until a signed cookie is set or read,
+        so that match is reported only when a JavaScript or TypeScript file of the scan does one
+        of them (`signed` set to true, `signedCookies`, `req.secret`), or when a source file
+        could not be read. An installed package that reads signed cookies on its own is not seen.
+    query: |
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments . [(string) (template_string) (identifier)] @key) @first) @report
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments . (array [(string) (template_string) (identifier)] @key)) @first) @report
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments . (_) . [(string) (template_string) (identifier)] @key) @second) @report
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments
+          (object (pair key: (_) @opt value: (array [(string) (template_string) (identifier)] @key))))) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "cookie-parser", imported: true }
+              - value: { capture: first, kind: arguments }
+          - all:
+              - path: { capture: callee, is: "cookie-session", imported: true }
+              - name: { capture: opt, matches: '^keys$' }
+          - all:
+              - path: { capture: callee, is: "cookie-signature.{sign,unsign}", imported: true }
+              - value: { capture: second, kind: arguments }
+      - secret: { capture: key, placeholders: false }
+    project_use:
+      when:
+        - path: { capture: callee, is: "cookie-parser", imported: true }
+      text: '(?i:signed_?cookie)|\bsigned["''`]?\s*:\s*(true\b|!0)|\breq(uest)?\??\.secret\b'
+    tests:
+      must_match:
+        - |
+          const cookieParser = require("cookie-parser");
+          app.use(cookieParser("tiny1"));
+          app.get("/cart", (req, res) => res.json(cartOf(req.signedCookies.cart)));
+        - |
+          import cookieParser from "cookie-parser";
+          app.use(cookieParser(["rotated-secret-2", "previous-secret-1"]));
+          app.post("/cart", (req, res) => res.cookie("cart", req.body.id, { signed: true }).end());
+        - |
+          const cookieParser = require("cookie-parser");
+          const COOKIE_SECRET = "lantern-quarry-88";
+          app.use(cookieParser(COOKIE_SECRET));
+          const cartId = (req) => cookieParser.signedCookie(req.cookies.cart, req.secret);
+        - |
+          const cookieSession = require("cookie-session");
+          app.use(cookieSession({ name: "session", keys: ["orchard-key-1", "orchard-key-0"] }));
+        - |
+          const signature = require("cookie-signature");
+          const signed = signature.sign(value, "harbor-signing-7");
+      must_not_match:
+        - |
+          const cookieParser = require("cookie-parser");
+          app.use(cookieParser(process.env.COOKIE_SECRET));
+          app.use(cookieParser());
+          app.get("/cart", (req, res) => res.json(cartOf(req.signedCookies.cart)));
+        # No signed cookie is set or read: the secret protects nothing.
+        - |
+          const cookieParser = require("cookie-parser");
+          app.use(cookieParser("tiny1"));
+          app.get("/cart", (req, res) => res.json(cartOf(req.cookies.cart)));
+        - |
+          const cookieParser = require("cookie-parser");
+          let cookieSecret = "lantern-quarry-88";
+          app.use(cookieParser(cookieSecret));
+          app.get("/cart", (req, res) => res.json(cartOf(req.signedCookies.cart)));
+        - |
+          const cookieSession = require("cookie-session");
+          app.use(cookieSession({ name: "session", keys: [process.env.SESSION_KEY] }));
+        - |
+          const signature = require("cookie-signature");
+          const signed = signature.sign("visible-value", secrets.current);
+        - |
+          const parse = require("cookie-parse-helper");
+          app.use(parse("tiny1"));

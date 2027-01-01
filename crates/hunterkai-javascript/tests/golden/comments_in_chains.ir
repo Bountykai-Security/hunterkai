@@ -1,0 +1,22 @@
+module comments_in_chains (comments_in_chains.js)
+  binding value = Value { value: 14 }
+  f0 Module comments_in_chains parent=None class=None
+    v0 = global db @2:1
+    v1 = v0.collection @2:1
+    v2 = const Str("users") @2:15
+    v3 = call#0 @2:1
+    v4 = v3.find @2:1
+    v5 = global input @3:43
+    v6 = Object {name: v5} @3:35
+    v7 = call#1 @2:1
+    v8 = v7.limit @2:1
+    v9 = const Num("10") @4:10
+    v10 = call#2 @2:1
+    v11 = global api @5:15
+    v12 = v11.get @5:15
+    v13 = global url @5:41
+    v14 = call#3 @5:15
+    call#0 Plain `db.collection` callee=v1 recv=v0 args=[v2] -> v3 @2:1
+    call#1 Plain `db.collection("users").find` callee=v4 recv=v3 args=[v6] -> v7 @2:1
+    call#2 Plain `db.collection("users").find({ name: input }).limit` callee=v8 recv=v7 args=[v9] -> v10 @2:1
+    call#3 Plain `api.get` callee=v12 recv=v11 args=[v13] -> v14 @5:15

@@ -1,0 +1,1943 @@
+# JavaScript built-ins, Node.js core modules and browser DOM APIs.
+#
+# API paths (docs/engine-design.md, section 3): `require("x")`, default and namespace imports
+# bind the module path `x`; named imports bind `x.name`; a `node:` prefix is dropped. Built-in
+# globals keep their own name (`eval`, `document.write`, `process.argv`). Unknown receivers are
+# written `?`, so `**.trim` matches `?.trim`.
+pack: js/core
+family: js
+version: 1
+description: >-
+  JavaScript built-ins, Node.js core modules (child_process, fs, path, vm, http, https) and
+  browser DOM APIs: code, shell, file and request sinks, DOM sources and sinks, number and
+  digest sanitizers and string, array, path and object propagators.
+models:
+  - javascript-builtins
+  - node-core
+  - dom
+  - jquery
+detect:
+  - child_process
+  - fs
+  - fs/promises
+  - path
+  - vm
+  - http
+  - https
+  - process
+  - crypto
+  - jquery
+
+types:
+  # crypto.createHash and crypto.createHmac return a Hash or Hmac object whose update() returns
+  # the same object, so a chain of update() calls ends in the object whose digest() is read.
+  - id: js.core.type.crypto-hash
+    paths:
+      - "crypto.{createHash(),createHmac()}"
+      - "crypto.Hash.{update(),copy()}"
+    type: crypto.Hash
+  # The parameters of a URL have one type, whatever names it: the constructor, a global or an
+  # export of Node.js's url module, and an annotation.
+  - id: js.core.type.search-params
+    paths: ["URLSearchParams()", url.URLSearchParams, "{window,globalThis,self}.URLSearchParams"]
+    type: URLSearchParams
+
+callbacks:
+  - id: js.core.array-reduce
+    paths: ["**.{reduce,reduceRight}"]
+    callbacks: [0]
+    params: []
+    param_flows:
+      - {from: receiver, to: 1}
+      - {from: 1, to: 0}
+    returns_result: true
+    note: >-
+      reduce(callback, initial) calls callback(accumulator, element): the accumulator starts as
+      the initial value, each element comes from the array, and the last callback result is
+      the result.
+  - id: js.core.array-map
+    paths: ["**.{map,flatMap}"]
+    callbacks: [0]
+    params: []
+    param_flows:
+      - {from: receiver, to: 0}
+    returns_result: true
+    collects: true
+    note: map(callback) calls callback(element) and collects what it returns.
+  - id: js.core.array-element-callbacks
+    paths: ["**.{forEach,filter,find,findLast,findIndex,findLastIndex,some,every}"]
+    callbacks: [0]
+    params: []
+    param_flows:
+      - {from: receiver, to: 0}
+    note: >-
+      These call callback(element) for the array's elements; what the callback returns is a
+      test, not the result (filter and find return elements, see js.core.receiver-methods).
+  - id: js.dom.message-listener
+    paths: ["{window,self,globalThis}.addEventListener", addEventListener]
+    when:
+      - arg: 0
+        equals: message
+    callbacks: [1]
+    params:
+      - index: 0
+        type: dom.MessageEvent
+    note: >-
+      A "message" listener on the window receives what other windows send with postMessage:
+      its first parameter is the MessageEvent.
+
+sources:
+  - id: js.core.process.argv
+    paths: [process.argv]
+    label: cli
+    note: Command-line arguments of the Node.js process.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        const script = process.argv[2];
+        sink(script);
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        const runtime = process.version;
+        sink(runtime);
+
+  - id: js.core.process.env
+    paths: [process.env]
+    label: env
+    note: Environment variables of the Node.js process.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        const hook = process.env.STARTUP_HOOK;
+        sink(hook);
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        const dir = process.cwd();
+        sink(dir);
+
+  - id: js.dom.location
+    paths:
+      - "location.{search,hash,href,pathname}"
+      - "{window,document,globalThis,self}.location.{search,hash,href,pathname}"
+      - "window.document.location.{search,hash,href,pathname}"
+    classes: [xss-dom, open-redirect, code-injection]
+    note: >-
+      Parts of the page URL an attacker chooses by sending a crafted link. The host and origin
+      are not sources.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        const fragment = window.location.hash.slice(1);
+        sink(fragment);
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        const origin = window.location.origin;
+        sink(origin);
+
+  - id: js.dom.document-url
+    paths:
+      - "document.{URL,documentURI,referrer,baseURI}"
+      - "window.document.{URL,documentURI,referrer,baseURI}"
+    classes: [xss-dom, open-redirect, code-injection]
+    note: The document URL and the referring page, both chosen by whoever sent the link.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        const from = document.referrer;
+        sink(from);
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        const type = document.contentType;
+        sink(type);
+
+  - id: js.dom.cookie
+    paths: [document.cookie, window.document.cookie]
+    classes: [xss-dom, open-redirect, code-injection]
+    note: Cookies can be planted by a sibling subdomain or an earlier injection.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        const theme = document.cookie.split("theme=")[1];
+        sink(theme);
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        const enabled = navigator.cookieEnabled;
+        sink(enabled);
+
+  - id: js.dom.message-data
+    paths: [dom.MessageEvent.data]
+    classes: [xss-dom, open-redirect, code-injection]
+    guarded_by: [origin, source]
+    note: >-
+      The data of a message another window posted. Any page can post to a window it holds a
+      reference to (an opener, a frame, a popup), so the data is chosen by whoever sent it;
+      checking event.origin (or event.source) against the expected sender is the guard that
+      matters, and such checks are listed with every finding.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        window.addEventListener("message", (event) => {
+          sink(event.data);
+        });
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        window.addEventListener("click", (event) => {
+          sink(event.data);
+        });
+
+  - id: js.dom.window-name
+    paths: ["{window,globalThis,self}.name"]
+    classes: [xss-dom, open-redirect, code-injection]
+    note: window.name survives cross-origin navigation, so the previous page can set it.
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        const state = window.name;
+        sink(state);
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        const width = window.innerWidth;
+        sink(width);
+
+sinks:
+  - id: js.core.object-assign-mass-assignment
+    paths: [Object.assign, "{window,globalThis}.Object.assign"]
+    class: mass-assignment
+    args: [1, 2, 3, 4, 5]
+    position: property-name
+    shallow: true
+    # A document of Mongoose casts an object it gets under a name by its schema and saves the fields
+    # in it. An entity of TypeORM saves an embedded entity, and a relation that cascades, by the
+    # names of their columns.
+    deep_with: [mongoose, "@nestjs/mongoose", "@typegoose/typegoose"]
+    deep_when:
+      - arg: 0
+        path: "typeorm.**"
+    unless:
+      - arg: 0
+        is_object: true
+    fix_note: mass-assignment-allowlist
+    note: >-
+      Object.assign(record, input) copies every property of the input onto an existing object;
+      an object from the request can then overwrite any of its fields. Copying into a fresh
+      literal ({}) is a copy, not an update of a record. An object under one of the properties
+      is copied as a reference: in a plain object the names in it are written nowhere, but a
+      document of Mongoose or an entity of TypeORM may save them as fields.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const accounts = new Map();
+        function patch(id) {
+          const account = accounts.get(id);
+          Object.assign(account, JSON.parse(source()));
+          return account;
+        }
+        module.exports = { patch };
+      must_not_flow:
+        - |
+          const { source } = require("hunterkai_test");
+          const accounts = new Map();
+          function patch(id) {
+            const account = accounts.get(id);
+            const body = JSON.parse(source());
+            Object.assign(account, { displayName: String(body.displayName) });
+            return account;
+          }
+          module.exports = { patch };
+        - |
+          const { source } = require("hunterkai_test");
+          function options() {
+            return Object.assign({}, { retries: 2 }, JSON.parse(source()));
+          }
+          module.exports = { options };
+
+  # ---- code evaluation -------------------------------------------------------------------
+  - id: js.core.eval
+    paths: [eval, "{window,globalThis,self}.eval"]
+    class: code-injection
+    args: [0]
+    position: code
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const expr = source();
+        const result = eval("(" + expr + ")");
+        console.log(result);
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const count = Number(source());
+        const result = eval("(" + count + " * 2)");
+        console.log(result);
+
+  - id: js.core.function-constructor
+    paths: [Function, "{window,globalThis,self}.Function"]
+    class: code-injection
+    args: ["*"]
+    position: code
+    note: Every argument of Function(...) or new Function(...) is compiled as code.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const body = "return a " + source() + " b;";
+        const op = new Function("a", "b", body);
+        console.log(op(1, 2));
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const add = new Function("a", "b", "return a + b;");
+        console.log(add(source(), 2));
+
+  - id: js.core.timer-string
+    paths:
+      - "{setTimeout,setInterval}"
+      - "{window,globalThis,self}.{setTimeout,setInterval}"
+    class: code-injection
+    args: [0]
+    position: code
+    note: A string first argument is compiled and run like eval; a function is not.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const action = source();
+        setTimeout("refresh('" + action + "')", 100);
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const action = source();
+        setTimeout(() => console.log(action), 100);
+
+  - id: js.core.vm
+    paths: ["vm.{runInThisContext,runInNewContext,runInContext,compileFunction,Script}"]
+    class: code-injection
+    args: [0]
+    position: code
+    note: >-
+      Code compiled by node:vm (new vm.Script(code) included). vm contexts are not a security
+      boundary, so tainted code is code execution in the host process.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const vm = require("vm");
+        const { source } = require("hunterkai_test");
+        const formula = source();
+        const value = vm.runInNewContext(formula, { price: 10 });
+        console.log(value);
+      must_not_flow: |
+        const vm = require("vm");
+        const { source } = require("hunterkai_test");
+        const value = vm.runInNewContext("price * qty", { price: 10, qty: source() });
+        console.log(value);
+
+  # ---- operating-system commands ---------------------------------------------------------
+  - id: js.core.child-process.exec
+    paths: ["child_process.{exec,execSync}"]
+    class: command-injection
+    args: [0]
+    position: shell-string
+    note: exec and execSync always run their command through a shell.
+    fix_note: command-no-shell
+    tests:
+      must_flow: |
+        const { exec } = require("child_process");
+        const { source } = require("hunterkai_test");
+        const host = source();
+        exec("ping -c 1 " + host, (err, out) => console.log(out));
+      must_not_flow: |
+        const { execFile } = require("child_process");
+        const { source } = require("hunterkai_test");
+        const host = source();
+        execFile("ping", ["-c", "1", host], (err, out) => console.log(out));
+
+  - id: js.core.child-process.shell-option-second
+    paths: ["child_process.{spawn,spawnSync,execFile,execFileSync}"]
+    class: command-injection
+    args: [0]
+    position: shell-string
+    when:
+      - arg: 1
+        field: shell
+        equals: true
+    note: The options object is the second argument (no argument array) and sets shell true.
+    fix_note: command-no-shell
+    tests:
+      must_flow: |
+        const { spawnSync } = require("child_process");
+        const { source } = require("hunterkai_test");
+        const dir = source();
+        spawnSync("ls -la " + dir, { shell: true });
+      must_not_flow: |
+        const { spawnSync } = require("child_process");
+        const { source } = require("hunterkai_test");
+        const dir = source();
+        spawnSync("ls -la \"$TARGET_DIR\"", { shell: true, env: { TARGET_DIR: dir } });
+
+  - id: js.core.child-process.shell-option-third
+    paths: ["child_process.{spawn,spawnSync,execFile,execFileSync}"]
+    class: command-injection
+    args: [0, 1]
+    when:
+      - arg: 2
+        field: shell
+        equals: true
+    note: >-
+      The options object follows an argument array and sets shell true: Node.js joins the
+      command and every array element into one shell command line.
+    fix_note: command-no-shell
+    tests:
+      must_flow: |
+        const { spawn } = require("child_process");
+        const { source } = require("hunterkai_test");
+        const file = source();
+        spawn("grep", ["-n", "TODO", file], { shell: true });
+      must_not_flow:
+        - |
+          const { spawn } = require("child_process");
+          const { source } = require("hunterkai_test");
+          const file = source();
+          spawn("grep", ["-n", "TODO", file], { shell: false });
+        - |
+          const { execFile } = require("child_process");
+          const { source } = require("hunterkai_test");
+          const host = source();
+          execFile("ping", ["-c", "1", host], (err, out) => console.log(out));
+
+  - id: js.core.child-process.program
+    paths: ["child_process.{spawn,spawnSync,execFile,execFileSync}"]
+    class: command-injection
+    args: [0]
+    position: argv
+    note: >-
+      Without a shell, the first argument is the program that runs, so tainted data there
+      chooses what runs. The elements of the argument array only reach that program; whether
+      they can inject options depends on the program, so they are not reported. With shell set,
+      the shell-option atoms describe the call.
+    fix_note: command-no-shell
+    tests:
+      must_flow:
+        - |
+          const { execFile } = require("child_process");
+          const { source } = require("hunterkai_test");
+          const tool = source();
+          execFile(tool, ["--version"], (err, out) => console.log(out));
+        - |
+          const { spawnSync } = require("child_process");
+          const { source } = require("hunterkai_test");
+          const converter = source();
+          spawnSync(converter, ["input.png", "output.jpg"]);
+      must_not_flow:
+        - |
+          const { execFile } = require("child_process");
+          const { source } = require("hunterkai_test");
+          const revision = source();
+          execFile("git", ["log", "--", revision], (err, out) => console.log(out));
+        - |
+          const { spawn } = require("child_process");
+          const { source } = require("hunterkai_test");
+          const tool = Number(source());
+          spawn(String(tool), ["--version"]);
+
+  # ---- file system -----------------------------------------------------------------------
+  - id: js.core.fs.read-path
+    paths:
+      - "{fs,fs/promises}.{readFile,readFileSync,createReadStream,open,openSync,readdir,readdirSync,opendir,opendirSync,stat,statSync,lstat,lstatSync}"
+      - "fs.promises.{readFile,open,readdir,opendir,stat,lstat}"
+    class: path-traversal
+    args: [0]
+    position: file-path
+    whole_directory:
+      - "{fs,fs/promises}.{readdir,readdirSync,opendir,opendirSync}"
+      - "fs.promises.{readdir,opendir}"
+    note: The path argument of a call that reads a file, lists a directory or reads metadata.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const name = source();
+        const text = fs.readFileSync(path.join("/srv/docs", name), "utf8");
+        console.log(text);
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const name = path.basename(source());
+        const text = fs.readFileSync(path.join("/srv/docs", name), "utf8");
+        console.log(text);
+
+  - id: js.core.fs.write-path
+    paths:
+      - "{fs,fs/promises}.{writeFile,writeFileSync,appendFile,appendFileSync,createWriteStream,mkdir,mkdirSync,unlink,unlinkSync,rm,rmSync,rmdir,rmdirSync}"
+      - "fs.promises.{writeFile,appendFile,mkdir,unlink,rm,rmdir}"
+    class: path-traversal
+    args: [0]
+    position: file-path
+    whole_directory:
+      - "{fs,fs/promises}.{rm,rmSync,rmdir,rmdirSync}"
+      - "fs.promises.{rm,rmdir}"
+    note: The path argument of a call that writes, creates or deletes files or directories.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        import { writeFile } from "fs/promises";
+        import { source } from "hunterkai_test";
+        const name = source();
+        await writeFile("/var/app/uploads/" + name, "pending");
+      must_not_flow: |
+        import { writeFile } from "fs/promises";
+        import { source } from "hunterkai_test";
+        const content = source();
+        await writeFile("/var/app/uploads/latest.txt", content);
+
+  - id: js.core.fs.two-paths
+    paths:
+      - "{fs,fs/promises}.{rename,renameSync,copyFile,copyFileSync,cp,cpSync}"
+      - "fs.promises.{rename,copyFile,cp}"
+    class: path-traversal
+    args: [0, 1]
+    position: file-path
+    whole_directory:
+      - "{fs,fs/promises}.{rename,renameSync,cp,cpSync}"
+      - "fs.promises.{rename,cp}"
+    note: Both the source and the destination path of a rename or copy.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const fs = require("fs");
+        const { source } = require("hunterkai_test");
+        const target = source();
+        fs.renameSync("/tmp/upload.bin", "/srv/files/" + target);
+      must_not_flow: |
+        const fs = require("fs");
+        const crypto = require("crypto");
+        const { source } = require("hunterkai_test");
+        const label = source();
+        const stored = "/srv/files/" + crypto.randomUUID();
+        fs.renameSync("/tmp/upload.bin", stored);
+        console.log("stored", label, "as", stored);
+
+  - id: js.core.fs.write-served-file
+    paths:
+      - "{fs,fs/promises}.{writeFile,writeFileSync,appendFile,appendFileSync,createWriteStream}"
+      - "fs.promises.{writeFile,appendFile}"
+    class: file-upload
+    args: [0]
+    position: file-path
+    served: {}
+    note: >-
+      A write of a file whose name the client chose into a directory the server serves: an HTML
+      or SVG file there runs script on the site's own origin. Fires only when the path lies
+      under a served root of the scan and its last segment ends in the client's data.
+    fix_note: upload-validate
+    tests:
+      must_flow: |
+        const express = require("express");
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const PUBLIC_DIR = path.join(__dirname, "public");
+        const app = express();
+        app.use(express.static(PUBLIC_DIR));
+        function store(content) {
+          const name = path.basename(source());
+          fs.writeFileSync(path.join(PUBLIC_DIR, "files", name), content);
+        }
+        module.exports = { app, store };
+      must_not_flow:
+        - |
+          const express = require("express");
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const app = express();
+          app.use(express.static(path.join(__dirname, "public")));
+          function store(content) {
+            const name = path.basename(source());
+            fs.writeFileSync(path.join(__dirname, "private", name), content);
+          }
+          module.exports = { app, store };
+        - |
+          const crypto = require("crypto");
+          const express = require("express");
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const PUBLIC_DIR = path.join(__dirname, "public");
+          const app = express();
+          app.use(express.static(PUBLIC_DIR));
+          function store(content) {
+            const label = source();
+            fs.writeFileSync(path.join(PUBLIC_DIR, "files", crypto.randomUUID() + ".txt"), content);
+            return label;
+          }
+          module.exports = { app, store };
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          function store(content) {
+            const name = path.basename(source());
+            fs.writeFileSync(path.join(__dirname, "public", "files", name), content);
+          }
+          module.exports = { store };
+
+  - id: js.core.fs.copy-served-file
+    paths:
+      - "{fs,fs/promises}.{rename,renameSync,copyFile,copyFileSync}"
+      - "fs.promises.{rename,copyFile}"
+    class: file-upload
+    args: [1]
+    position: file-path
+    served: {}
+    note: >-
+      Moving or copying a file to a name the client chose in a directory the server serves
+      (the destination argument).
+    fix_note: upload-validate
+    tests:
+      must_flow: |
+        const express = require("express");
+        const fs = require("fs/promises");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.use("/files", express.static("public/files"));
+        async function publish(tempPath) {
+          await fs.rename(tempPath, "public/files/" + source());
+        }
+        module.exports = { app, publish };
+      must_not_flow: |
+        const express = require("express");
+        const fs = require("fs/promises");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.use("/files", express.static("public/files"));
+        async function publish(tempPath) {
+          await fs.rename(tempPath, "public/files/" + source() + ".txt");
+        }
+        module.exports = { app, publish };
+
+  # ---- outgoing requests -----------------------------------------------------------------
+  - id: js.core.http.request-url
+    paths: ["{http,https}.{request,get}"]
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: >-
+      A URL string or URL object as the first argument. Options objects are covered by the
+      host and hostname rows.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const https = require("https");
+        const { source } = require("hunterkai_test");
+        const host = source();
+        https.get("https://" + host + "/status", (res) => res.resume());
+      must_not_flow: |
+        const https = require("https");
+        const { source } = require("hunterkai_test");
+        const id = encodeURIComponent(source());
+        https.get("https://status.example.com/check?id=" + id, (res) => res.resume());
+
+  - id: js.core.http.request-options-host
+    paths: ["{http,https}.{request,get}"]
+    class: ssrf
+    args: [0]
+    field: host
+    note: The host field of an options object; the whole field is the host.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        const req = http.request({ host: source(), path: "/health" });
+        req.end();
+      must_not_flow: |
+        const http = require("http");
+        const { source } = require("hunterkai_test");
+        const item = encodeURIComponent(source());
+        const req = http.request({ host: "inventory.internal", path: "/items/" + item });
+        req.end();
+
+  - id: js.core.http.request-options-hostname
+    paths: ["{http,https}.{request,get}"]
+    class: ssrf
+    args: [0]
+    field: hostname
+    note: The hostname field of an options object; the whole field is the host.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const https = require("https");
+        const { source } = require("hunterkai_test");
+        const req = https.request({ hostname: source(), path: "/" });
+        req.end();
+      must_not_flow: |
+        const https = require("https");
+        const { source } = require("hunterkai_test");
+        const page = encodeURIComponent(source());
+        const req = https.request({ hostname: "api.example.com", path: "/pages/" + page });
+        req.end();
+
+  - id: js.core.fetch
+    paths: [fetch, "{window,globalThis,self}.fetch"]
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: >-
+      The global fetch (Node.js 18 and later). In browser code a request to a chosen host is
+      not server-side request forgery; triage such findings by where the code runs.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const target = source();
+        fetch(target).then((res) => console.log(res.status));
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const q = encodeURIComponent(source());
+        fetch("https://api.example.com/search?q=" + q).then((res) => console.log(res.status));
+
+  # ---- DOM -------------------------------------------------------------------------------
+  - id: js.dom.inner-html
+    paths: ["**.{innerHTML,outerHTML}"]
+    kind: store
+    class: xss-dom
+    position: html
+    note: Assigning markup to innerHTML or outerHTML parses it as HTML.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const box = document.getElementById("greeting");
+        box.innerHTML = "<b>Hello " + source() + "</b>";
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const box = document.getElementById("greeting");
+        box.textContent = "Hello " + source();
+
+  - id: js.dom.document-write
+    paths:
+      - "document.{write,writeln}"
+      - "{window,globalThis,self}.document.{write,writeln}"
+    class: xss-dom
+    args: ["*"]
+    position: html
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        document.write("<p>Results for " + source() + "</p>");
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const p = document.createElement("p");
+        p.textContent = "Results for " + source();
+        document.body.appendChild(p);
+
+  - id: js.dom.insert-adjacent-html
+    paths: ["**.insertAdjacentHTML"]
+    class: xss-dom
+    args: [1]
+    position: html
+    note: The second argument is parsed as HTML; the first is only the position keyword.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const list = document.querySelector("#comments");
+        list.insertAdjacentHTML("beforeend", "<li>" + source() + "</li>");
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const list = document.querySelector("#comments");
+        const item = document.createElement("li");
+        item.textContent = source();
+        list.insertAdjacentElement("beforeend", item);
+
+  - id: js.dom.jquery-constructor
+    paths: ["{$,jQuery,jquery}", "{window,globalThis}.{$,jQuery}"]
+    class: xss-dom
+    args: [0]
+    position: html
+    note: >-
+      jQuery parses a string argument that looks like markup into DOM nodes. A global `$` that
+      the scanned code does not bind is taken to be jQuery.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        import $ from "jquery";
+        import { source } from "hunterkai_test";
+        const row = $("<tr><td>" + source() + "</td></tr>");
+        row.appendTo("#table");
+      must_not_flow: |
+        import $ from "jquery";
+        import { source } from "hunterkai_test";
+        const row = $("<tr><td></td></tr>");
+        row.find("td").text(source());
+        row.appendTo("#table");
+
+  - id: js.dom.jquery-html-methods
+    paths:
+      - "{$(),jQuery(),jquery()}.**.{html,append,prepend,after,before,replaceWith}"
+      - "{window,globalThis}.{$(),jQuery()}.**.{html,append,prepend,after,before,replaceWith}"
+    class: xss-dom
+    args: [0]
+    position: html
+    note: jQuery methods that parse a string argument as HTML.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        import $ from "jquery";
+        import { source } from "hunterkai_test";
+        $("#status").html("<em>" + source() + "</em>");
+      must_not_flow: |
+        import $ from "jquery";
+        import { source } from "hunterkai_test";
+        $("#status").text(source());
+
+  - id: js.dom.location-store
+    paths:
+      - location
+      - "{window,document,globalThis,self}.location"
+      - location.href
+      - "{window,document,globalThis,self}.location.href"
+    kind: store
+    class: open-redirect
+    position: redirect-host
+    note: Assigning to location or location.href navigates the page.
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const next = source();
+        window.location.href = next;
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const tab = encodeURIComponent(source());
+        window.location.href = "/profile?tab=" + tab;
+
+  - id: js.dom.location-call
+    paths:
+      - "location.{assign,replace}"
+      - "{window,document,globalThis,self}.location.{assign,replace}"
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        location.assign(source());
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        location.assign("/search?q=" + encodeURIComponent(source()));
+
+  - id: js.dom.location-store-script-url
+    paths:
+      - location
+      - "{window,document,globalThis,self}.location"
+      - location.href
+      - "{window,document,globalThis,self}.location.href"
+    kind: store
+    class: xss-dom
+    position: url-host
+    note: Controlling the start of a navigation URL allows a javascript URL, which runs script.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow:
+        - |
+          const { source } = require("hunterkai_test");
+          document.location = source();
+        - |
+          const { source } = require("hunterkai_test");
+          const item = source();
+          window.location.href = "javascript:openPanel('/items?id=" + item + "')";
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        document.location = "/help#" + encodeURIComponent(source());
+
+  - id: js.dom.location-call-script-url
+    paths:
+      - "location.{assign,replace}"
+      - "{window,document,globalThis,self}.location.{assign,replace}"
+    class: xss-dom
+    args: [0]
+    position: url-host
+    note: Controlling the start of a navigation URL allows a javascript URL, which runs script.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        window.location.replace(source());
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        window.location.replace("/login?next=" + encodeURIComponent(source()));
+
+  # ---- Property writes -------------------------------------------------------------------
+  - id: js.core.nested-key-write
+    paths: ["**.[]"]
+    kind: store
+    class: prototype-pollution
+    position: property-name
+    also_tainted: [base-key]
+    note: >-
+      obj[a][b] = value with both keys chosen from outside: when a is "__proto__" (or
+      "constructor" and then "prototype"), obj[a] is Object.prototype, and the write adds or
+      overwrites property b of every object. Set-by-path helpers that walk node = node[key],
+      and recursive merges that pass target[key] back to themselves, write the same way. A
+      write through one chosen key only changes the object itself.
+    fix_note: prototype-pollution-safe-keys
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const settings = { theme: { color: "blue" } };
+        const change = JSON.parse(source());
+        settings[change.section][change.key] = change.value;
+        module.exports = { settings };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const settings = { theme: { color: "blue" } };
+        const change = JSON.parse(source());
+        settings.theme[change.key] = change.value;
+        module.exports = { settings };
+
+sanitizers:
+  - id: js.core.crypto-digest
+    paths: [crypto.Hash.digest]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+    note: >-
+      The digest of a Hash or Hmac (crypto.createHash, crypto.createHmac). Its bytes are fixed by
+      the hash function, not chosen by whoever supplied the input, and its hex, base64 and
+      base64url forms hold only letters, digits and `+/=-_`: no quotes, markup, dots or shell
+      syntax.
+    tests:
+      must_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const crypto = require("crypto");
+        const { source } = require("hunterkai_test");
+        const email = source();
+        const digest = crypto.createHash("sha256").update(email).digest("hex");
+        fs.writeFileSync(path.join("/srv/receipts", email + ".pdf"), digest);
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const crypto = require("crypto");
+        const { source } = require("hunterkai_test");
+        const email = source();
+        const digest = crypto.createHash("sha256").update("receipt:").update(email).digest("hex");
+        fs.writeFileSync(path.join("/srv/receipts", digest.slice(0, 12) + ".pdf"), "receipt");
+
+  - id: js.core.path-basename
+    paths: [path.basename, "path.{posix,win32}.basename"]
+    classes: [path-traversal]
+    note: >-
+      The last path segment cannot climb out of a directory it is joined to. It can still be
+      `..` or empty, and the POSIX variant keeps backslashes, so confine the joined path too.
+    tests:
+      must_flow: |
+        const path = require("path");
+        const { exec } = require("child_process");
+        const { source } = require("hunterkai_test");
+        const name = path.basename(source());
+        exec("gzip /srv/files/" + name);
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const name = path.basename(source());
+        fs.unlinkSync(path.join("/srv/files", name));
+
+  - id: js.core.number
+    paths:
+      - "{Number,parseInt,parseFloat}"
+      - "Number.{parseInt,parseFloat}"
+      - "{window,globalThis}.{Number,parseInt,parseFloat}"
+      - "Math.{abs,ceil,floor,round,trunc,sign,max,min,pow,sqrt,cbrt,hypot,log,log2,log10,exp,fround,clz32,imul}"
+      - "Date.{now,parse,UTC}"
+      - "**.{indexOf,lastIndexOf,findIndex,findLastIndex,charCodeAt,codePointAt,localeCompare}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - xxe
+      - deserialization
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - prototype-pollution
+      - redos
+    note: >-
+      The result is a number (or NaN), which carries no markup, quotes, operators or path
+      separators: number conversions, Math functions, Date timestamps, and the positions,
+      character codes and comparisons that string and array methods return. Not a sanitizer
+      for request forgery or redirects: a number can still name a host (http://2130706433 is
+      127.0.0.1).
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const raw = source();
+        const limit = Number(raw);
+        sink("load(" + raw + ", " + limit + ")");
+      must_not_flow:
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const limit = parseInt(source(), 10);
+          sink("load(" + limit + ")");
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const raw = source();
+          const offset = Math.max(0, raw.indexOf(":"));
+          sink("slice(" + offset + ", " + Math.floor(raw.length / 2) + ")");
+
+  - id: js.core.boolean-predicates
+    paths:
+      - Array.isArray
+      - "Number.{isInteger,isSafeInteger,isFinite,isNaN}"
+      - "{isNaN,isFinite}"
+      - "{window,globalThis,self}.{isNaN,isFinite}"
+      - Buffer.isBuffer
+      - "Object.{is,hasOwn,isFrozen,isSealed,isExtensible}"
+      - "**.{includes,startsWith,endsWith,hasOwnProperty}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - prototype-pollution
+      - redos
+    note: >-
+      Type and membership tests of strings and arrays: the result is true or false, which
+      cannot carry markup, operators, a path or a host, whatever value was tested.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const name = source();
+        const archived = name.endsWith(".gz");
+        sink("unpack(" + archived + ", '" + name + "')");
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const name = source();
+        const archived = name.endsWith(".gz") && !Array.isArray(name);
+        sink("unpack(" + archived + ")");
+
+propagators:
+  - id: js.core.path-join
+    paths: ["path.{join,resolve,normalize}", "path.{posix,win32}.{join,resolve,normalize}"]
+    from: ["*"]
+    texts: ["path.{join,resolve,normalize}", "path.{posix,win32}.{join,resolve,normalize}"]
+    note: Every segment ends up in the resulting path.
+    tests:
+      must_flow: |
+        const path = require("path");
+        const { source, sink } = require("hunterkai_test");
+        const full = path.join("/srv/app", source(), "index.js");
+        sink(full);
+      must_not_flow: |
+        const path = require("path");
+        const { source, sink } = require("hunterkai_test");
+        const base = path.resolve("/srv/app");
+        const full = path.join(base, source());
+        sink(base);
+        console.log(full);
+
+  - id: js.core.string-builtin
+    paths: [String, "{window,globalThis}.String"]
+    from: [0]
+    sequences: [String, "{window,globalThis}.String"]
+    texts: [String, "{window,globalThis}.String"]
+    note: >-
+      The text of a value. A text is no operator of a query ({"$ne": null}). Where the query takes a
+      pattern, or the code parses the text, it does harm all the same.
+    tests:
+      must_flow:
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const text = String(source());
+          sink(text);
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function findUsers() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const users = client.db("app").collection("users");
+            return users.find({ name: new RegExp(String(source()), "i") }).toArray();
+          }
+          module.exports = { findUsers };
+      must_not_flow:
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const text = String(parseInt(source(), 10));
+          sink(text);
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function findUser() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const users = client.db("app").collection("users");
+            return users.findOne({ name: String(source()) });
+          }
+          module.exports = { findUser };
+
+  - id: js.core.json-parse
+    paths: [JSON.parse, "{window,globalThis}.JSON.parse"]
+    from: [0]
+    parses: [JSON.parse, "{window,globalThis}.JSON.parse"]
+    note: The parsed value carries the taint of the text; the reviver function does not.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const config = JSON.parse(source());
+        sink(config.onLoad);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const config = JSON.parse('{"onLoad":"init()"}');
+        const user = JSON.parse(source());
+        sink(config.onLoad);
+        console.log(user);
+
+  - id: js.core.json-stringify
+    paths: [JSON.stringify, "{window,globalThis}.JSON.stringify"]
+    from: [0, 2]
+    texts: [JSON.stringify, "{window,globalThis}.JSON.stringify"]
+    note: The value and the indentation string both end up in the output text.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const text = JSON.stringify({ name: source() });
+        sink("render(" + text + ")");
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const text = JSON.stringify({ page: Number(source()) });
+        sink("render(" + text + ")");
+
+  - id: js.core.receiver-methods
+    paths:
+      - "**.{trim,trimStart,trimEnd,trimLeft,trimRight,toLowerCase,toUpperCase,toLocaleLowerCase,toLocaleUpperCase}"
+      - "**.{split,toString,normalize,charAt,at,padStart,padEnd,repeat,valueOf,flat,find,findLast}"
+    from: [receiver]
+    # Methods of a string alone: on an object that has none, the call fails.
+    texts:
+      - "**.{trim,trimStart,trimEnd,trimLeft,trimRight,toLowerCase,toUpperCase,toLocaleLowerCase,toLocaleUpperCase}"
+      - "**.{split,toString,normalize,charAt,padStart,padEnd,repeat}"
+    sequences: ["**.flat"]
+    note: >-
+      String and array methods on a receiver of any (often unknown) origin: the result is a
+      piece, a copy or a reformatting of the receiver.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const command = source().trim().toLowerCase().split(";")[0];
+        sink(command);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const raw = source();
+        const page = Number(raw).toString().padStart(3, "0");
+        sink(page);
+
+  - id: js.core.slice
+    paths: ["**.{slice,substring,substr}"]
+    from: [receiver]
+    texts: ["**.{substring,substr}"]
+    sequences: ["**.slice"]
+    from_index: {arg: 0}
+    note: >-
+      The elements or characters of the receiver from the index the first argument holds on, or all
+      of them without one. A negative index of slice and substr counts from the end.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const parts = ["env", source(), "-v"];
+        sink(parts.slice(1).join(" "));
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const page = String(Number(source()));
+        sink(page.slice(0, 3));
+
+  - id: js.core.reordered-list
+    paths: ["**.{reverse,toReversed,toSorted,sort,filter}"]
+    from: [receiver]
+    reorders: true
+    sequences: ["**.{reverse,toReversed,toSorted,sort,filter}"]
+    note: >-
+      Another list of the same elements, whose first one may stand anywhere in the receiver: these
+      methods move elements or leave some out.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const parts = ["-v", source()].reverse();
+        sink(parts.join(" "));
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const pages = [3, Number(source())].sort();
+        sink(pages.join(" "));
+
+  - id: js.core.concat
+    paths: ["**.concat"]
+    from: [receiver, "*"]
+    sequences: ["**.concat"]
+    joins_texts: true
+    note: String or array concat; every argument becomes part of the result.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const call = "notify(".concat(source(), ")");
+        sink(call);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const call = "notify(".concat(String(Number(source())), ")");
+        sink(call);
+
+  - id: js.core.join
+    paths: ["**.join"]
+    from: [receiver, 0]
+    texts: ["**.join"]
+    joins_texts: true
+    note: Array join; the elements and the separator end up in the result.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const line = ["run(", source(), ")"].join("");
+        sink(line);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const ids = [1, 2, Number(source())];
+        sink("select(" + ids.join(",") + ")");
+
+  - id: js.core.replace
+    paths: ["**.{replace,replaceAll}"]
+    from: [receiver, 1]
+    texts: ["**.{replace,replaceAll}"]
+    note: >-
+      The receiver and the replacement end up in the result; the search pattern only chooses
+      what is replaced.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const code = "greet(NAME)".replace("NAME", source());
+        sink(code);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const code = "greet('guest')".replace(source(), "friend");
+        sink(code);
+
+  - id: js.core.object-assign-target
+    paths: [Object.assign]
+    from: ["*"]
+    to: 0
+    note: Object.assign copies the properties of every source object into the target.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const settings = { onReady: "start()" };
+        Object.assign(settings, { onReady: source() });
+        sink(settings.onReady);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const settings = { onReady: "start()" };
+        const draft = Object.assign({}, settings, { onReady: source() });
+        sink(settings.onReady);
+        console.log(draft);
+
+  - id: js.core.object-assign-result
+    paths: [Object.assign]
+    from: ["*"]
+    keeps_names: true
+    note: Object.assign returns its target, which now holds every source's properties.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const merged = Object.assign({}, { mode: "safe" }, { onReady: source() });
+        sink(merged.onReady);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const merged = Object.assign({}, { mode: "safe" }, { retries: Number(source()) });
+        sink(merged.retries);
+
+  - id: js.core.structured-clone
+    paths: [structuredClone, "{window,globalThis}.structuredClone"]
+    from: [0]
+    keeps_names: true
+    note: >-
+      structuredClone(value) returns a deep copy of an object, with its names and its values.
+      What is written into the copy does not reach the object.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const copy = structuredClone({ mode: "safe", onReady: source() });
+        sink(copy.onReady);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const settings = { onReady: "start()" };
+        const copy = structuredClone(settings);
+        copy.onReady = source();
+        sink(settings.onReady);
+
+  - id: js.core.console
+    paths:
+      - "console.{assert,debug,dir,dirxml,error,group,groupCollapsed,info,log,table,timeLog,trace,warn}"
+      - "{window,globalThis}.console.{assert,debug,dir,dirxml,error,group,groupCollapsed,info,log,table,timeLog,trace,warn}"
+    from: []
+    note: >-
+      The console writes out what it is given. It changes none of its arguments and returns
+      nothing, so an object that is logged next to request data is what it was before.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const entry = { code: source() };
+        console.log("received", entry);
+        sink(entry.code);
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const id = source();
+        const url = new URL("https://api.example.com/items/" + id);
+        console.log("fetching", url, id);
+        fetch(url);
+
+  - id: js.core.object-keys
+    paths:
+      - "Object.{keys,getOwnPropertyNames}"
+      - "{window,globalThis}.Object.{keys,getOwnPropertyNames}"
+      - Reflect.ownKeys
+    from: [0]
+    own_keys: true
+    note: >-
+      The own property names of an object: data that chose the object's keys chooses these
+      too. A write back into the same object with one of them only replaces a property it
+      already has.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const fields = Object.keys(JSON.parse(source()));
+        sink(fields[0]);
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const fields = Object.keys({ id: 1, name: "draft" });
+        sink(fields[0]);
+        console.log(source());
+
+  - id: js.core.object-entries
+    paths: [Object.entries, "{window,globalThis}.Object.entries"]
+    from: [0]
+    keeps_names: true
+    sequences: [Object.entries, "{window,globalThis}.Object.entries"]
+    note: The [key, value] pairs of an object.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        for (const [name, value] of Object.entries(JSON.parse(source()))) {
+          sink(name + "=" + value);
+        }
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        for (const [name, value] of Object.entries({ retries: 2, mode: "safe" })) {
+          sink(name + "=" + value);
+        }
+        console.log(source());
+
+  - id: js.core.object-values
+    paths: [Object.values, "{window,globalThis}.Object.values"]
+    from: [0]
+    sequences: [Object.values, "{window,globalThis}.Object.values"]
+    note: The values of an object, without their names.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        for (const value of Object.values(JSON.parse(source()))) {
+          sink(value);
+        }
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        for (const value of Object.values({ retries: 2, mode: "safe" })) {
+          sink(String(value));
+        }
+        console.log(source());
+
+  - id: js.core.search-params-constructor
+    paths: [URLSearchParams]
+    from: [0]
+    note: >-
+      new URLSearchParams(init) holds the parameters of a query string, of a list of pairs or of
+      an object.
+    tests:
+      must_flow:
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const params = new URLSearchParams(source());
+          sink(params.get("code"));
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const params = new URLSearchParams({ lang: "en", code: source() });
+          sink("open(" + params.toString() + ")");
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const params = new URLSearchParams({ lang: "en", page: Number(source()) });
+        sink(params.get("page"));
+
+  - id: js.core.search-params-read
+    paths:
+      - "URLSearchParams.{get,getAll,keys,values}"
+      - "**.searchParams.{get,getAll,keys,values}"
+    from: [receiver]
+    sequences: ["URLSearchParams.{get,getAll}", "**.searchParams.{get,getAll}"]
+    texts: ["**"]
+    note: >-
+      What the parameters of a URL hold: the values of one, or every value or name. Each is
+      text, which no database takes for a query operator ({"$ne": null}) until the code parses
+      it. The name that get() looks up is not in its result.
+    tests:
+      must_flow:
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const { searchParams } = new URL(source(), "https://shop.example.com");
+          sink(searchParams.get("formula"));
+        - |
+          const url = require("url");
+          const { source, sink } = require("hunterkai_test");
+          const params = new url.URLSearchParams(source());
+          for (const column of params.getAll("column")) {
+            sink("row." + column);
+          }
+        - |
+          import mongoose from "mongoose";
+          import { source } from "hunterkai_test";
+          const Tide = mongoose.model("Tide", new mongoose.Schema({ harbour: String }));
+          export async function tides() {
+            const { searchParams } = new URL(source());
+            return Tide.find({ harbour: { $regex: searchParams.get("harbour"), $options: "i" } });
+          }
+      must_not_flow:
+        - |
+          const { source, sink } = require("hunterkai_test");
+          const params = new URLSearchParams("formula=price");
+          sink(params.get(source()));
+        - |
+          import mongoose from "mongoose";
+          import { source } from "hunterkai_test";
+          const Tide = mongoose.model("Tide", new mongoose.Schema({ harbour: String }));
+          export async function tides() {
+            const { searchParams } = new URL(source());
+            return Tide.find({ harbour: { $in: searchParams.getAll("harbour") } });
+          }
+
+  - id: js.core.search-params-entries
+    paths: [URLSearchParams.entries, "**.searchParams.entries"]
+    from: [receiver]
+    keeps_names: true
+    except_classes: [nosql-injection]
+    note: The pairs of a name and a value, both text.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const { searchParams } = new URL(source(), "https://shop.example.com");
+        for (const [name, value] of searchParams.entries()) {
+          sink(name + "(" + value + ")");
+        }
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const params = new URLSearchParams("mode=safe&retries=2");
+        for (const [name, value] of params.entries()) {
+          sink(name + "(" + value + ")");
+        }
+        console.log(source());
+
+  - id: js.core.array-remove
+    paths: ["**.{pop,shift}"]
+    from: [receiver]
+    note: pop() and shift() remove and return an element of the array.
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const parts = source().split(".");
+        sink(parts.pop());
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        const parts = ["reports", "daily"];
+        sink(parts.pop());
+        console.log(source());
+
+# Calls that replace characters of a text, for path traversal and for the quotes a program doubles
+# before it puts a value inside quotes of SQL text (see docs/engine-design.md, "Replaced
+# characters" and "Doubled quotes in query text").
+character_replacements:
+  - id: js.core.replace-pattern
+    paths: ["**.{replace,replaceAll}"]
+    text: receiver
+    form: pattern
+    replaced: 0
+    replacement: 1
+    note: >-
+      text.replace(/x/g, y) and text.replaceAll(/x/g, y) replace every match; without the g
+      flag, or with a string, replace() replaces the first one only.
+    tests:
+      must_flow:
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const name = source().replace(/[^\w/.-]/g, "_");
+          fs.readFileSync(path.join("/srv/reports", name));
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const name = source().replace(/[^\w.-]/, "_");
+          fs.readFileSync(path.join("/srv/reports", name));
+        - |
+          const { Pool } = require("pg");
+          const { source } = require("hunterkai_test");
+          const pool = new Pool();
+          const name = source().replace(/'/, "''");
+          pool.query(`SELECT id FROM users WHERE name = '${name}'`);
+        - |
+          const { Pool } = require("pg");
+          const { source } = require("hunterkai_test");
+          const pool = new Pool();
+          const name = source().replace("'", "''");
+          pool.query(`SELECT id FROM users WHERE name = '${name}'`);
+      must_not_flow:
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const name = source().replace(/[^a-z0-9_-]/gi, "_");
+          fs.readFileSync(path.resolve("/srv/reports", name));
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const name = source().replace(/[/\\]/g, "_");
+          fs.readFileSync(path.join("/srv/reports", name));
+        - |
+          const { Pool } = require("pg");
+          const { source } = require("hunterkai_test");
+          const pool = new Pool();
+          const name = source().replace(/'/g, "''");
+          pool.query(`SELECT id FROM users WHERE name = '${name}'`);
+
+  - id: js.core.replace-all-text
+    paths: ["**.replaceAll"]
+    text: receiver
+    form: text
+    replaced: 0
+    replacement: 1
+    note: text.replaceAll("x", y) replaces every occurrence of a string.
+    tests:
+      must_flow:
+        - |
+          const fs = require("fs");
+          const { source } = require("hunterkai_test");
+          const name = source().replaceAll("..", "").replaceAll("\\", "");
+          fs.readFileSync(`/srv/reports/${name}.txt`);
+        - |
+          const { Pool } = require("pg");
+          const { source } = require("hunterkai_test");
+          const pool = new Pool();
+          const name = source().replaceAll("'", "''");
+          pool.query(`SELECT id FROM users WHERE id = ${name}`);
+      must_not_flow:
+        - |
+          const fs = require("fs");
+          const { source } = require("hunterkai_test");
+          const name = source().replaceAll("/", "_").replaceAll("\\", "_");
+          fs.readFileSync(`/srv/reports/${name}.txt`);
+        - |
+          const { Pool } = require("pg");
+          const { source } = require("hunterkai_test");
+          const pool = new Pool();
+          const name = source().replaceAll("'", "''");
+          pool.query(`SELECT id FROM users WHERE name = '${name}'`);
+
+# Calls that give a part of a text, or the text: a name stays without separators through them.
+text_parts:
+  - id: js.core.split-text
+    paths: ["**.{split,pop,shift}"]
+    text: receiver
+    without: 0
+    note: >-
+      split(separator) gives the pieces of the string between the separators, which hold none of
+      them; pop() and shift() give one of the pieces.
+    tests:
+      must_flow:
+        - |
+          const fs = require("fs");
+          const { source } = require("hunterkai_test");
+          const kind = source().replace(/\\/g, "").split(".")[1];
+          fs.unlinkSync("/srv/icons/set." + kind);
+        - |
+          const fs = require("fs");
+          const { source } = require("hunterkai_test");
+          const kind = source().split("/")[1];
+          fs.unlinkSync("/srv/icons/set." + kind);
+      must_not_flow: |
+        const fs = require("fs");
+        const { source } = require("hunterkai_test");
+        const kind = source().replace(/\\/g, "").split("/")[1];
+        fs.unlinkSync("/srv/icons/set." + kind);
+
+  - id: js.core.join-text
+    paths: ["**.join"]
+    text: receiver
+    between: 0
+    note: join(separator) puts the texts of a list together with the separator between them.
+    tests:
+      must_flow:
+        - |
+          const fs = require("fs");
+          const { source } = require("hunterkai_test");
+          const name = source().replace(/[\\/]/g, "").split(" ").join("/");
+          fs.unlinkSync("/srv/icons/set-" + name);
+        - |
+          const fs = require("fs");
+          const { source } = require("hunterkai_test");
+          const name = source().split(" ").join("-");
+          fs.unlinkSync("/srv/icons/set-" + name);
+      must_not_flow: |
+        const fs = require("fs");
+        const { source } = require("hunterkai_test");
+        const name = source().replace(/[\\/]/g, "").split(" ").join("-");
+        fs.unlinkSync("/srv/icons/set-" + name);
+
+  - id: js.core.text-part
+    paths:
+      - "**.{trim,trimStart,trimEnd,trimLeft,trimRight,toLowerCase,toUpperCase,toLocaleLowerCase,toLocaleUpperCase}"
+      - "**.{slice,substring,substr,charAt,at}"
+    text: receiver
+    note: >-
+      The result is made of the characters of the string; a change of case gives no separator
+      and no dot.
+    tests:
+      must_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        fs.readFileSync(path.join("/srv/reports", source().trim().slice(0, 80)));
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const name = source().replace(/[^\w.-]/g, "_").toLowerCase().slice(0, 80);
+        fs.readFileSync(path.join("/srv/reports", name));
+
+  - id: js.core.text-of
+    paths: [String, "{window,globalThis}.String"]
+    text: 0
+    whole: true
+    note: String(text) is the text.
+    tests:
+      must_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        fs.readFileSync(String(path.join("/srv/reports", source())));
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const name = source().replace(/[^\w.-]/g, "_");
+        fs.readFileSync(String(path.join("/srv/reports", String(name))));
+
+  - id: js.core.text-of-text
+    paths: ["**.toString"]
+    text: receiver
+    whole: true
+    note: text.toString() is the text; with an argument, toString() encodes a buffer or a number.
+    tests:
+      must_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        fs.readFileSync(path.join("/srv/reports", source().toString()));
+      must_not_flow: |
+        const fs = require("fs");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const name = source().toString().replace(/[^\w.-]/g, "_");
+        fs.readFileSync(path.join("/srv/reports", name.toString()));
+
+# Values that name a known directory or file, and calls that build paths, for the sinks of
+# uploads into served directories (see docs/engine-design.md, "Uploads into served
+# directories").
+path_bases:
+  - id: js.core.module-directory
+    paths: [__dirname]
+    base: module-directory
+    note: A CommonJS module's own directory.
+  - id: js.core.module-file
+    paths: [__filename]
+    base: module-file
+    note: A CommonJS module's own file.
+  - id: js.core.working-directory
+    paths: ["process.cwd()"]
+    base: working-directory
+    note: The process's working directory, where relative paths resolve.
+  - id: js.core.path-separator
+    paths: [path.sep, "path.{posix,win32}.sep"]
+    base: separator
+    note: The character that separates the parts of a path.
+
+path_builders:
+  - id: js.core.path-join-segments
+    paths: [path.join, path.posix.join]
+    op: join
+    normalizes: true
+  - id: js.core.path-resolve-segments
+    paths: [path.resolve, path.posix.resolve]
+    op: resolve
+    normalizes: true
+  - id: js.core.path-dirname
+    paths: [path.dirname, path.posix.dirname]
+    op: dirname
+  - id: js.core.path-normalize
+    paths: [path.normalize, path.posix.normalize]
+    op: normalize
+
+# URL joins, for the URL host positions of SSRF and redirect sinks (see docs/engine-design.md,
+# "Sinks"): which argument is the base URL and which the reference resolved against it. A row
+# without a base hands its reference on, with every part of the URL where it was.
+url_joins:
+  - id: js.core.url-constructor
+    paths: [URL, "{window,globalThis,self}.URL", url.URL]
+    reference: {arg: 0}
+    base: {arg: 1}
+    note: >-
+      new URL(input, base) parses an absolute input on its own and ignores base; otherwise it
+      resolves input against base, keeping the base's scheme and host for a path, query or
+      fragment and taking the host that input names after two slashes. Without base, input is
+      the whole URL.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const target = new URL(source(), "https://api.example.com/v1/");
+        fetch(target).then((res) => console.log(res.status));
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const item = encodeURIComponent(source());
+        const target = new URL("items/" + item, "https://api.example.com/v1/");
+        fetch(target).then((res) => console.log(res.status));
+
+  - id: js.core.url-resolve
+    paths: [url.resolve]
+    base: {arg: 0}
+    reference: {arg: 1}
+    note: >-
+      url.resolve(from, to), Node's legacy URL API, resolves to against from as a browser
+      resolves a link.
+    tests:
+      must_flow: |
+        const url = require("url");
+        const { source } = require("hunterkai_test");
+        fetch(url.resolve("https://api.example.com/v1/", source())).then((res) => console.log(res.status));
+      must_not_flow: |
+        const url = require("url");
+        const { source } = require("hunterkai_test");
+        const item = encodeURIComponent(source());
+        fetch(url.resolve("https://api.example.com/v1/", "/v1/items/" + item)).then((res) => console.log(res.status));
+
+  - id: js.core.url-string
+    paths: [String, "{window,globalThis,self}.String", encodeURI, "{window,globalThis,self}.encodeURI"]
+    reference: {arg: 0}
+    note: >-
+      String(url) is the text of a URL object, and a string itself. encodeURI(text) escapes no
+      character that delimits the parts of a URL (: / ? # @ and the like).
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        fetch(String(new URL("https://" + source() + "/items"))).then((res) => console.log(res.status));
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        fetch(encodeURI("https://api.example.com/items/" + source())).then((res) => console.log(res.status));
+
+  - id: js.core.url-to-string
+    paths: ["**.{toString,toJSON}"]
+    reference: {arg: receiver}
+    note: >-
+      The text of a URL object (toJSON gives what its href holds), and a string itself. The
+      method of another object gives text the row says nothing about: only where data lands in
+      the value the method is called on is read.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const target = new URL(source(), "https://api.example.com/v1/");
+        fetch(target.toString()).then((res) => console.log(res.status));
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const target = new URL("items/" + source(), "https://api.example.com/v1/");
+        fetch(target.toString()).then((res) => console.log(res.status));
+
+# Values that are a URL, for the same positions: which of their fields hold which part of it.
+url_values:
+  - id: js.core.url-object
+    paths: [URL, "URL()", url.URL, "url.URL()", "{window,globalThis,self}.URL()"]
+    absolute: true
+    delimited: true
+    parts:
+      href: url
+      origin: origin
+      protocol: scheme
+      username: authority
+      password: authority
+      host: authority
+      hostname: authority
+      port: authority
+      pathname: path
+      search: query
+      searchParams: query-parameters
+      hash: fragment
+    note: >-
+      The URL API of browsers and Node.js. Setting a part parses the value as that part and
+      escapes what would end it, so a path, query or fragment never reaches the host.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const target = new URL("https://api.example.com/status");
+        target.hostname = source();
+        fetch(target).then((res) => console.log(res.status));
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const target = new URL("https://api.example.com/");
+        target.pathname = "/items/" + source();
+        target.search = "?q=" + source();
+        fetch(target).then((res) => console.log(res.status));
+
+  - id: js.dom.location-address
+    paths: [location, "{window,document,globalThis,self}.location", "window.document.location"]
+    absolute: true
+    delimited: true
+    immutable: true
+    own: [open-redirect, xss-dom]
+    parts:
+      href: url
+      origin: origin
+      protocol: scheme
+      host: authority
+      hostname: authority
+      port: authority
+      pathname: path
+      search: query
+      hash: fragment
+    note: >-
+      The address of the page. Whoever sent the link chose its path, query and fragment, but the
+      browser already is on its site, so going there again leaves nowhere. Its path may start
+      with two slashes: alone as a target, it names another host. A store into it starts a
+      navigation, and the host read from it stays the page's.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        window.location.href = window.location.pathname + "?tab=" + source();
+      must_not_flow:
+        - |
+          const { source } = require("hunterkai_test");
+          window.location.href = window.location.href + "#tab-" + source();
+        - |
+          const { source } = require("hunterkai_test");
+          location.assign("https://www.example.com" + location.pathname + "?from=" + source());
+
+  - id: js.dom.document-address
+    paths:
+      - "document.{URL,documentURI,baseURI}"
+      - "window.document.{URL,documentURI,baseURI}"
+    absolute: true
+    immutable: true
+    own: [open-redirect, xss-dom]
+    note: >-
+      The address of the page as the document gives it, and the base its links resolve against:
+      the page's own, unless the page itself names another.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        location.href = document.referrer + "?tab=" + source();
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        location.href = document.URL + "?tab=" + source();
+
+module_loaders:
+  - id: js.core.require
+    paths: [require]
+    arg: 0
+    note: >-
+      require(id) loads the module id names and runs it: a path relative to the calling module
+      when id starts with ./ or ../, a package otherwise.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const handler = require("./hunterkai_test_modules/" + source());
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const handler = require("./hunterkai_test_other/" + source());
+
+  - id: js.core.module-require
+    paths: [module.require]
+    arg: 0
+    note: >-
+      module.require(id) loads the module id names as if require() were called from the module
+      that module stands for: in its own code, the calling module.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const handler = module.require("./hunterkai_test_modules/" + source());
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const handler = module.require("./hunterkai_test_other/" + source());
+
+  - id: js.core.main-require
+    paths: [require.main.require]
+    arg: 0
+    from_entry: true
+    note: >-
+      require.main is the module Node.js was started with, and its require(id) resolves relative
+      paths against that module, whichever module calls it.
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        const handler = require.main.require("./hunterkai_test_modules/" + source());
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        const handler = require.main.require("./hunterkai_test_other/" + source());
+
+  - id: js.core.created-require
+    paths: ["module.createRequire()"]
+    arg: 0
+    note: >-
+      module.createRequire(filename) returns a require function that loads modules as require
+      does, resolving relative paths against filename.
+    tests:
+      must_flow: |
+        import { createRequire } from "module";
+        import { source } from "hunterkai_test";
+
+        const load = createRequire(import.meta.url);
+        const handler = load(`./hunterkai_test_modules/${source()}`);
+      must_not_flow: |
+        import { createRequire } from "module";
+        import { source } from "hunterkai_test";
+
+        const load = createRequire(import.meta.url);
+        const handler = load(`./hunterkai_test_other/${source()}`);
+
+flow_rules:
+  - {id: js.mass-assignment, held_for_review: true}
+  - {id: js.open-redirect, held_for_review: true}
+  - {id: js.path-traversal, held_for_review: through-functions}
+  - {id: js.sql-injection, held_for_review: through-functions}

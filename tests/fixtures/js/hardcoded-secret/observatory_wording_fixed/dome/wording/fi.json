@@ -1,0 +1,13 @@
+{
+  "door": {
+    "heading": "Tähtitorni on auki",
+    "passphrase": "Pääsylause",
+    "unlock": "Avaa kupoli",
+    "close": "Sulje kupoli"
+  },
+  "pictures": {
+    "heading": "Yön kuvat",
+    "archiveAccessKey": "Arkistoavain:",
+    "send": "Lähetä kuvat"
+  }
+}

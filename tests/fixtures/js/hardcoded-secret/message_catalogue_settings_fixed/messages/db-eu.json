@@ -1,0 +1,5 @@
+{
+  "host": "messages-db.internal",
+  "username": "messages",
+  "password": "${MESSAGES_DB_PASSWORD}"
+}

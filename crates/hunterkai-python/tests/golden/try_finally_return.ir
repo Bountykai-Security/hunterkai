@@ -1,0 +1,17 @@
+module try_finally_return (try_finally_return.py)
+  binding fetch = Function { func: 1 }
+  f0 Module try_finally_return parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function try_finally_return.fetch parent=Some(0) class=None
+    param url #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = global connect @2:12
+    v2 = call#0 @2:12
+    v3 = v2.get @4:16
+    v4 = call#1 @4:16
+    v5 = v2.close @6:9
+    v6 = call#2 @6:9
+    call#0 Plain `connect` callee=v1 recv=- args=[v0] -> v2 @2:12
+    call#1 Plain `conn.get` callee=v3 recv=v2 args=[] -> v4 @4:16
+    call#2 Plain `conn.close` callee=v5 recv=v2 args=[] -> v6 @6:9
+    return v4

@@ -1,0 +1,39 @@
+module class_body_reads (class_body_reads.py)
+  import#0 Module local=os module=os member=- in f0
+  binding os = Import { import: 0 }
+  binding DEFAULT = Value { value: 1 }
+  binding Config = Class { class: 0 }
+  class#0 class_body_reads.Config bases=[] methods=[2] in f0
+    field name = Some((1, 0)) static=true
+    field path = Some((1, 5)) static=true
+    field items = Some((1, 11)) static=true
+    field upper = Some((1, 13)) static=true
+  f0 Module class_body_reads parent=None class=None
+    v0 = import#0 @1:8
+    v1 = const Str("x") @3:11
+    v2 = class#0 @6:1
+  f1 ClassBody class_body_reads.Config parent=Some(0) class=Some(0)
+    v0 = global DEFAULT @7:12
+    v1 = global os @8:12
+    v2 = v1.environ @8:12
+    v3 = v2.get @8:12
+    v4 = const Str("HOME") @8:27
+    v5 = call#0 @8:12
+    v6 = global range @9:28
+    v7 = const Num("3") @9:34
+    v8 = call#1 @9:28
+    v9 = iter v8 @9:23
+    v10 = global name @9:14
+    v11 = List {v10} @9:13
+    v12 = v0.upper @10:13
+    v13 = call#2 @10:13
+    v14 = func f2 @12:5
+    call#0 Plain `os.environ.get` callee=v3 recv=v2 args=[v4] -> v5 @8:12
+    call#1 Plain `range` callee=v6 recv=- args=[v7] -> v8 @9:28
+    call#2 Plain `name.upper` callee=v12 recv=v0 args=[] -> v13 @10:13
+  f2 Method class_body_reads.Config.show parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    v0 = param#0 @12:14
+    v1 = global name @13:16
+    keeps its receiver, calling []
+    return v1

@@ -1,0 +1,64 @@
+module jsx_elements (jsx_elements.jsx)
+  import#0 Default local=Card module=./Card member=- in f0
+  export View = Local { name: "View" }
+  binding Card = Import { import: 0 }
+  binding View = Function { func: 1 }
+  f0 Module jsx_elements parent=None class=None
+    v0 = import#0 @3:8
+    v1 = func f1 @4:8
+  f1 Function jsx_elements:View parent=Some(0) class=None
+    param { user, html, items } #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:22
+    v1 = v0.user @4:24
+    v2 = v0.html @4:30
+    v3 = v0.items @4:36
+    v4 = const Str("div") @6:6
+    v5 = const Str("box") @6:20
+    v6 = v1.id @6:30
+    v7 = const Bool(true) @6:39
+    v8 = v1.attrs @6:50
+    v9 = Object {className: v5, id: v6, hidden: v7, ...v8} @6:5
+    v10 = const Str("Hello ") @6:62
+    v11 = v1.name @7:14
+    v12 = const Str(" ") @7:24
+    v13 = const Str("&") @7:25
+    v14 = const Str(" friends") @7:30
+    v15 = global Card @8:8
+    v16 = v15.Header @8:8
+    v17 = v1.name @8:33
+    v18 = concat ["Hi ", v17] @8:27
+    v19 = Object {title: v18} @8:7
+    v20 = call#0 @8:7
+    v21 = const Str("span") @9:8
+    v22 = Object {__html: v2} @9:38
+    v23 = Object {dangerouslySetInnerHTML: v22} @9:7
+    v24 = call#1 @9:7
+    v25 = const Str("") @10:7
+    v26 = Object {} @10:7
+    v27 = v3.map @11:10
+    v28 = func f2 @11:20
+    v29 = call#2 @11:10
+    v30 = call#3 @10:7
+    v31 = const Str("svg:rect") @13:8
+    v32 = const Str("1") @13:23
+    v33 = Object {width: v32} @13:7
+    v34 = call#4 @13:7
+    v35 = spread v3 @15:8
+    v36 = call#5 @6:5
+    call#0 Jsx `<Card.Header>` callee=v16 recv=- args=[v19] -> v20 @8:7
+    call#1 Jsx `<span>` callee=v21 recv=- args=[v23] -> v24 @9:7
+    call#2 Plain `items.map` callee=v27 recv=v3 args=[v28] -> v29 @11:10
+    call#3 Jsx `<>` callee=v25 recv=- args=[v26, v29] -> v30 @10:7
+    call#4 Jsx `<svg:rect>` callee=v31 recv=- args=[v33] -> v34 @13:7
+    call#5 Jsx `<div>` callee=v4 recv=- args=[v9, v10, v11, v12, v13, v14, v20, v24, v30, v34, *v35] -> v36 @6:5
+    return v36
+  f2 Arrow jsx_elements:View.items.map parent=Some(1) class=None
+    param it #0 Positional v0 ann=- default=None
+    v0 = param#0 @11:21
+    v1 = const Str("li") @11:29
+    v2 = v0.id @11:37
+    v3 = Object {key: v2} @11:28
+    v4 = v0.label @11:45
+    v5 = call#0 @11:28
+    call#0 Jsx `<li>` callee=v1 recv=- args=[v3, v4] -> v5 @11:28
+    return v5

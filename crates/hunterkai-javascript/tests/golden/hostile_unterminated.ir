@@ -1,0 +1,8 @@
+module hostile_unterminated (hostile_unterminated.ts)
+  f0 Module hostile_unterminated parent=None class=None
+    v0 = func f1 @4:1
+  f1 Function hostile_unterminated:after parent=Some(0) class=None
+    param x #0 Positional v0 ann=string default=None
+    v0 = param#0 @4:16
+    return v0
+  partial [ByteRange { start: 46, end: 130 }]

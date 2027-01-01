@@ -1,0 +1,128 @@
+# NestJS controllers: request data handed to a handler through parameter decorators.
+#
+# A controller method receives what the client sent through the parameter decorators of
+# @nestjs/common: @Query, @Param, @Body, @Headers and @HostParam. They work the same on every
+# HTTP platform NestJS runs on, so the decorated parameter is request data. The decorators that
+# hand over the platform's own request or response object (@Req, @Res) are left out: the type of
+# that object depends on the platform the application chose.
+pack: js/nestjs
+family: js
+version: 1
+description: >-
+  NestJS controller parameters decorated with the request-data decorators of @nestjs/common.
+models: [nestjs]
+detect: ["@nestjs/common", "@nestjs/core"]
+
+param_decorators:
+  - id: js.nestjs.request-data
+    paths: ["@nestjs/common.{Query,Param,Body}"]
+    source: user-input
+    # A query value can be an object, as in Express. A route parameter is a part of the path.
+    texts: ["@nestjs/common.Param"]
+    # A pipe gets the value before the handler does and returns what the handler gets, or throws
+    # and the request ends (docs.nestjs.com/pipes). The decorator names its pipes after the name of
+    # the value, as classes or as objects; @UsePipes gives the pipes of a method or a controller,
+    # and they run for each of its query, route and body parameters. The built-in parsing pipes
+    # give a number, a boolean, a date, a UUID, or one of the values of the enumeration they were
+    # given. With `optional: true` they let undefined and null through, nothing else. A pipe of the
+    # application says nothing. @Headers takes the name of a header and no pipe.
+    converted_by:
+      arguments:
+        - paths: ["@nestjs/common.{ParseIntPipe,ParseFloatPipe,ParseBoolPipe,ParseDatePipe,ParseUUIDPipe,ParseEnumPipe}"]
+        # Splits a text at commas. `items` converts every part; without it the parts stay texts.
+        - paths: ["@nestjs/common.ParseArrayPipe"]
+          when: [{arg: 0, field: items, path: "{Number,Boolean}"}]
+      decorators: ["@nestjs/common.UsePipes"]
+      # "Every path parameter and query parameter comes over the network as a string by default."
+      # Only a ValidationPipe with `transform: true` converts the ones the decorator names to a
+      # declared number or boolean (docs.nestjs.com/techniques/validation, "Transform payload
+      # objects"); a part of a body stays what the client sent. It reads the type from the
+      # metadata of the parameter, which holds no unions. `expectedType` takes its place.
+      declared:
+        by:
+          - paths: ["@nestjs/common.ValidationPipe"]
+            when: [{arg: 0, field: transform, equals: true}, {arg: 0, field: expectedType, absent: true}]
+        paths: ["@nestjs/common.{Param,Query}"]
+        types: [number, boolean]
+      # A ValidationPipe builds an object of the class the parameter is declared as and has
+      # class-validator check it; the request ends when a check fails. With `transform: true` the
+      # handler gets that object, otherwise the one the client sent. The names of groups and the
+      # packages the pipe may use instead of class-validator and class-transformer change which
+      # checks run. Without `transform`, `transformOptions` may convert what is checked only.
+      fields:
+        by:
+          - paths: ["@nestjs/common.ValidationPipe"]
+            when:
+              - {arg: 0, field: transform, equals: true}
+              - {arg: 0, field: expectedType, absent: true}
+              - {arg: 0, field: groups, absent: true}
+              - {arg: 0, field: strictGroups, absent: true}
+              - {arg: 0, field: validatorPackage, absent: true}
+              - {arg: 0, field: transformerPackage, absent: true}
+        as_sent_by:
+          - paths: ["@nestjs/common.ValidationPipe"]
+            when:
+              - {arg: 0, field: transformOptions, absent: true}
+              - {arg: 0, field: expectedType, absent: true}
+              - {arg: 0, field: groups, absent: true}
+              - {arg: 0, field: strictGroups, absent: true}
+              - {arg: 0, field: validatorPackage, absent: true}
+              - {arg: 0, field: transformerPackage, absent: true}
+        # Without `transform` the object is the body of the request itself, which a handler may get
+        # as a part of the request too (docs.nestjs.com/controllers, "Request object").
+        request: ["@nestjs/common.{Req,Request}"]
+        # The decorators of class-validator (its README, "Validation decorators"). The last
+        # argument is the validation options; their `validateIf` may leave the check out. With
+        # `each: true` the check runs for every element of a list and for a single value. @IsIn
+        # and @IsEnum take a value that equals one of their list or enumeration.
+        checks:
+          - {paths: ["class-validator.{IsInt,IsBoolean,IsMongoId}"], when: [{arg: 0, field: validateIf, absent: true}]}
+          - {paths: ["class-validator.{IsNumber,IsUUID,IsEnum,IsIn,IsDateString}"], when: [{arg: 1, field: validateIf, absent: true}]}
+        texts:
+          - {paths: ["class-validator.IsString"], when: [{arg: 0, field: validateIf, absent: true}]}
+        # Any function may decide whether the checks of the field run.
+        skipped_by: ["class-validator.ValidateIf"]
+        converting: ["class-transformer.**"]
+        # More checks, and descriptions of the field for a document or a schema.
+        beside: ["class-validator.**", "@nestjs/swagger.**", "@nestjs/graphql.**"]
+      # Global pipes run for every handler of the application ("Global scoped pipes"). Nest gives
+      # each handler the pipes named so far when it builds the routes, in `init`, which `listen`
+      # calls. A provider under APP_PIPE counts in any module of the application.
+      everywhere:
+        calls:
+          - "@nestjs/core.NestFactory.create().useGlobalPipes"
+          - "@nestjs/common.INestApplication.useGlobalPipes"
+          - "@nestjs/platform-express.NestExpressApplication.useGlobalPipes"
+          - "@nestjs/platform-fastify.NestFastifyApplication.useGlobalPipes"
+        created_by: ["@nestjs/core.NestFactory.create"]
+        started_by:
+          - "@nestjs/core.NestFactory.create().{init,listen,listenAsync}"
+          - "@nestjs/common.INestApplication.{init,listen,listenAsync}"
+          - "@nestjs/platform-express.NestExpressApplication.{init,listen,listenAsync}"
+          - "@nestjs/platform-fastify.NestFastifyApplication.{init,listen,listenAsync}"
+        # An application context answers no request (docs.nestjs.com/standalone-applications), nor
+        # does a command; a microservice answers messages. The others read the class of a module.
+        not_created_by:
+          - "{@nestjs/common,@nestjs/core,@nestjs/microservices,@nestjs/swagger,@nestjs/testing}.**"
+          - "{@nestjs/platform-express,@nestjs/platform-fastify}.**"
+          - "nest-commander.CommandFactory.**"
+        provided:
+          decorators: ["@nestjs/common.Module"]
+          list: providers
+          includes: imports
+          under: provide
+          names: ["@nestjs/core.APP_PIPE"]
+          given_as: [useClass, useValue]
+    note: >-
+      The whole query, path parameters or body without an argument, or one named value with one
+      (@Query("q")); either way the value comes from the request.
+  - id: js.nestjs.request-headers
+    paths: ["@nestjs/common.{Headers,HostParam}"]
+    source: user-input
+    texts: ["@nestjs/common.HostParam"]
+    named_texts: ["@nestjs/common.Headers"]
+    except_classes: [open-redirect]
+    note: >-
+      All headers, or one named header, and a part of the Host header. They choose no open
+      redirect: a page of another site cannot make a visitor's browser send a header, and Host
+      is the site already asked.

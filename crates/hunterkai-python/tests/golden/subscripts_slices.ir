@@ -1,0 +1,32 @@
+module subscripts_slices (subscripts_slices.py)
+  binding sub = Function { func: 1 }
+  f0 Module subscripts_slices parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function subscripts_slices.sub parent=Some(0) class=None
+    param d #0 Positional v0 ann=- default=None
+    param i #1 Positional v1 ann=- default=None
+    param key #2 Positional v2 ann=- default=None
+    v0 = param#0 @1:9
+    v1 = param#1 @1:12
+    v2 = param#2 @1:15
+    v3 = v0.name @2:9
+    v4 = v0[v2] @3:9
+    v5 = v0.0 @4:9
+    v6 = v0.-1 @5:9
+    v7 = const Num("1") @6:11
+    v8 = const Null @6:11
+    v9 = const Null @6:11
+    v10 = Tuple {v7, v8, v9} @6:11
+    v11 = v0[v10] @6:9
+    v12 = const Null @7:11
+    v13 = const Null @7:11
+    v14 = const Num("2") @7:13
+    v15 = Tuple {v12, v13, v14} @7:11
+    v16 = v0[v15] @7:9
+    v17 = const Num("0") @8:14
+    v18 = Tuple {v1, v17} @8:9
+    v19 = v0[v18] @8:9
+    v20 = const Str("id") @9:9
+    v21 = v0.id @10:9
+    v22 = Tuple {v3, v4, v5, v6, v11, v16, v19, v21} @11:12
+    return v22

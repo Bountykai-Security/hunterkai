@@ -1,0 +1,10 @@
+module module_global_decl (module_global_decl.py)
+  binding total = Value { value: 0 }
+  binding item = Value { value: 2 }
+  binding total = Value { value: 4 }
+  f0 Module module_global_decl parent=None class=None
+    v0 = const Num("0") @2:9
+    v1 = global items @3:13
+    v2 = iter v1 @3:5
+    v3 = phi [v0, v4] @3:1
+    v4 = op Arith [v3, v2] @4:13

@@ -1,0 +1,42 @@
+module assign_starred (assign_starred.py)
+  binding first = Value { value: 2 }
+  binding rest = Value { value: 7 }
+  binding init = Value { value: 14 }
+  binding last = Value { value: 15 }
+  binding head = Value { value: 18 }
+  binding _ = Value { value: 23 }
+  binding tail = Value { value: 24 }
+  binding everything = Value { value: 27 }
+  f0 Module assign_starred parent=None class=None
+    v0 = global values @1:16
+    v1 = call#0 @1:16
+    v2 = unpack v1[0] @1:1
+    v3 = const Num("1") @1:8
+    v4 = const Null @1:8
+    v5 = const Null @1:8
+    v6 = Tuple {v3, v4, v5} @1:8
+    v7 = v1[v6] @1:8
+    v8 = global values @2:15
+    v9 = call#1 @2:15
+    v10 = const Num("0") @2:1
+    v11 = const Num("-1") @2:1
+    v12 = const Null @2:1
+    v13 = Tuple {v10, v11, v12} @2:1
+    v14 = v9[v13] @2:1
+    v15 = iter v9 @2:8
+    v16 = global values @3:18
+    v17 = call#2 @3:18
+    v18 = unpack v17[0] @3:1
+    v19 = const Num("1") @3:7
+    v20 = const Num("-1") @3:7
+    v21 = const Null @3:7
+    v22 = Tuple {v19, v20, v21} @3:7
+    v23 = v17[v22] @3:7
+    v24 = iter v17 @3:11
+    v25 = global values @4:16
+    v26 = call#3 @4:16
+    v27 = List {...v26} @4:1
+    call#0 Plain `values` callee=v0 recv=- args=[] -> v1 @1:16
+    call#1 Plain `values` callee=v8 recv=- args=[] -> v9 @2:15
+    call#2 Plain `values` callee=v16 recv=- args=[] -> v17 @3:18
+    call#3 Plain `values` callee=v25 recv=- args=[] -> v26 @4:16

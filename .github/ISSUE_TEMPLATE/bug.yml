@@ -1,0 +1,41 @@
+name: Crash or other bug
+description: A command fails, hangs, or does something the documentation does not say.
+labels: [bug]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command, and the operating system and terminal you ran it in.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+      description: Include the message HunterKai printed and its exit code.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Made-up example
+      description: If it depends on the scanned code, the fewest made-up lines that cause it.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of `hunterkai version` and of `node --version`. Remove your user name from paths if you like.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: public
+    attributes:
+      label: This issue is public
+      options:
+        - label: It contains no private code, no secrets and no code that someone else wrote.
+          required: true

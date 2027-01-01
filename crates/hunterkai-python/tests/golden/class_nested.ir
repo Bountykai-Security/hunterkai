@@ -1,0 +1,42 @@
+module class_nested (class_nested.py)
+  binding factory = Function { func: 1 }
+  binding Outer = Class { class: 1 }
+  class#0 class_nested.factory.Local bases=[0] methods=[3] in f1
+    field attr = Some((2, 0)) static=true
+  class#1 class_nested.Outer bases=[] methods=[6] in f0
+    field Meta = Some((4, 0)) static=true
+    field value = Some((4, 1)) static=true
+  class#2 class_nested.Outer.Meta bases=[] methods=[] in f4
+    field ordering = Some((5, 1)) static=true
+  f0 Module class_nested parent=None class=None
+    v0 = func f1 @1:1
+    v1 = class#1 @11:1
+  f1 Function class_nested.factory parent=Some(0) class=None
+    param base #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:13
+    v1 = class#0 @2:5
+    return v1
+  f2 ClassBody class_nested.factory.Local parent=Some(1) class=Some(0)
+    capture#0 base outer=Some((1, 0))
+    v0 = capture#0 @3:16
+    v1 = func f3 @5:9
+  f3 Method class_nested.factory.Local.method parent=Some(2) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    capture#0 base outer=Some((1, 0))
+    v0 = param#0 @5:20
+    v1 = capture#0 @6:20
+    keeps its receiver, calling []
+    return v1
+  f4 ClassBody class_nested.Outer parent=Some(0) class=Some(1)
+    v0 = class#2 @12:5
+    v1 = const Num("1") @15:13
+    v2 = func f6 @17:5
+  f5 ClassBody class_nested.Outer.Meta parent=Some(4) class=Some(2)
+    v0 = const Str("name") @13:21
+    v1 = List {v0} @13:20
+  f6 Method class_nested.Outer.get parent=Some(4) class=Some(1)
+    param self #0 Receiver v0 ann=- default=None
+    v0 = param#0 @17:13
+    v1 = global value @18:16
+    keeps its receiver, calling []
+    return v1

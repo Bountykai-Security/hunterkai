@@ -1,0 +1,178 @@
+# Angular: the current route a component reads and DomSanitizer's bypass methods. See core.yaml
+# for the conventions shared by every pack.
+#
+# ActivatedRoute (@angular/router) describes the route the browser is on: its query parameters,
+# path parameters, fragment and URL segments come from the URL, which whoever sent the link
+# chose. DomSanitizer (@angular/platform-browser) sanitises values bound into templates; its
+# bypassSecurityTrust* methods mark a value as trusted, so Angular inserts it unchanged.
+#
+# Services reach a component through a typed constructor parameter (`constructor(private route:
+# ActivatedRoute)`), which gives the value its type, or through inject(ActivatedRoute), whose
+# result the binder knows only as `@angular/core.inject()`. The rows for injected values match
+# by member name (`snapshot.queryParams`, `bypassSecurityTrustHtml`), names that only
+# ActivatedRoute and DomSanitizer carry among Angular's services, so they are heuristic.
+pack: js/angular
+family: js
+version: 1
+description: >-
+  Angular's ActivatedRoute (query and path parameters, fragment and URL of the current route,
+  as snapshots, observables and parameter maps) as a source, and DomSanitizer's
+  bypassSecurityTrust methods as sinks that switch Angular's template sanitising off.
+models: [angular]
+detect: ["@angular/core", "@angular/router", "@angular/platform-browser"]
+
+callbacks:
+  - id: js.angular.route-observables
+    paths:
+      - "@angular/router.ActivatedRoute.{queryParams,params,queryParamMap,paramMap,fragment,url}.subscribe"
+    callbacks: [0]
+    params:
+      - index: 0
+        source: user-input
+    note: >-
+      The observables of an ActivatedRoute emit the current query parameters, path parameters,
+      fragment or URL segments to the subscriber.
+
+sources:
+  - id: js.angular.route-snapshot
+    paths:
+      - "@angular/router.ActivatedRoute.snapshot.{queryParams,params,queryParamMap,paramMap,fragment,url}"
+      - "@angular/router.ActivatedRouteSnapshot.{queryParams,params,queryParamMap,paramMap,fragment,url}"
+    note: The query parameters, path parameters, fragment and URL segments of the current route.
+    tests:
+      must_flow: |
+        import { Component } from "@angular/core";
+        import { ActivatedRoute } from "@angular/router";
+        import { sink } from "hunterkai_test";
+        @Component({ selector: "app-search", template: "" })
+        export class SearchComponent {
+          constructor(private route: ActivatedRoute) {}
+          ngOnInit(): void {
+            sink(this.route.snapshot.queryParams.q);
+          }
+        }
+      must_not_flow: |
+        import { Component } from "@angular/core";
+        import { ActivatedRoute } from "@angular/router";
+        import { sink } from "hunterkai_test";
+        @Component({ selector: "app-search", template: "" })
+        export class SearchComponent {
+          constructor(private route: ActivatedRoute) {}
+          ngOnInit(): void {
+            sink(this.route.snapshot.title);
+          }
+        }
+
+  - id: js.angular.injected-route-snapshot
+    paths:
+      - "@angular/core.inject().snapshot.{queryParams,params,queryParamMap,paramMap,fragment,url}"
+    heuristic: true
+    note: >-
+      The query parameters, path parameters, fragment and URL segments of a route snapshot read
+      from a service obtained with inject(), which is ActivatedRoute when it has a snapshot of
+      this shape.
+    tests:
+      must_flow: |
+        import { Component, inject } from "@angular/core";
+        import { ActivatedRoute } from "@angular/router";
+        import { sink } from "hunterkai_test";
+        @Component({ selector: "app-search", template: "" })
+        export class SearchComponent {
+          private readonly route = inject(ActivatedRoute);
+          ngOnInit(): void {
+            sink(this.route.snapshot.queryParams.q);
+          }
+        }
+      must_not_flow: |
+        import { Component, inject } from "@angular/core";
+        import { ActivatedRoute } from "@angular/router";
+        import { sink } from "hunterkai_test";
+        @Component({ selector: "app-search", template: "" })
+        export class SearchComponent {
+          private readonly route = inject(ActivatedRoute);
+          ngOnInit(): void {
+            sink(this.route.snapshot.title);
+          }
+        }
+
+sinks:
+  - id: js.angular.bypass-security-trust
+    paths:
+      - "@angular/platform-browser.DomSanitizer.{bypassSecurityTrustHtml,bypassSecurityTrustScript,bypassSecurityTrustStyle,bypassSecurityTrustUrl,bypassSecurityTrustResourceUrl}"
+    class: xss-dom
+    args: [0]
+    position: html
+    note: >-
+      A value marked trusted is bound into the page without Angular's sanitising, so markup,
+      script or a javascript: URL in it runs in the page.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        import { Component } from "@angular/core";
+        import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
+        import { source } from "hunterkai_test";
+        @Component({ selector: "app-banner", template: "<div [innerHTML]=\"banner\"></div>" })
+        export class BannerComponent {
+          banner: SafeHtml = "";
+          constructor(private sanitizer: DomSanitizer) {}
+          show(): void {
+            this.banner = this.sanitizer.bypassSecurityTrustHtml("<b>" + source() + "</b>");
+          }
+        }
+      must_not_flow: |
+        import { Component } from "@angular/core";
+        import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
+        import { source } from "hunterkai_test";
+        @Component({ selector: "app-banner", template: "<div [innerHTML]=\"banner\"></div>" })
+        export class BannerComponent {
+          banner: SafeHtml = "";
+          label = "";
+          constructor(private sanitizer: DomSanitizer) {}
+          show(): void {
+            this.banner = this.sanitizer.bypassSecurityTrustHtml("<b>Welcome</b>");
+            this.label = source();
+          }
+        }
+
+  - id: js.angular.injected-bypass-security-trust
+    paths:
+      - "**.{bypassSecurityTrustHtml,bypassSecurityTrustScript,bypassSecurityTrustStyle,bypassSecurityTrustUrl,bypassSecurityTrustResourceUrl}"
+    class: xss-dom
+    args: [0]
+    position: html
+    unless:
+      - arg: receiver
+        path: "@angular/platform-browser.**"
+    heuristic: true
+    note: >-
+      The bypassSecurityTrust methods of a receiver whose type is not known, such as a service
+      obtained with inject(DomSanitizer): Angular's DomSanitizer is what carries these methods,
+      and the value is bound into the page without its sanitising. A receiver typed as
+      DomSanitizer is left to js.angular.bypass-security-trust.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        import { Component, inject } from "@angular/core";
+        import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
+        import { source } from "hunterkai_test";
+        @Component({ selector: "app-banner", template: "<div [innerHTML]=\"banner\"></div>" })
+        export class BannerComponent {
+          private readonly sanitizer = inject(DomSanitizer);
+          banner: SafeHtml = "";
+          show(): void {
+            this.banner = this.sanitizer.bypassSecurityTrustHtml(`<b>${source()}</b>`);
+          }
+        }
+      must_not_flow: |
+        import { Component, inject } from "@angular/core";
+        import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
+        import { source } from "hunterkai_test";
+        @Component({ selector: "app-banner", template: "<div [innerHTML]=\"banner\"></div>" })
+        export class BannerComponent {
+          private readonly sanitizer = inject(DomSanitizer);
+          banner: SafeHtml = "";
+          show(): void {
+            const count = Number(source());
+            this.banner = this.sanitizer.bypassSecurityTrustHtml(`<b>${count} results</b>`);
+          }
+        }

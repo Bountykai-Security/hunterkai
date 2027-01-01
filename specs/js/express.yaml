@@ -1,0 +1,514 @@
+# Express: application and router types, handler typing, request sources and response sinks.
+pack: js/express
+family: js
+version: 1
+description: >-
+  Express 4 and 5: express() and Router() types, route and middleware callbacks that type
+  (req, res), request data as sources, redirect, file, HTML and view-rendering sinks on the
+  response, and the render callback, which receives only the view engine's output.
+models: [express]
+detect: [express]
+
+types:
+  - id: js.express.application
+    paths: ["express()", "express.default()"]
+    type: express.Application
+
+  - id: js.express.router
+    paths: ["express.Router()", "express.default.Router()"]
+    type: express.Router
+
+  - id: js.express.route
+    paths: ["express.{Application,Router}.route()"]
+    type: express.Route
+
+  - id: js.express.application-chain
+    paths: ["express.Application.{get(),post(),put(),delete(),patch(),all(),options(),head(),use(),param(),set(),enable(),disable(),engine()}"]
+    type: express.Application
+
+  - id: js.express.router-chain
+    paths: ["express.Router.{get(),post(),put(),delete(),patch(),all(),options(),head(),use(),param()}"]
+    type: express.Router
+
+  - id: js.express.route-chain
+    paths: ["express.Route.{get(),post(),put(),delete(),patch(),all(),options(),head()}"]
+    type: express.Route
+
+  - id: js.express.response-chain
+    paths: ["express.Response.{status(),set(),header(),type(),contentType(),cookie(),clearCookie(),append(),vary(),links(),location(),attachment()}"]
+    type: express.Response
+
+callbacks:
+  - id: js.express.route-handlers
+    paths: ["express.{Application,Router}.{get,post,put,delete,patch,all,options,head}"]
+    callbacks_from: 1
+    route_arg: 0
+    params:
+      - index: 0
+        type: express.Request
+      - index: 1
+        type: express.Response
+    note: app.get(path, ...handlers); arrays of handlers count as well.
+
+  - id: js.express.middleware
+    paths: ["express.{Application,Router}.use"]
+    callbacks_from: 0
+    route_arg: 0
+    params:
+      - index: 0
+        type: express.Request
+      - index: 1
+        type: express.Response
+    note: >-
+      app.use([path], ...middleware): the path is optional, so callbacks may start at the first
+      argument; a string or regular expression there is the route, not a callback. Error
+      middleware (err, req, res, next) differs only by its arity, which this rule does not model.
+
+  - id: js.express.route-chain-handlers
+    paths: ["express.Route.{get,post,put,delete,patch,all,options,head}"]
+    callbacks_from: 0
+    params:
+      - index: 0
+        type: express.Request
+      - index: 1
+        type: express.Response
+    note: app.route(path).get(...handlers); the path was given to route().
+
+  - id: js.express.param-handlers
+    paths: ["express.{Application,Router}.param"]
+    callbacks: [1]
+    params:
+      - index: 0
+        type: express.Request
+      - index: 1
+        type: express.Response
+      - index: 3
+        source: user-input
+        text: true
+    note: app.param(name, (req, res, next, value) => ...); value is the route parameter.
+
+  - id: js.express.render-callback
+    paths: ["express.{Response,Application}.render"]
+    callbacks: [1, 2]
+    params: []
+    note: >-
+      res.render(view, [locals], [callback]) and app.render(view, [locals], callback) call
+      callback(err, html) with the HTML the view engine rendered from the view and its locals;
+      with a callback, Express sends nothing itself. Template files are not analysed in this
+      version, so what reaches html is not followed, and the locals are not the callback's
+      arguments.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/receipt", (req, res) => {
+          res.render("receipt", { total: 42 }, (err, html) => {
+            res.send(html + source());
+          });
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.post("/receipt", (req, res) => {
+          res.render("receipt", { note: source() }, (err, html) => {
+            res.send(html.slice(0, 200));
+          });
+        });
+
+sources:
+  - id: js.express.request-data
+    paths: ["express.Request.{query,body,cookies,signedCookies,files,file}"]
+    note: >-
+      Parsed request data. Query and body values can be objects or arrays as well as strings,
+      because the query-string and JSON parsers build nested values.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.post("/preview", (req, res) => {
+          sink(req.body.template);
+          res.end();
+        });
+        app.listen(3000);
+      must_not_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.post("/preview", (req, res) => {
+          const scheme = req.secure ? "https" : "http";
+          sink(scheme);
+          res.end();
+        });
+        app.listen(3000);
+
+  - id: js.express.route-params
+    paths: ["express.Request.params"]
+    texts: ["express.Request.params"]
+    note: >-
+      Route parameters: the named URL segments of the matched path. Express decodes each one into
+      a string, so a parameter can never be an object or array, and it cannot carry the query
+      operators of NoSQL operator injection ({"$ne": null}).
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.get("/reports/:name", (req, res) => {
+          sink(req.params.name);
+          res.end();
+        });
+        app.listen(3000);
+      must_not_flow: |
+        const express = require("express");
+        const { MongoClient } = require("mongodb");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        const client = new MongoClient("mongodb://localhost:27017");
+        app.get("/users/:name", async (req, res) => {
+          const users = client.db("app").collection("users");
+          sink(req.method);
+          res.json(await users.findOne({ name: req.params.name }));
+        });
+        app.listen(3000);
+
+  - id: js.express.request-headers
+    paths: ["express.Request.{headers,rawHeaders,get(),header(),hostname,ip,ips,subdomains}"]
+    texts: ["express.Request.{rawHeaders,get(),header(),hostname,ip,ips,subdomains}"]
+    named_texts: [express.Request.headers]
+    except_classes: [open-redirect]
+    note: >-
+      Request headers and values derived from them (Host, X-Forwarded-For). They choose no open
+      redirect: a page of another site cannot make a visitor's browser send a header, the
+      Referer names the page the visitor came from, and Host is the site already asked.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const router = express.Router();
+        router.get("/hook", (req, res) => {
+          sink(req.get("X-Callback"));
+          res.sendStatus(204);
+        });
+        module.exports = router;
+      must_not_flow:
+        - |
+          const express = require("express");
+          const { sink } = require("hunterkai_test");
+          const router = express.Router();
+          router.get("/hook", (req, res) => {
+            sink(req.baseUrl);
+            res.sendStatus(204);
+          });
+          module.exports = router;
+        - |
+          const express = require("express");
+          const router = express.Router();
+          router.post("/preferences", (req, res) => {
+            res.redirect(req.get("Referer") || "/preferences");
+          });
+          module.exports = router;
+
+  - id: js.express.request-url
+    paths: ["express.Request.{path,originalUrl,url}"]
+    texts: ["express.Request.{path,originalUrl,url}"]
+    note: The request path and query string as sent by the client.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.use((req, res, next) => {
+          sink(req.originalUrl);
+          next();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.use((req, res, next) => {
+          sink(req.httpVersion);
+          next();
+        });
+
+  - id: js.express.request-param
+    paths: ["express.Request.param()"]
+    note: The deprecated req.param(name) reads route parameters, the body and the query.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.get("/users/:id", (req, res) => {
+          sink(req.param("id"));
+          res.end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.get("/users/:id", (req, res) => {
+          sink(req.app.get("view engine"));
+          res.end();
+        });
+
+param_sources:
+  - id: js.express.param-request
+    names: [req, request]
+    fields: [query, body, params, cookies]
+    # Query, body and cookie values can be objects (see js.express.request-data).
+    texts: [params]
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        function updateProfile(req, res) {
+          sink(req.body.bio);
+          res.end();
+        }
+        module.exports = { updateProfile };
+      must_not_flow: |
+        const { sink } = require("hunterkai_test");
+        function updateProfile(req, res) {
+          sink(req.user.displayName);
+          res.end();
+        }
+        module.exports = { updateProfile };
+
+  - id: js.express.param-request-headers
+    names: [req, request]
+    fields: [headers]
+    named_texts: [headers]
+    except_classes: [open-redirect]
+    tests:
+      must_flow: |
+        const { sink } = require("hunterkai_test");
+        function updateProfile(req, res) {
+          sink(req.headers["x-bio"]);
+          res.end();
+        }
+        module.exports = { updateProfile };
+      must_not_flow: |
+        function updateProfile(req, res) {
+          res.redirect(req.headers.referer);
+        }
+        module.exports = { updateProfile };
+
+served_roots:
+  - id: js.express.static
+    calls: ["express.static", "express.default.static", serve-static, serve-static.default]
+    arg: 0
+    note: >-
+      express.static(root) (serve-static) serves every file under root, with a content type
+      chosen from the file's extension.
+
+sinks:
+  - id: js.express.redirect
+    paths: [express.Response.redirect]
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    when:
+      - arg: 1
+        absent: true
+    note: res.redirect(url).
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/out", (req, res) => {
+          res.redirect(source());
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/out", (req, res) => {
+          res.redirect("/articles/" + encodeURIComponent(source()));
+        });
+
+  - id: js.express.redirect-with-status
+    paths: [express.Response.redirect]
+    class: open-redirect
+    args: [1]
+    position: redirect-host
+    when:
+      - arg: 1
+        absent: false
+    note: res.redirect(status, url).
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/out", (req, res) => {
+          res.redirect(302, source());
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/out", (req, res) => {
+          res.redirect(301, "/home?ref=" + encodeURIComponent(source()));
+        });
+
+  - id: js.express.location
+    paths: [express.Response.location]
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    note: res.location(url) sets the Location header that a 3xx response follows.
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.post("/login", (req, res) => {
+          res.location(source()).status(303).end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.post("/login", (req, res) => {
+          const user = encodeURIComponent(source());
+          res.location("/welcome?user=" + user).status(303).end();
+        });
+
+  - id: js.express.location-header
+    paths: ["express.Response.{setHeader,set,header,append}"]
+    class: open-redirect
+    args: [1]
+    position: redirect-host
+    when:
+      - arg: 0
+        equals: Location
+        ignore_case: true
+    note: Setting the Location header by name does what res.location(url) does.
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/continue", (req, res) => {
+          res.setHeader("Location", source());
+          res.status(302).end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/continue", (req, res) => {
+          res.set("Location", "/orders?next=" + encodeURIComponent(source()));
+          res.status(302).end();
+        });
+
+  - id: js.express.send-file
+    paths: ["express.Response.{sendFile,download}"]
+    class: path-traversal
+    args: [0]
+    position: file-path
+    unless:
+      - arg: 1
+        field: root
+        absent: false
+      - arg: 2
+        field: root
+        absent: false
+    note: >-
+      With the root option, Express refuses paths that climb out of the root, so only calls
+      without it are sinks. A path joined before the call gets no such check: path.join has
+      already resolved any `..`.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const express = require("express");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/files", (req, res) => {
+          res.sendFile(path.join(__dirname, "public", source()));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/files", (req, res) => {
+          res.sendFile(source(), { root: path.join(__dirname, "public") });
+        });
+
+  - id: js.express.send-html
+    paths: ["express.Response.{send,write,end}"]
+    class: xss-reflected
+    args: [0]
+    position: html
+    note: A string body goes out as text/html unless another content type was set first.
+    fix_note: xss-escape-output
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/search", (req, res) => {
+          res.status(200).send("<h1>Results for " + source() + "</h1>");
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/search", (req, res) => {
+          res.status(200).json({ query: source() });
+        });
+
+  - id: js.express.render-view
+    paths: ["express.{Response,Application}.render"]
+    class: path-traversal
+    args: [0]
+    position: file-path
+    note: A tainted view name chooses which template file is loaded and run.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/page", (req, res) => {
+          res.render("themes/" + source());
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.get("/page", (req, res) => {
+          res.render("profile", { name: source() });
+        });
+
+# Route inventory (Express's routing and middleware documentation): app.METHOD and
+# router.METHOD register handlers, the callbacks before the last one running first as
+# middleware; app.route(path) names the path for a chain of METHOD calls; use() mounts a
+# router or a sub-application under a prefix, and a middleware function passed to use() runs
+# before every route registered after it on the same application or router.
+routes:
+  - id: js.express.route-registration
+    paths: ["express.{Application,Router}.{get,post,put,delete,patch,options,head,all}"]
+    path_arg: 0
+    method_from_name: true
+    handler_from: 1
+  - id: js.express.route-chain-registration
+    paths: ["express.Route.{get,post,put,delete,patch,options,head,all}"]
+    receiver_path_arg: 0
+    method_from_name: true
+    handler_from: 0
+
+route_mounts:
+  - id: js.express.use
+    paths: ["express.{Application,Router}.use"]
+    mounted_from: 0
+    note: use([path], ...middleware or routers)

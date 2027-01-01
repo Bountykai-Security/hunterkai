@@ -1,0 +1,84 @@
+module express_inline (express_inline.js)
+  import#0 Require local=express module=express member=- in f0
+  binding express = Import { import: 0 }
+  binding app = Value { value: 1 }
+  f0 Module express_inline parent=None class=None
+    v0 = import#0 @3:17
+    v1 = call#0 @4:13
+    v2 = v1.use @5:1
+    v3 = v0.json @5:9
+    v4 = call#1 @5:9
+    v5 = call#2 @5:1
+    v6 = v1.get @6:1
+    v7 = const Str("/search") @6:9
+    v8 = func f1 @6:20
+    v9 = call#3 @6:1
+    v10 = v1.post @9:1
+    v11 = const Str("/users") @9:10
+    v12 = global authenticate @9:20
+    v13 = func f2 @9:34
+    v14 = call#4 @9:1
+    v15 = v1.get @13:1
+    v16 = const Str("/second") @13:9
+    v17 = func f3 @13:20
+    v18 = call#5 @13:1
+    v19 = v1.listen @14:1
+    v20 = const Num("3000") @14:12
+    v21 = func f4 @14:18
+    v22 = call#6 @14:1
+    call#0 Plain `express` callee=v0 recv=- args=[] -> v1 @4:13
+    call#1 Plain `express.json` callee=v3 recv=v0 args=[] -> v4 @5:9
+    call#2 Plain `app.use` callee=v2 recv=v1 args=[v4] -> v5 @5:1
+    call#3 Plain `app.get` callee=v6 recv=v1 args=[v7, v8] -> v9 @6:1
+    call#4 Plain `app.post` callee=v10 recv=v1 args=[v11, v12, v13] -> v14 @9:1
+    call#5 Plain `app.get` callee=v15 recv=v1 args=[v16, v17] -> v18 @13:1
+    call#6 Plain `app.listen` callee=v19 recv=v1 args=[v20, v21] -> v22 @14:1
+  f1 Arrow express_inline:app.get parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    v0 = param#0 @6:21
+    v1 = param#1 @6:26
+    v2 = v1.send @7:3
+    v3 = const Str("<p>") @7:12
+    v4 = v0.query @7:20
+    v5 = v4.q @7:20
+    v6 = const Str("</p>") @7:34
+    v7 = concat ["<p>", v5, "</p>"] @7:12
+    v8 = call#0 @7:3
+    call#0 Plain `res.send` callee=v2 recv=v1 args=[v7] -> v8 @7:3
+  f2 Function express_inline:app.post parent=Some(0) class=None async
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    param next #2 Positional v2 ann=- default=None
+    v0 = param#0 @9:50
+    v1 = param#1 @9:55
+    v2 = param#2 @9:60
+    v3 = global User @10:22
+    v4 = v3.create @10:22
+    v5 = v0.body @10:34
+    v6 = call#0 @10:22
+    v7 = await v6 @10:16
+    v8 = v1.status @11:3
+    v9 = const Num("201") @11:14
+    v10 = call#1 @11:3
+    v11 = v10.json @11:3
+    v12 = call#2 @11:3
+    call#0 Plain `User.create` callee=v4 recv=v3 args=[v5] -> v6 @10:22
+    call#1 Plain `res.status` callee=v8 recv=v1 args=[v9] -> v10 @11:3
+    call#2 Plain `res.status(201).json` callee=v11 recv=v10 args=[v7] -> v12 @11:3
+  f3 Arrow express_inline:app.get#1 parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    v0 = param#0 @13:21
+    v1 = param#1 @13:26
+    v2 = v1.end @13:34
+    v3 = call#0 @13:34
+    call#0 Plain `res.end` callee=v2 recv=v1 args=[] -> v3 @13:34
+    return v3
+  f4 Arrow express_inline:app.listen parent=Some(0) class=None
+    v0 = global console @14:24
+    v1 = v0.log @14:24
+    v2 = const Str("up") @14:36
+    v3 = call#0 @14:24
+    call#0 Plain `console.log` callee=v1 recv=v0 args=[v2] -> v3 @14:24
+    return v3

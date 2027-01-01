@@ -1,0 +1,14 @@
+{
+  "door": {
+    "heading": "천문대가 열려 있습니다",
+    "passphrase": "천문대출입암호",
+    "unlock": "돔 열기",
+    "close": "돔 닫기"
+  },
+  "pictures": {
+    "heading": "밤하늘 사진",
+    "archiveAccessKey": "사진보관함열쇠",
+    "send": "사진 보내기"
+  },
+  "starMapApiKey": "example-0123456789abcdef"
+}

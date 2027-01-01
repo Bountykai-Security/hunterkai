@@ -1,0 +1,14 @@
+/target
+**/node_modules
+/packages/*/dist
+/packages/*/test-build
+# copied from rules/fix-notes by the package build
+/packages/*/fix-notes
+/packages/*/*.tgz
+*.log
+.DS_Store
+Thumbs.db
+# local-only files
+.hunterkai-local/
+/hunterkai-out/
+/scan-out/

@@ -1,0 +1,1216 @@
+# Weak cryptography in JavaScript and TypeScript: weak hashes, weak ciphers and modes, ciphers
+# without an IV, static IVs, and Math.random() used for values that must be unpredictable.
+version: 1
+family: js
+description: Weak cryptography in JavaScript and TypeScript code.
+
+regexes:
+  # Source text of an all-zero (or all-ASCII-zero) IV or nonce.
+  js-zero-iv: '^(Buffer\.alloc\(\s*\d+\s*(,\s*0\s*)?\)|Buffer\.alloc\(\s*\d+\s*,\s*["''`]\\?0["''`]\s*\)|Buffer\.from\(\s*["''`]0{16,}["''`]\s*,\s*["''`]hex["''`]\s*\)|Buffer\.from\(\s*\[\s*0(\s*,\s*0)+\s*,?\s*\]\s*\)|new\s+(Uint8Array|Buffer)\(\s*\d+\s*\)|["''`](\\x00|\\0|\\u0000){8,}["''`]|["''`]0{16,}["''`])$'
+  # Cipher names (Node crypto / OpenSSL) for weak algorithms or ECB mode.
+  js-weak-cipher-name: '(?i)^(des|des-.*|des3|3des|des-ede.*|desx.*|rc4.*|rc2.*|bf|bf-.*|blowfish.*|cast.*|idea.*|seed.*|.*-ecb)$'
+
+rules:
+  - id: js.weak-hash
+    held_for_review: true
+    class: weak-crypto
+    title: Weak hash function (MD5 or SHA-1)
+    message: >-
+      MD5 and SHA-1 are broken for collision resistance and far too fast for passwords. Where
+      this digest protects passwords, tokens, signatures or integrity against tampering, use
+      SHA-256 or stronger, or a password hash such as Argon2, scrypt or bcrypt.
+    fix_note: crypto-strong-hash
+    filters:
+      - crypto.createHash with a literal md5, md4 or sha1 algorithm (resolved through require or
+        import, or the crypto global); crypto-js MD5 and SHA1; the md5, js-md5, blueimp-md5,
+        sha1 and js-sha1 packages; WebCrypto digest with SHA-1.
+      - Skipped when the digest is bound to, or computed in a function named like, a checksum,
+        cache key, ETag, content address, Gravatar hash or WebSocket accept key.
+      - Skipped when the digest is cut to a prefix (`.digest("hex").slice(0, 8)`), which makes
+        it a short identifier that no security control could rely on. The cut may come after
+        byte and hex conversions (`Array.from(new Uint8Array(d))`, `.map`, `.join`) and through
+        locals of the same function, but then every use of the digest must be cut.
+      - Skipped when every hashed input (the call's arguments and those of `update` calls on the
+        hash object) is a constant, or is a value named only iv, nonce or salt read on its own,
+        since the digest then protects nothing. A constant string must be too short or too plain
+        to be a chosen secret, or read as a label (`archive-format-2`), so a passphrase hashed
+        into a key is still reported. The digest must be taken by `digest()` (or crypto-js
+        `toString()`) in the same expression or through a `const`, `let` or `var` of the same
+        function whose every use adds input or takes the digest. Any other method on the hash
+        object, such as the stream methods `write` and `end`, may feed it, so the hash is then
+        reported.
+      - Reported only where a security use of the digest is seen, which takes a hashed input named
+        like a credential (a variable, a member or a key such as `form.get("password")`, directly
+        or through up to four bindings of the locals it reads), a destination named like a
+        security value (the local, property or key the digest is stored under, also a key given
+        to a call as the string before it or written in the text right before it, such as
+        `&sign=`; the function that computes it, takes it or returns it), a constant-time
+        comparison (`timingSafeEqual`), an `===`, `!==`, `==`, `!=` or `in` test against a value
+        named like a credential or security value (`hash !== user.password`; a test against any
+        other value does not count), or a key argument of a cipher, HMAC, token-signing or
+        key-derivation call. The digest is followed through locals (also ones declared first and
+        assigned later, in the function or a closure of it), through the elements of a loop,
+        through calls that take it, into a function written as an argument of one of its own
+        methods (`bytes.forEach((b) => { hex += ... })`), out of a function written as an argument
+        of `map` or `flatMap` into the result, and out of a function of a module or a method of a
+        class to its calls in the same file (three levels, 64 call sites).
+      - The application's own secret (`APP_SECRET`) among the inputs, or the name of the function
+        around the call, does not count where every use of the digest is seen to be a key of a
+        counter or a cache (`rateLimiter.consume(digest)`, `` cache.get(`ip-${digest}`) ``).
+      - Kept whenever the digest may reach code the check cannot see, when it is bound at module
+        level, assigned to a name that may live outside the function, or returned from a function
+        that is defined in a classic script or as a property of an object, never called in the
+        file or referred to there other than by a call, from a method that is decorated or of a
+        class with a base class, or from an exported function or a method whose name stands in
+        any other source, template or configuration file outside the test scope. A function that
+        gives one of its own parameters to such a function as it is
+        (`return digestText(value) === stored`) counts like it, unless the digest goes only into
+        a path, an address or the key of a counter or a cache. A check that hits its work bound
+        keeps the match and writes a capped row.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "crypto.createHash" }
+              - arg: { pos: 0, value: { string: '(?i)^(md5|md4|md2|sha1|sha-1|rsa-md5|rsa-sha1)$' } }
+          - path:
+              capture: callee
+              imported: true
+              is:
+                - "crypto-js.{MD5,SHA1}"
+                - "crypto-js/md5"
+                - "crypto-js/sha1"
+                - "{md5,js-md5,blueimp-md5,sha1,js-sha1}"
+          - all:
+              - path: { capture: callee, is: ["crypto.subtle.digest", "crypto.webcrypto.subtle.digest", "{window,self,globalThis}.crypto.subtle.digest"] }
+              - arg: { pos: 0, value: { string: '(?i)^sha-?1$' } }
+    unless:
+      - context: { matches: "@non-security-digest-name" }
+      - scope: { kind: function, matches: "@non-security-digest-name" }
+      - truncated:
+          methods: [slice, substring, substr]
+          conversions: ["Uint8Array", "Uint8Array.from", "Array.from", "Buffer.from", "buffer.Buffer.from"]
+      # Node hash objects take the digest with `digest()`; crypto-js digests are WordArrays
+      # whose `toString()` gives the encoded digest.
+      - hashed:
+          constant: true
+          updates: [update, copy]
+          digests: [digest, toString]
+          labels: { matches: "@constant-label", not_matches: "@secret-word" }
+      - hashed:
+          matches: "@non-secret-derivation-name"
+          updates: [update, copy]
+          digests: [digest, toString]
+          labels: { matches: "@constant-label", not_matches: "@secret-word" }
+    requires:
+      - security_use:
+          inputs: "@credential-input-words"
+          destinations: "@security-destination-words"
+          compares: "@constant-time-compare-calls"
+          keys: "@key-argument-calls"
+          conversions:
+            - "{Uint8Array,String,Map,Set}"
+            - "{Uint8Array,Array,Buffer}.from"
+            - "buffer.Buffer.from"
+            - "Array.prototype.map.call"
+            - "Promise.{all,allSettled,resolve}"
+            - "Object.fromEntries"
+          maps: [map, flatMap]
+          joins: "@path-joining-calls"
+          own_secrets: "@own-secret-name"
+          counters: "@counter-or-cache-words"
+    tests:
+      must_match:
+        - |
+          const crypto = require("crypto");
+          const passwordHash = crypto.createHash("md5").update(password).digest("hex");
+        - |
+          import { createHash } from "node:crypto";
+          export function sign(data, key) {
+            return createHash("sha1").update(key + data).digest("hex");
+          }
+        - |
+          const CryptoJS = require("crypto-js");
+          const hashed = CryptoJS.MD5(password).toString();
+        - |
+          import md5 from "md5";
+          const token = md5(email + Date.now());
+        - |
+          const crypto = require("crypto");
+          const salted = crypto.createHash("md5").update(salt + password).digest("hex");
+        - |
+          export async function visitorSum(passcode) {
+            const sum = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(passcode));
+            return Array.from(new Uint8Array(sum)).map((cell) => cell.toString(16).padStart(2, "0")).join("");
+          }
+        - |
+          const crypto = require("crypto");
+          function keyed(salt, secret) {
+            const h = crypto.createHash("md5").update(salt);
+            return h.update(secret).digest("hex");
+          }
+        - |
+          const crypto = require("crypto");
+          function hashPassword(password, salt) {
+            const passwordWithSalt = password + salt;
+            return crypto.createHash("md5").update(passwordWithSalt).digest("hex");
+          }
+        - |
+          const crypto = require("crypto");
+          function lighthouseCipher(iv) {
+            const key = crypto.createHash("md5").update("Gr4nite&Gulls-7lamps").digest();
+            return crypto.createCipheriv("aes-128-cbc", key, iv);
+          }
+        - |
+          const crypto = require("crypto");
+          function streamDigest(password) {
+            const h = crypto.createHash("md5");
+            h.write(password);
+            h.end();
+            return h.read().toString("hex");
+          }
+        - |
+          const crypto = require("crypto");
+          function streamDigestEnd(password) {
+            const h = crypto.createHash("md5");
+            h.end(password);
+            return h.read();
+          }
+        - |
+          const crypto = require("crypto");
+          let lastDigest;
+          function fingerprint(pw) {
+            lastDigest = crypto.createHash("md5").update(pw).digest("hex");
+            return lastDigest.slice(0, 8);
+          }
+          function matches(stored) {
+            return lastDigest === stored;
+          }
+        - |
+          const crypto = require("crypto");
+          let short;
+          function remember(password) {
+            const full = short = crypto.createHash("md5").update(password).digest("hex");
+            log(short.slice(0, 8));
+            return full;
+          }
+        # A helper of plain text whose one caller hashes a passcode and compares in constant time.
+        - |
+          const crypto = require("crypto");
+          async function sumOfWords(words) {
+            return crypto.createHash("sha1").update(words).digest("hex");
+          }
+          async function ferryPasscodeFits(passcode, kept) {
+            const sum = await sumOfWords(passcode);
+            return crypto.timingSafeEqual(Buffer.from(sum), Buffer.from(kept));
+          }
+          module.exports = { ferryPasscodeFits };
+        - |
+          const crypto = require("crypto");
+          function sameRecord(record, expected) {
+            const digest = crypto.createHash("sha1").update(record.body).digest();
+            return crypto.timingSafeEqual(digest, expected);
+          }
+          module.exports = { sameRecord };
+        - |
+          const crypto = require("crypto");
+          function saveRecord(record, body) {
+            record.signature = crypto.createHash("md5").update(body).digest("hex");
+          }
+          module.exports = { saveRecord };
+        # A helper of a classic script: any other script may call it.
+        - |
+          async function sumOfWords(words) {
+            const sum = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(words));
+            return Array.from(new Uint8Array(sum)).map((cell) => cell.toString(16).padStart(2, "0")).join("");
+          }
+        # The hashed input reads a password two bindings back.
+        - |
+          const crypto = require("crypto");
+          function remember(form, store) {
+            const entered = form.password;
+            const trimmed = entered.trim();
+            const digest = crypto.createHash("md5").update(trimmed).digest("hex");
+            store.put(form.user, digest);
+          }
+          module.exports = { remember };
+        # The digest is stored under a key named like a session token.
+        - |
+          const crypto = require("crypto");
+          function issue(db, user, nonce) {
+            const digest = crypto.createHash("sha1").update(user.id + nonce).digest("hex");
+            db.insert({ owner: user.id, sessionToken: digest });
+          }
+          module.exports = { issue };
+        # The digest keys an HMAC.
+        - |
+          const crypto = require("crypto");
+          function stamp(material, body) {
+            const derived = crypto.createHash("md5").update(material).digest();
+            return crypto.createHmac("sha256", derived).update(body).digest("hex");
+          }
+          module.exports = { stamp };
+        # Two helper levels up, a caller hashes a password.
+        - |
+          const crypto = require("crypto");
+          function hexOf(text) {
+            return crypto.createHash("sha1").update(text).digest("hex");
+          }
+          function fingerprintOf(value) {
+            return hexOf(value);
+          }
+          function rememberLogin(user, password) {
+            user.check = fingerprintOf(password);
+          }
+          module.exports = { rememberLogin };
+        # A helper never called in its module: whoever calls it is not seen.
+        - |
+          const crypto = require("crypto");
+          function digestOf(text) {
+            return crypto.createHash("md5").update(text).digest("hex");
+          }
+          module.exports = {};
+        # A helper exported by name: other modules may call it.
+        - |
+          const crypto = require("crypto");
+          function digestOf(text) {
+            return crypto.createHash("md5").update(text).digest("hex");
+          }
+          function label(item) {
+            return `${item.name}-${digestOf(item.name)}`;
+          }
+          module.exports = { digestOf, label };
+        # What a wrapper of the digest function is given: a password, through one more function.
+        - |
+          import crypto from "crypto";
+          export function digestOf(text) {
+            return crypto.createHash("md5").update(text).digest("hex");
+          }
+          export const sameEntry = (entered, stored) => digestOf(entered) === stored;
+          export const matches = ({ entered }, member) => sameEntry(entered.trim(), member.entry);
+          export const signIn = (form, member) => matches({ entered: form.password }, member);
+        - |
+          import crypto from "crypto";
+          export class Members {
+            digestOf(text) { return crypto.createHash("md5").update(text).digest("hex"); }
+            remember(member, codes) { member.entries = codes.map((code) => this.digestOf(code)); }
+            register(member, form) { this.remember(member, form.getAll("password")); }
+          }
+        # Nobody sees what a wrapper is given that something else calls.
+        - |
+          import crypto from "crypto";
+          import { entries } from "./entries";
+          export function digestOf(text) {
+            return crypto.createHash("md5").update(text).digest("hex");
+          }
+          entries.on("change", (member, entered) => { member.entry = digestOf(entered); });
+        # One call in the file names a picture, another compares a password.
+        - |
+          import crypto from "crypto";
+          export function digestOf(text) {
+            return crypto.createHash("md5").update(text).digest("hex");
+          }
+          export async function forget(files, label) {
+            await files.delete(`badges/${digestOf(label)}.png`);
+          }
+          export const samePerson = (user, entered) => user.password === digestOf(entered);
+        # Each importing file gives a default export a name of its own.
+        - |
+          import crypto from "crypto";
+          export default function digestOf(text) {
+            return crypto.createHash("md5").update(text).digest("hex");
+          }
+          export async function forget(files, label) {
+            await files.delete(`badges/${digestOf(label)}.png`);
+          }
+        # A library's class may call the methods of a class made from it.
+        - |
+          import crypto from "crypto";
+          import { Store } from "file-stores";
+          export class Pictures extends Store {
+            digestOf(text) { return crypto.createHash("sha1").update(text).digest("hex"); }
+            async forget(name) { await this.files.delete(`pictures/${this.digestOf(name)}`); }
+          }
+        # A decorator hands the method to a framework, which calls it.
+        - |
+          import crypto from "crypto";
+          import { Get } from "@nestjs/common";
+          export class Pictures {
+            @Get("digest")
+            digestOf(text) { return crypto.createHash("sha1").update(text).digest("hex"); }
+            async forget(name) { await this.files.delete(`pictures/${this.digestOf(name)}`); }
+          }
+        # Handed on without a call, to code that calls it.
+        - |
+          import crypto from "crypto";
+          export class Pictures {
+            digestOf(text) { return crypto.createHash("sha1").update(text).digest("hex"); }
+            async forget(name) { await this.files.delete(`pictures/${this.digestOf(name)}`); }
+            register(store) {
+              const { digestOf: nameOf } = this;
+              store.onName(nameOf);
+            }
+          }
+        # A password read from a `pass` field, its digest compared with the stored password.
+        - |
+          const crypto = require("crypto");
+          function signIn(req, res, user) {
+            const hash = crypto.createHash("md5").update(req.body.pass).digest("hex");
+            if (hash !== user.password) {
+              return res.status(401).end();
+            }
+            res.status(204).end();
+          }
+          module.exports = { signIn };
+        - |
+          const crypto = require("crypto");
+          function matches(entered, account) {
+            const hash = crypto.createHash("sha1").update(entered).digest("hex");
+            return account.passwordHash === hash;
+          }
+          module.exports = { matches };
+        # The digest salted with the application's secret opens a link: the request brings it back.
+        - |
+          const crypto = require("crypto");
+          module.exports.leaveCrew = async function (crew, sailor, given) {
+            const knot = crypto.createHash("sha1").update(`${process.env.APP_SECRET}/${sailor}`).digest("hex");
+            if (given !== knot) return;
+            await crew.strikeOff(sailor);
+          };
+        # It counts requests, and is sent out as well.
+        - |
+          const crypto = require("crypto");
+          module.exports.callCrew = async function (cache, pigeon, sailor) {
+            const knot = crypto.createHash("sha1").update(`${process.env.APP_SECRET}/${sailor}`).digest("hex");
+            await pigeon.send(sailor, { come: "/crew/" + knot });
+            await cache.incr("calls-" + knot);
+          };
+        # It counts requests, and a method of it compares it with what the request brings.
+        - |
+          const crypto = require("crypto");
+          module.exports.boardShip = async function (cache, sailor, given) {
+            const knot = crypto.createHash("sha1").update(`${process.env.APP_SECRET}/${sailor}`).digest();
+            await cache.incr(knot);
+            if (knot.equals(given)) lowerThePlank(sailor);
+          };
+        # The same where the comparison chooses between two values.
+        - |
+          const crypto = require("crypto");
+          module.exports.plankFor = async function (cache, sailor, given) {
+            const knot = crypto.createHash("sha1").update(`${process.env.APP_SECRET}/${sailor}`).digest();
+            await cache.incr(knot);
+            const plank = knot.equals(given) ? "down" : "up";
+            return { sailor, plank };
+          };
+        # It names a stored file, so that nobody can guess the public address of another one.
+        - |
+          const crypto = require("crypto");
+          const { bucket } = require("./storage");
+          module.exports.publish = async function (report) {
+            const digest = crypto.createHash("md5").update(process.env.APP_SECRET + report.id).digest("hex");
+            await bucket.file(digest).save(report.text);
+          };
+        # The function that computes the digest says what it is for.
+        - |
+          const crypto = require("crypto");
+          module.exports.authenticate = async function (accounts, name, entered) {
+            const digest = crypto.createHash("md5").update(entered).digest("hex");
+            const account = await accounts.find(name);
+            if (account.digest !== digest) {
+              throw new Error("denied");
+            }
+          };
+        # The request names the digest its signature; the cookie holds a session.
+        - |
+          const crypto = require("crypto");
+          module.exports.notify = async function (client, query) {
+            const digest = crypto.createHash("md5").update(query).digest("hex");
+            await client.get("/notify?" + query + "&sign=" + digest);
+          };
+        - |
+          const crypto = require("crypto");
+          module.exports.open = function (res, visitor) {
+            const value = crypto.createHash("md5").update(visitor.id + Date.now()).digest("hex");
+            res.cookie("sid", value);
+          };
+        # A password read by its key, also through a local; a header that carries a signature.
+        - |
+          const crypto = require("crypto");
+          module.exports.findUser = async function (form, db) {
+            const entered = form.get("password");
+            const digest = crypto.createHash("md5").update(entered).digest("hex");
+            await db.touch({ name: form.get("user"), digest });
+          };
+        - |
+          import md5 from "md5";
+          export function submit(client) {
+            client.logIn($("#login").val(), md5($("#password").val()));
+          }
+        - |
+          const crypto = require("crypto");
+          module.exports.check = async function (entered, user) {
+            const digest = crypto.createHash("sha1").update(entered).digest("hex");
+            if (user.get("password") !== digest) {
+              throw new Error("wrong password");
+            }
+          };
+        - |
+          const crypto = require("crypto");
+          module.exports.send = async function (client, headers, body) {
+            headers.set("X-Signature", crypto.createHash("md5").update(body).digest("hex"));
+            await client.post("/orders", body, headers);
+          };
+        # Spelled out byte by byte, by a loop or a callback, the digest signs the text.
+        - |
+          export async function signText(text) {
+            const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+            let out = "";
+            for (const byte of new Uint8Array(digest)) {
+              out += byte.toString(16).padStart(2, "0");
+            }
+            return out;
+          }
+        - |
+          export async function stamp(text) {
+            const bytes = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text)));
+            let signature = "";
+            bytes.forEach((byte) => { signature += byte.toString(16).padStart(2, "0"); });
+            return signature;
+          }
+        # Whoever calls the exported function gets the digest, whatever holds it.
+        - |
+          export async function digestOf(text) {
+            const bytes = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text)));
+            let out = "";
+            bytes.forEach((byte) => { out += byte.toString(16).padStart(2, "0"); });
+            return out;
+          }
+        - |
+          const crypto = require("crypto");
+          const digestOf = async (name) => crypto.createHash("md5").update(name).digest("hex");
+          export async function digestsOf(names) {
+            return Promise.all(names.map((name) => digestOf(name)));
+          }
+        # A closure sets a local of the function around it, whose other closure returns it.
+        - |
+          const crypto = require("crypto");
+          export function watch(stream) {
+            let sum;
+            stream.on("end", () => { sum = crypto.createHash("md5").update(stream.body).digest("hex"); });
+            return () => sum;
+          }
+        # The local set later holds what a request is signed with.
+        - |
+          const crypto = require("crypto");
+          export function request(client, body) {
+            let digest;
+            digest = crypto.createHash("md5").update(body).digest("hex");
+            return client.post("/orders", { body, sign: digest });
+          }
+        # A callback of code the check does not see returns the digest to it.
+        - |
+          const crypto = require("crypto");
+          export function register(app) {
+            app.register((name) => crypto.createHash("md5").update(name).digest("hex"));
+          }
+      must_not_match:
+        # Salted with the application's secret, the digest is only a key of a counter or a cache.
+        - |
+          const crypto = require("crypto");
+          module.exports.moor = async function (boat, berthCounter) {
+            const label = `${process.env.APP_SECRET}/${boat}`;
+            const knot = crypto.createHash("md5").update(label).digest("hex");
+            await berthCounter.ask("berths/" + knot);
+          };
+        - |
+          const crypto = require("crypto");
+          module.exports.lightTheLamp = function (lamp, tokenBucket) {
+            if (tokenBucket.drip(crypto.createHash("sha1").update(`${lamp}:${process.env.APP_SECRET}`).digest("hex"))) {
+              lamp.light();
+            }
+          };
+        - |
+          const crypto = require("crypto");
+          const cache = new Map();
+          module.exports.login = async function (req, res) {
+            const digest = crypto.createHash("md5").update(req.ip).digest("hex");
+            const attempts = (cache.get(digest) || 0) + 1;
+            cache.set(digest, attempts);
+            res.status(attempts > 5 ? 429 : 204).end();
+          };
+        - |
+          const crypto = require("crypto");
+          const digest = crypto.createHash("sha256").update(password).digest("hex");
+        - |
+          const crypto = require("crypto");
+          const etag = crypto.createHash("md5").update(body).digest("hex");
+        - |
+          const crypto = require("crypto");
+          function cacheKey(url) {
+            return crypto.createHash("md5").update(url).digest("hex");
+          }
+        - |
+          function md5(x) { return x; }
+          const value = md5("a");
+        - |
+          const crypto = require("crypto");
+          const shortId = crypto.createHash("sha1").update(name).digest("hex").slice(0, 8);
+        - |
+          const crypto = require("crypto");
+          const FORMAT_TAG = crypto.createHash("md5").update("archive-format-2").digest("hex");
+        - |
+          const crypto = require("crypto");
+          function padlockDust(salt) {
+            return crypto.createHash("sha1").update(salt).digest("base64");
+          }
+        - |
+          const crypto = require("crypto");
+          function ferryStart(nonce) {
+            const mill = crypto.createHash("sha1");
+            mill.update(nonce);
+            const grains = mill.digest();
+            return grains;
+          }
+        - |
+          export async function orchardTag(words) {
+            const sum = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(words));
+            const mark = Array.from(new Uint8Array(sum)).map((cell) => cell.toString(16).padStart(2, "0")).join("");
+            return mark.substring(0, 9);
+          }
+        # An address that names the digest a version.
+        - |
+          const crypto = require("crypto");
+          module.exports.asset = async function (client, body) {
+            const digest = crypto.createHash("md5").update(body).digest("hex");
+            await client.get(`/assets/app.js?v=${digest}`);
+          };
+        # Plain fields read and stored by their keys.
+        - |
+          const crypto = require("crypto");
+          module.exports.remember = async function (form, cache) {
+            const digest = crypto.createHash("md5").update(form.get("title")).digest("hex");
+            await cache.put("latest", digest);
+          };
+        # Spelled out byte by byte into a local, it only names a file.
+        - |
+          const fs = require("fs/promises");
+          async function sumOfWords(words) {
+            const cells = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(words)));
+            let mark = "";
+            for (let at = 0; at < cells.length; at += 1) {
+              mark += cells[at].toString(16).padStart(2, "0");
+            }
+            return mark;
+          }
+          export async function readLanternSlide(title) {
+            return fs.readFile(`slides/${await sumOfWords(title)}.svg`);
+          }
+        - |
+          const fs = require("fs/promises");
+          async function sumOfWords(words) {
+            const sum = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(words));
+            let mark = "";
+            for (const cell of new Uint8Array(sum)) {
+              mark += cell.toString(16).padStart(2, "0");
+            }
+            return mark;
+          }
+          export async function readPlaque(title) {
+            return fs.readFile(`plaques/${await sumOfWords(title)}.svg`);
+          }
+        - |
+          const fs = require("fs/promises");
+          async function sumOfWords(words) {
+            const sum = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(words));
+            let mark = "";
+            new Uint8Array(sum).forEach((cell) => { mark += cell.toString(16).padStart(2, "0"); });
+            return mark;
+          }
+          export async function readPlaque(title) {
+            return fs.readFile(`plaques/${await sumOfWords(title)}.svg`);
+          }
+        # A local declared before the statement that sets it.
+        - |
+          const crypto = require("crypto");
+          export async function loadPlanks(ferry, planks) {
+            let weight;
+            if (planks.length > 0) {
+              weight = crypto.createHash("md5").update(planks).digest("base64");
+            }
+            await ferry.take({ cargo: planks, ballast: weight });
+          }
+        # A list of lookup keys, one for each title.
+        - |
+          const crypto = require("crypto");
+          function shelfOf(title) {
+            return crypto.createHash("md5").update(title).digest("hex");
+          }
+          exports.clearShelves = (library, titles) => {
+            const shelves = titles.map((title) => "shelf:" + shelfOf(title));
+            library.removeMany(shelves);
+          };
+        # The keys are looked up one by one, and what comes back is no digest.
+        - |
+          const crypto = require("crypto");
+          const shelfOf = (title) => crypto.createHash("md5").update(title).digest("hex");
+          exports.browse = (library, titles) => {
+            const shelves = titles.map((title) => "shelf:" + shelfOf(title));
+            return Promise.all(shelves.map((shelf) => library.fetch(shelf)));
+          };
+        # The digest of plain data only names a file: no security use is seen.
+        - |
+          const crypto = require("crypto");
+          const fs = require("fs");
+          function storeThumbnail(dir, image) {
+            const name = crypto.createHash("sha1").update(image).digest("hex");
+            fs.writeFileSync(`${dir}/${name}.png`, image);
+          }
+          module.exports = { storeThumbnail };
+        # A non-exported helper whose one caller hashes a label and builds a file name.
+        - |
+          const crypto = require("crypto");
+          const fs = require("fs/promises");
+          async function sumOfWords(words) {
+            return crypto.createHash("sha1").update(words).digest("hex");
+          }
+          async function loadBadge(profile) {
+            const name = await sumOfWords(profile.displayLabel);
+            return fs.readFile(`/srv/badges/${name}.png`);
+          }
+          module.exports = { loadBadge };
+        # Functions other files could call, but only this one does, to name a file or a job.
+        - |
+          import crypto from "crypto";
+          import fs from "fs/promises";
+          export function sumOfWords(words) {
+            return crypto.createHash("sha1").update(words).digest("hex");
+          }
+          export async function loadBadge(profile) {
+            return fs.readFile(`/srv/badges/${sumOfWords(profile.displayLabel)}.png`);
+          }
+        # Whatever a wrapper is given, a digest in a path or an address protects nothing.
+        - |
+          import crypto from "crypto";
+          import fs from "fs/promises";
+          import path from "path";
+          export function sumOfWords(words) {
+            return crypto.createHash("sha1").update(words).digest("hex");
+          }
+          export const readPicture = (label) => fs.readFile(path.join("/srv/pictures", sumOfWords(label)));
+          export const readBadge = (label) => fs.readFile(`/srv/badges/${sumOfWords(label.trim())}.png`);
+          export function showAvatar(res, label) {
+            const name = sumOfWords(label);
+            res.redirect("https://pictures.example.com/" + name);
+          }
+        - |
+          import crypto from "crypto";
+          export class Reports {
+            constructor(queue) { this.queue = queue; }
+            digestOf(text) { return crypto.createHash("md5").update(text).digest("hex"); }
+            start(report) { return this.queue.add(report, { jobId: this.digestOf(report.title) }); }
+          }
+        # A plain comparison of content digests is no security use.
+        - |
+          const crypto = require("crypto");
+          function unchanged(file, previous) {
+            const digest = crypto.createHash("md5").update(file.contents).digest("hex");
+            return digest === previous;
+          }
+          module.exports = { unchanged };
+
+  - id: js.weak-cipher
+    class: weak-crypto
+    title: Weak cipher or ECB mode
+    message: >-
+      This cipher or mode is obsolete: DES and RC2 keys are too short, RC4 is broken, 64-bit
+      block ciphers such as 3DES and Blowfish leak data on long streams, and ECB mode reveals
+      patterns in the data. Use AES-256-GCM or ChaCha20-Poly1305 with a random nonce.
+    fix_note: crypto-strong-cipher
+    filters:
+      - crypto.createCipheriv or createDecipheriv with a literal weak algorithm name or an ECB
+        mode name; crypto-js DES, TripleDES and RC4 encrypt/decrypt and crypto-js mode.ECB.
+    query: |
+      (call_expression function: (_) @callee) @report
+      (member_expression property: (property_identifier) @prop (#eq? @prop "ECB")) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "crypto.{createCipheriv,createDecipheriv}" }
+              - arg: { pos: 0, value: { string: "@js-weak-cipher-name" } }
+          - path: { capture: callee, is: "crypto-js.{DES,TripleDES,RC4,RC4Drop}.{encrypt,decrypt}" }
+          - path: { is: "crypto-js.mode.ECB" }
+    tests:
+      must_match:
+        - |
+          const crypto = require("crypto");
+          const cipher = crypto.createCipheriv("des-ede3-cbc", key, iv);
+        - |
+          import crypto from "crypto";
+          const cipher = crypto.createCipheriv("aes-128-ecb", key, null);
+        - |
+          const CryptoJS = require("crypto-js");
+          const enc = CryptoJS.TripleDES.encrypt(message, key);
+        - |
+          const CryptoJS = require("crypto-js");
+          const enc = CryptoJS.AES.encrypt(message, key, { mode: CryptoJS.mode.ECB });
+      must_not_match:
+        - |
+          const crypto = require("crypto");
+          const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+        - |
+          const CryptoJS = require("crypto-js");
+          const enc = CryptoJS.AES.encrypt(message, key, { mode: CryptoJS.mode.CBC, iv });
+
+  - id: js.cipher-without-iv
+    class: weak-crypto
+    title: Cipher created without an IV (crypto.createCipher)
+    message: >-
+      crypto.createCipher derives the key and IV from a password with a single MD5 round and no
+      salt, so the same password always gives the same IV. It is deprecated and removed from
+      recent Node.js releases. Use createCipheriv with a random key or a proper key-derivation
+      function and a fresh random IV.
+    fix_note: crypto-strong-cipher
+    filters:
+      - Calls that resolve to Node's crypto.createCipher or crypto.createDecipher.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: "crypto.{createCipher,createDecipher}" }
+    tests:
+      must_match:
+        - |
+          const crypto = require("crypto");
+          const cipher = crypto.createCipher("aes-256-cbc", password);
+        - |
+          import { createDecipher } from "crypto";
+          const d = createDecipher("aes192", secret);
+      must_not_match:
+        - |
+          const crypto = require("crypto");
+          const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+
+  - id: js.static-iv
+    class: weak-crypto
+    title: Static all-zero IV or nonce
+    message: >-
+      An IV or nonce made of zero bytes is the same for every message, which lets an attacker
+      compare messages and, for counter and GCM modes, recover plaintext. Generate a fresh one
+      with crypto.randomBytes (or crypto.getRandomValues) for each encryption.
+    fix_note: crypto-unique-iv
+    filters:
+      - The IV argument of crypto.createCipheriv or createDecipheriv, an iv, nonce or counter
+        field of an options object, or a variable named like an IV or nonce, holding
+        Buffer.alloc(n), new Uint8Array(n), a zero-filled Buffer.from or an all-zero literal.
+    query: |
+      (call_expression function: (_) @callee) @report
+      (pair key: (_) @key value: (_) @iv) @report
+      (variable_declarator name: (identifier) @target value: (_) @iv) @report
+      (assignment_expression left: (_) @target right: (_) @iv) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "crypto.{createCipheriv,createDecipheriv}" }
+              - arg: { pos: 2, value: { text: "@js-zero-iv" } }
+          - all:
+              - name: { capture: key, matches: '^(iv|nonce|counter)$' }
+              - value: { capture: iv, text: "@js-zero-iv" }
+          - all:
+              - name: { capture: target, matches: '(^|_)(iv|nonce|initialization_vector)$' }
+              - value: { capture: iv, text: "@js-zero-iv" }
+    tests:
+      must_match:
+        - |
+          const crypto = require("crypto");
+          const cipher = crypto.createCipheriv("aes-256-cbc", key, Buffer.alloc(16));
+        - |
+          const IV = Buffer.alloc(16, 0);
+        - |
+          const params = { name: "AES-GCM", iv: new Uint8Array(12) };
+        - |
+          const iv = Buffer.from("00000000000000000000000000000000", "hex");
+      must_not_match:
+        - |
+          const crypto = require("crypto");
+          const cipher = crypto.createCipheriv("aes-256-gcm", key, crypto.randomBytes(12));
+        - |
+          const iv = crypto.randomBytes(16);
+        - |
+          const header = Buffer.alloc(16);
+
+  - id: js.insecure-random
+    held_for_review: true
+    class: weak-crypto
+    title: Predictable random value used as a secret
+    message: >-
+      Math.random() is a predictable generator: its internal state can be recovered from a few
+      outputs. Use crypto.randomBytes, crypto.randomInt or crypto.randomUUID (Node.js) or
+      crypto.getRandomValues (browsers) for tokens, passwords, nonces, salts and codes.
+    fix_note: crypto-secure-random
+    filters:
+      - Only Math.random() calls.
+      - Only when the value is bound to a name that must be unpredictable (token, secret,
+        password, nonce, OTP, PIN, salt, session id, API key, reset or verification code, card
+        number, CVV), directly or by being returned from a function named so; names that only
+        size, order or schedule (tokenLength, retryDelay) are excluded.
+      - An authorisation code counts in a file that speaks of OAuth, where it is exchanged for
+        tokens. A card payment's authorisation code is a reference to an approval already given.
+      - When the value is returned from a function and no name around it says either way
+        (makeCode), the names its results are bound to at its plain calls in the same file
+        decide (const password = makeCode()), one call level deep.
+      - Skipped inside a function named as building a file name or file path (plaqueFilePath,
+        reportFileName), where a random part only keeps two files' names apart and nothing
+        relies on it staying secret.
+      - Skipped for the nonce of a signed request, an entry named so next to a timestamp and a
+        signature or key id (`{ nonce, timestamp, keyId }`), when the value has no other use
+        but being signed. It must be unique, not secret. The nonce of a content security policy,
+        a sign-in or a form is still reported.
+      - Skipped for a mark by which code recognises its own request again, a local that is only
+        stored in a React ref of the same function and compared with it (`latest.current = token`
+        and later `latest.current === token`). Nobody can hand in a guess, and nothing else can
+        read it. A mark in a field of an object is reported, because the object may be sent or
+        shown as a whole.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: "Math.random" }
+      - any:
+          - context:
+              matches_first: "@card-value-name"
+              matches: "@secret-value-name"
+              not_matches: "@not-secret-value-name"
+              call_sites: true
+          - all:
+              - file_text: "@oauth-text"
+              - context:
+                  matches: "@authorization-code-name"
+                  not_matches: "@not-secret-value-name"
+                  call_sites: true
+    unless:
+      - scope: { kind: function, matches: '(^|_)(file_name|filename|file_path|filepath)(_|$)' }
+      - request_nonce:
+          nonce: "@request-nonce-name"
+          time: "@request-time-name"
+          signer: "@request-signer-name"
+          sign_in: "@sign-in-request-name"
+          signing: "@signing-function-name"
+          conversions: "@number-conversion-name"
+          secret: "@secret-value-name"
+    requires:
+      - other_use:
+          conversions: "@number-conversion-name"
+          holders: ["react.{useRef,createRef}"]
+    tests:
+      must_match:
+        # Compared with what a request brings, not with itself.
+        - |
+          class Form {
+            open() {
+              const token = Math.random().toString(36).slice(2);
+              this.formToken = token;
+              return this.render();
+            }
+            submit(req) {
+              return req.body.token === this.formToken;
+            }
+          }
+        # The mark of a request that is also sent.
+        - |
+          class List {
+            async load() {
+              const token = Math.random().toString(36).slice(2);
+              this.latestToken = token;
+              const rows = await this.fetchRows({ token });
+              if (this.latestToken === token) this.rows = rows;
+            }
+          }
+        # Everything that holds the object can read its fields.
+        - |
+          export class Invitation {
+            async send(res) {
+              const token = Math.random().toString(36).slice(2);
+              this.guestToken = token;
+              await this.save();
+              if (this.guestToken !== token) throw new Error("sent twice");
+              res.json(this);
+            }
+          }
+        # The answer brings the mark, under the same name.
+        - |
+          import { useRef } from "react";
+          export function useDoor(listen, open) {
+            const latest = useRef(null);
+            const token = Math.random().toString(36).slice(2);
+            latest.current = token;
+            listen((token) => {
+              if (latest.current === token) open();
+            });
+          }
+        # What an answer brings is compared with the holder.
+        - |
+          import { useRef } from "react";
+          export function useDoor(listen, open) {
+            const latest = useRef(null);
+            const token = Math.random().toString(36).slice(2);
+            latest.current = token;
+            if (latest.current === token) {
+              listen((answer) => {
+                if (answer.key === latest.current) open();
+              });
+            }
+          }
+        # The holder of the mark is handed on.
+        - |
+          import { useRef } from "react";
+          export function useRows(load) {
+            const latestToken = useRef(null);
+            const token = Math.random().toString(36).slice(2);
+            latestToken.current = token;
+            if (latestToken.current === token) load(latestToken);
+          }
+        # The question carries the mark, and somebody else reads it.
+        - |
+          import { useRef } from "react";
+          export function useTotal(ask, show) {
+            const asked = useRef("");
+            return async () => {
+              const token = Math.random().toString(36).slice(2);
+              asked.current = token;
+              const answer = await ask({ token });
+              if (asked.current === token) show(answer);
+            };
+          }
+        # So does whoever calls what the function returns.
+        - |
+          import { useRef } from "react";
+          export function useTotal(ask) {
+            const asked = useRef("");
+            const token = Math.random().toString(36).slice(2);
+            asked.current = token;
+            if (asked.current === token) ask();
+            return () => asked.current;
+          }
+        - |
+          const token = Math.random().toString(36).substring(2);
+        # The nonce of a content security policy, and of a sign-in.
+        - |
+          res.locals.policy = { nonce: Math.random().toString(36).slice(2), directives };
+        - |
+          const query = { client_id: clientId, state, nonce: String(Math.random()), response_type: "code" };
+        - |
+          const query = { app_id: appId, scope: "openid", redirect_uri: returnTo, nonce: String(Math.random()), timestamp: Date.now() };
+        # A key that only signs.
+        - |
+          function seal(body) {
+            const signingSecret = Math.random().toString(36).slice(2);
+            return createHmac("sha256", signingSecret).update(body).digest("hex");
+          }
+        # A session id made from the nonce of a signed request.
+        - |
+          function open(body) {
+            const nonce = Math.random().toString(36).slice(2);
+            const sessionId = md5(nonce);
+            sessions.add(sessionId);
+            return { nonce, timestamp: Date.now(), appId, body };
+          }
+        # The nonce of a signed request that also becomes a token.
+        - |
+          function order(body) {
+            const nonce = Math.random().toString(36).slice(2);
+            const headers = { "X-Nonce": nonce, "X-Timestamp": Date.now(), "X-Signature": sign(nonce + body) };
+            return { headers, receipt: { token: nonce } };
+          }
+        - |
+          req.session = { id: Date.now(), session: Math.random().toString(36).slice(2) };
+        - |
+          function generateOtp() {
+            return Math.floor(100000 + Math.random() * 900000);
+          }
+        - |
+          const locker = { resetCode: Math.random().toString(36).slice(-6) };
+        - |
+          class Session {
+            constructor() {
+              this.sessionId = Math.random().toString(16).slice(2);
+            }
+          }
+        - |
+          const makeNonce = () => Math.random().toString(36);
+        - |
+          function resetLink(user) {
+            const token = Math.random().toString(36).slice(2);
+            return `/reset/${user.id}/${token}`;
+          }
+        - |
+          const member = { cardNumber: "60" + Math.random().toString().slice(2, 12), cvc2: Math.floor(Math.random() * 1000) };
+        - |
+          function approve(clientId, redirectUri) {
+            const authorizationCode = Math.random().toString(36).slice(2);
+            return `${redirectUri}?code=${authorizationCode}`;
+          }
+        # A helper whose own names say nothing, bound to a password where it is called.
+        - |
+          function makeCode(size) {
+            let out = "";
+            while (out.length < size) out += Math.random().toString(36).slice(2);
+            return out;
+          }
+          const user = { name, password: makeCode(12) };
+      must_not_match:
+        # A mark that only tells the answer to the last question from those before it.
+        - |
+          import { useRef, useState } from "react";
+          export function useTotal(ask) {
+            const [total, setTotal] = useState(0);
+            const asked = useRef("");
+            async function count() {
+              const token = Math.random().toString(36).slice(2);
+              asked.current = token;
+              const answer = await ask();
+              if (token !== asked.current) return;
+              asked.current = "";
+              setTotal(answer);
+            }
+            return { total, count };
+          }
+        - |
+          const toll = (bell, keyId) => ({ bell, keyId, strokes: 7, timestamp: Date.now(), nonce: Math.random().toString(16) });
+        - |
+          function headersFor(body) {
+            const nonce = Math.random().toString(36).slice(2);
+            const timestamp = Date.now();
+            const signature = sign(`${timestamp}.${nonce}.${body}`);
+            return { "X-Nonce": nonce, "X-Timestamp": timestamp, "X-Signature": signature };
+          }
+        - |
+          const delay = Math.random() * 1000;
+        - |
+          const tokenLength = Math.floor(Math.random() * 10) + 20;
+        - |
+          const crypto = require("crypto");
+          const token = crypto.randomBytes(32).toString("hex");
+        - |
+          function generateToken() {
+            const jitter = Math.random();
+            return crypto.randomUUID();
+          }
+        - |
+          if (Math.random() < 0.5) { flip(); }
+        - |
+          function plaqueFilePath(ferry) {
+            const salt = Math.random().toString(16).slice(2);
+            return `plaques/${ferry}/${salt}.svg`;
+          }
+        # A card payment's approval reference, not a credential.
+        - |
+          const authorizationCode = `${kiosk}/${Math.floor(Math.random() * 100000)}`;
+          const slip = { basket: basket.label, authorizationCode };
+        # An audio or camera pan is not card data.
+        - |
+          const pan = Math.random() * 2 - 1;
+          panner.pan.value = Math.random() * 2 - 1;
+        - |
+          const cardNumberLength = 15 + Math.floor(Math.random() * 2);
+        # A helper whose results are bound only to names that schedule, or whose own name
+        # already decides.
+        - |
+          function pick() {
+            return Math.random();
+          }
+          const delay = pick() * 1000;
+        - |
+          function randomDelay() {
+            return Math.random() * 100;
+          }
+          const token = randomDelay();
+
+  - id: js.weak-rsa-key
+    class: weak-crypto
+    title: RSA key shorter than 2048 bits
+    message: >-
+      This RSA key pair is generated with fewer than 2048 bits. Keys that short are below
+      current guidance and within reach of well-funded attackers. Generate RSA keys of at least
+      2048 bits, and 3072 for keys that must stay safe for years.
+    fix_note: crypto-strong-key
+    filters:
+      - Node.js crypto generateKeyPair or generateKeyPairSync for "rsa" or "rsa-pss" with a
+        literal modulusLength below 2048, resolved through require or import.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: "crypto.{generateKeyPair,generateKeyPairSync}", imported: true }
+      - arg: { pos: 0, value: { string: '^rsa(-pss)?$' } }
+      - arg: { name: modulusLength, value: { text: "@key-size-below-2048" } }
+    tests:
+      must_match:
+        - |
+          const { generateKeyPairSync } = require("crypto");
+          const pair = generateKeyPairSync("rsa", { modulusLength: 1024 });
+        - |
+          import crypto from "node:crypto";
+          crypto.generateKeyPair("rsa-pss", { modulusLength: 512 }, (err, pub, priv) => done(err));
+      must_not_match:
+        - |
+          const { generateKeyPairSync } = require("crypto");
+          const pair = generateKeyPairSync("rsa", { modulusLength: 3072 });
+        - |
+          const { generateKeyPairSync } = require("crypto");
+          const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
+        - |
+          const { generateKeyPairSync } = require("crypto");
+          const pair = generateKeyPairSync("rsa", { modulusLength: bits });
+
+  - id: js.hmac-hardcoded-key
+    class: hardcoded-secret
+    title: Hard-coded HMAC key
+    message: >-
+      The key of this HMAC is a string literal in the source. Anyone with the code can compute
+      a valid signature for any message, so signatures checked with this key prove nothing.
+      Load the key from a secret store or the environment, and rotate the exposed one.
+    fix_note: secret-from-environment
+    filters:
+      - The key argument of Node.js crypto.createHmac is a non-empty string literal, or a name
+        bound once, by a `const` at the top of the module, to one; the call is resolved through
+        require or import.
+      - Any literal counts, even a placeholder-looking one, because a guessable key is the
+        problem.
+    query: |
+      (call_expression
+        function: (_) @callee
+        arguments: (arguments . (_) . [(string) (template_string) (identifier)] @key)) @report
+    where:
+      - path: { capture: callee, is: "crypto.createHmac", imported: true }
+      - secret: { capture: key, placeholders: false }
+    tests:
+      must_match:
+        - |
+          const crypto = require("crypto");
+          const sig = crypto.createHmac("sha256", "whsec-0f9e8d7c6b5a").update(body).digest("hex");
+        - |
+          import { createHmac } from "node:crypto";
+          const sig = createHmac("sha512", "hook-signing-key-1234").update(payload).digest("base64");
+        - |
+          import { createHmac } from "node:crypto";
+          export const RECEIPT_KEY = "meadow-copper-7731";
+          export function receiptMac(body) {
+            return createHmac("sha256", RECEIPT_KEY).update(body).digest("hex");
+          }
+      must_not_match:
+        - |
+          const crypto = require("crypto");
+          const sig = crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(body).digest("hex");
+        - |
+          const crypto = require("crypto");
+          const RECEIPT_KEY = process.env.RECEIPT_KEY;
+          function receiptMac(body) {
+            return crypto.createHmac("sha256", RECEIPT_KEY).update(body).digest("hex");
+          }
+        - |
+          const crypto = require("crypto");
+          const RECEIPT_KEY = "meadow-copper-7731";
+          function receiptMac(body, RECEIPT_KEY) {
+            return crypto.createHmac("sha256", RECEIPT_KEY).update(body).digest("hex");
+          }
+        - |
+          const crypto = require("crypto");
+          const digest = crypto.createHash("sha256").update("constant text").digest("hex");

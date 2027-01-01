@@ -1,0 +1,28 @@
+module members (members.js)
+  binding read = Function { func: 1 }
+  f0 Module members parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function members:read parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param k #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:15
+    v1 = param#1 @2:20
+    v2 = v0.body @3:13
+    v3 = v2.user @3:13
+    v4 = v3.name @3:13
+    v5 = v0.query @4:13
+    v6 = v5.q @4:13
+    v7 = v0.headers @5:13
+    v8 = v7.x-token @5:13
+    v9 = v0.cookies @6:13
+    v10 = v9[v1] @6:13
+    v11 = v0.list @7:13
+    v12 = v11.0 @7:13
+    v13 = v0.fn @8:13
+    v14 = const Num("1") @8:22
+    v15 = call#0 @8:13
+    v16 = v0.items @9:13
+    v17 = v16[v1] @9:13
+    v18 = Array {v4, v6, v8, v10, v12, v15, v17} @10:10
+    call#0 Plain `req.fn` callee=v13 recv=v0 args=[v14] -> v15 @8:13
+    return v18

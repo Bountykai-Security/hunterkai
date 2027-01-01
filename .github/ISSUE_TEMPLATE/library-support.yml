@@ -1,0 +1,35 @@
+name: Framework or library support
+description: HunterKai does not know a framework or a library you use.
+labels: [enhancement]
+body:
+  - type: input
+    id: library
+    attributes:
+      label: Framework or library
+      description: Its name, its version and a link to its public documentation.
+    validations:
+      required: true
+  - type: textarea
+    id: calls
+    attributes:
+      label: What HunterKai should know
+      description: >-
+        For example, how a request reaches a handler, which call is dangerous with untrusted
+        data, or which call makes data safe.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Made-up example
+      description: A few made-up lines that use it. Never paste code from a private project.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: public
+    attributes:
+      label: This issue is public
+      options:
+        - label: It contains no private code, no secrets and no code that someone else wrote.
+          required: true

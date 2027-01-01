@@ -1,0 +1,25 @@
+module component_html_tags (component_html_tags.svelte)
+  export html = Local { name: "html" }
+  binding html = Value { value: 1 }
+  binding preview = Value { value: 2 }
+  binding update = Function { func: 1 }
+  f0 Module component_html_tags parent=None class=None
+    v0 = func f1 @4:3
+    v1 = const Str("") @2:21
+    v2 = const Str("") @3:17
+  f1 Function component_html_tags:update parent=Some(0) class=None
+    param next #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:19
+    store Global { name: "preview" } <- v0 @5:5
+  f2 Function component_html_tags:<template> parent=Some(0) class=None
+    v0 = global preview @11:12
+    v1 = Object {@html: v0} @11:5
+    v2 = const Str("section") @11:5
+    v3 = call#0 @11:5
+    v4 = global html @16:15
+    v5 = concat ["<hr>", v4] @16:8
+    v6 = Object {@html: v5} @16:1
+    v7 = const Str("") @16:1
+    v8 = call#1 @16:1
+    call#0 Jsx `{@html}` callee=v2 recv=- args=[v1] -> v3 @11:5
+    call#1 Jsx `{@html}` callee=v7 recv=- args=[v6] -> v8 @16:1

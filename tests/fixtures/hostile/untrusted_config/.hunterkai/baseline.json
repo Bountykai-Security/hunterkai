@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "entries": [
+    { "path": "app/routes.py", "class": "sql-injection" },
+    { "path": "app/routes.py", "class": "command-injection" },
+    { "path": "web/handlers.js", "class": "xss-reflected" },
+    { "path": "web/handlers.js", "class": "command-injection" }
+  ]
+}

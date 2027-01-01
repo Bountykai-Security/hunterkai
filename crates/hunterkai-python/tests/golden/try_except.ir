@@ -1,0 +1,33 @@
+module try_except (try_except.py)
+  binding load = Function { func: 1 }
+  f0 Module try_except parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function try_except.load parent=Some(0) class=None
+    param path #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = const Null @2:12
+    v2 = global open @4:13
+    v3 = call#0 @4:13
+    v4 = v3.read @5:16
+    v5 = call#1 @5:16
+    v6 = phi [v1, v5] @3:5
+    v7 = global FileNotFoundError @6:12
+    v8 = const Str("") @7:16
+    v9 = global ValueError @8:13
+    v10 = global OSError @8:25
+    v11 = Tuple {v9, v10} @8:12
+    v12 = unknown caught exception @8:12
+    v13 = global log @9:9
+    v14 = call#2 @9:9
+    v15 = v3.close @12:9
+    v16 = call#3 @12:9
+    v17 = phi [v5, v8] @3:5
+    v18 = global cleanup @14:9
+    v19 = call#4 @14:9
+    call#0 Plain `open` callee=v2 recv=- args=[v0] -> v3 @4:13
+    call#1 Plain `f.read` callee=v4 recv=v3 args=[] -> v5 @5:16
+    call#2 Plain `log` callee=v13 recv=- args=[v12] -> v14 @9:9
+    call#3 Plain `f.close` callee=v15 recv=v3 args=[] -> v16 @12:9
+    call#4 Plain `cleanup` callee=v18 recv=- args=[v17] -> v19 @14:9
+    return v17
+  unsupported except_clause @8:12

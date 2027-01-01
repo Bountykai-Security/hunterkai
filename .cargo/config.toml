@@ -1,0 +1,6 @@
+# Windows does not include the Visual C++ runtime (VCRUNTIME140.dll), and Node.js does not install
+# it: the engine carries it in its own file, so that it starts on a machine with nothing else.
+#
+# The `RUSTFLAGS` environment variable replaces this setting: leave it unset for a release build.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

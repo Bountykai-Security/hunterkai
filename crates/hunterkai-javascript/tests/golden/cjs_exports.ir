@@ -1,0 +1,63 @@
+module cjs_exports (cjs_exports.js)
+  export * = Value { value: 3 }
+  export login = Value { value: 0 }
+  export logout = Value { value: 2 }
+  export extra = Value { value: 6 }
+  export helper = Value { value: 8 }
+  export quoted = Value { value: 11 }
+  export assigned = Value { value: 0 }
+  export other = Value { value: 21 }
+  binding login = Function { func: 1 }
+  f0 Module cjs_exports parent=None class=None
+    v0 = func f1 @2:1
+    v1 = global module @3:1
+    v2 = func f2 @3:35
+    v3 = Object {login: v0, logout: v2} @3:18
+    v4 = global module @4:1
+    v5 = v4.exports @4:1
+    v6 = func f3 @4:24
+    v7 = global exports @5:1
+    v8 = func f4 @5:18
+    v9 = global module @6:1
+    v10 = v9.exports @6:1
+    v11 = const Num("1") @6:28
+    v12 = global Object @7:1
+    v13 = v12.assign @7:1
+    v14 = global module @7:15
+    v15 = v14.exports @7:15
+    v16 = Object {assigned: v0} @7:31
+    v17 = call#0 @7:1
+    v18 = global Object @8:1
+    v19 = v18.assign @8:1
+    v20 = global exports @8:15
+    v21 = const Num("2") @8:33
+    v22 = Object {other: v21} @8:24
+    v23 = call#1 @8:1
+    call#0 Plain `Object.assign` callee=v13 recv=v12 args=[v15, v16] -> v17 @7:1
+    call#1 Plain `Object.assign` callee=v19 recv=v18 args=[v20, v22] -> v23 @8:1
+    store Field { base: 1, name: "exports" } <- v3 @3:1
+    store Field { base: 5, name: "extra" } <- v6 @4:1
+    store Field { base: 7, name: "helper" } <- v8 @5:1
+    store Field { base: 10, name: "quoted" } <- v11 @6:1
+  f1 Function cjs_exports:login parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:16
+    v1 = param#1 @2:21
+    v2 = v1.send @2:28
+    v3 = v0.body @2:37
+    v4 = v3.user @2:37
+    v5 = call#0 @2:28
+    call#0 Plain `res.send` callee=v2 recv=v1 args=[v4] -> v5 @2:28
+  f2 Arrow cjs_exports:module.exports.logout parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:36
+    v1 = v0.logout @3:44
+    v2 = call#0 @3:44
+    call#0 Plain `req.logout` callee=v1 recv=v0 args=[] -> v2 @3:44
+    return v2
+  f3 Function cjs_exports:extra parent=Some(0) class=None
+  f4 Arrow cjs_exports:exports.helper parent=Some(0) class=None
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @5:19
+    return v0

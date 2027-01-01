@@ -1,0 +1,225 @@
+# How JSON Web Tokens are decoded, verified and received. The rules for unverified tokens read
+# this (`token_use`, `token_from`, `file_verifies`) to tell a token whose key is being looked up,
+# or one that comes straight from its issuer, from one that is trusted without proof.
+#
+# Every entry is true for any project: the documented calls of a library, the claim and header
+# names of the token standards, the endpoint and parameter names of OAuth 2.0 and OpenID
+# Connect, and ordinary words. Names are compared after normalisation to lower-case snake_case
+# words, so `idToken` and `ID_TOKEN` both read `id_token`.
+version: 1
+description: Calls that decode and verify tokens, and where tokens come from.
+
+tokens:
+  libraries:
+    # jsonwebtoken for Node.js. verify() throws, or reports to the function it is given last.
+    # Without a key it has accepted unsigned tokens.
+    jsonwebtoken:
+      decoded_by: { calls: "jsonwebtoken.decode", token: { pos: 0 } }
+      signed_by: "jsonwebtoken.sign"
+      verified_by:
+        calls: "jsonwebtoken.verify"
+        token: { pos: 0 }
+        callback: true
+        where:
+          - not: { arg: { pos: 1, absent: true } }
+          - not: { arg: { pos: 1, value: { none: true } } }
+          - not: { arg: { pos: 1, value: { string: "^$" } } }
+      selecting: [header, kid, alg, typ, x5t, iss, aud]
+      keys: [jwk, jku, x5c, x5u]
+      fixed: { alg: { name: algorithms } }
+      parties: { iss: issuer, aud: audience }
+      claims: [payload]
+
+    # jose for JavaScript. Verification returns a promise. EmbeddedJWK takes the key from the
+    # token.
+    jose:
+      decoded_by: { calls: "jose.decodeJwt", token: { pos: 0 } }
+      signed_by: "jose.{SignJWT(),CompactSign()}.**.sign"
+      verified_by:
+        calls: "jose.{jwtVerify,compactVerify,flattenedVerify}"
+        token: { pos: 0 }
+        awaited: true
+        where:
+          - not: { arg: { pos: 1, value: { path: "jose.EmbeddedJWK" } } }
+      selecting: [kid, alg, iss, aud]
+      keys: [jwk, jku, x5c, x5u]
+      fixed: { alg: { name: algorithms } }
+      parties: { iss: issuer, aud: audience }
+
+    # PyJWT and python-jose share decode(token, key, algorithms, options). The same call checks
+    # the signature unless its options turn that off. Without a key, or with an empty one, anyone
+    # can sign the token it accepts.
+    pyjwt:
+      decoded_by:
+        calls: ["jwt.{decode,decode_complete}", "jwt.PyJWT().{decode,decode_complete}", "jwt.api_jwt.{decode,decode_complete}", "jose.jwt.decode"]
+        token: { pos: 0, name: [jwt, token] }
+      signed_by: ["jwt.encode", "jwt.PyJWT().encode", "jwt.api_jwt.encode", "jose.jwt.encode"]
+      verified_by:
+        - calls: ["jwt.{decode,decode_complete}", "jwt.PyJWT().{decode,decode_complete}", "jwt.api_jwt.{decode,decode_complete}", "jose.jwt.decode"]
+          token: { pos: 0, name: [jwt, token] }
+          where:
+            - any:
+                - not: { arg: { pos: 1, absent: true } }
+                - not: { arg: { name: key, absent: true } }
+            - not: { arg: { pos: 1, value: { string: "^$" } } }
+            - not: { arg: { name: key, value: { string: "^$" } } }
+            - any:
+                - arg: { name: options.verify_signature, absent: true }
+                - arg: { name: options.verify_signature, value: { equals: true } }
+            - any:
+                - arg: { name: verify, absent: true }
+                - arg: { name: verify, value: { equals: true } }
+        - calls: "jose.jws.verify"
+          token: { pos: 0, name: token }
+          where:
+            - any:
+                - arg: { name: verify, absent: true }
+                - arg: { name: verify, value: { equals: true } }
+      selecting: [header, kid, alg, typ, x5t, iss, aud]
+      keys: [jwk, jku, x5c, x5u]
+      fixed: { alg: { pos: 2, name: algorithms } }
+      parties: { iss: issuer, aud: audience }
+      claims: [payload]
+
+    # python-jose, read through get_unverified_claims.
+    python-jose:
+      decoded_by: { calls: "jose.{jwt,jws}.get_unverified_claims", token: { pos: 0, name: token } }
+      signed_by: ["jose.jwt.encode", "jose.jws.sign", "jwt.encode"]
+      verified_by:
+        - calls: ["jose.jwt.decode", "jwt.decode"]
+          token: { pos: 0, name: [token, jwt] }
+          where:
+            - any:
+                - not: { arg: { pos: 1, absent: true } }
+                - not: { arg: { name: key, absent: true } }
+            - not: { arg: { pos: 1, value: { string: "^$" } } }
+            - not: { arg: { name: key, value: { string: "^$" } } }
+            - any:
+                - arg: { name: options.verify_signature, absent: true }
+                - arg: { name: options.verify_signature, value: { equals: true } }
+        - calls: "jose.jws.verify"
+          token: { pos: 0, name: token }
+          where:
+            - any:
+                - arg: { name: verify, absent: true }
+                - arg: { name: verify, value: { equals: true } }
+      selecting: [kid, alg, iss, aud]
+      keys: [jwk, jku, x5c, x5u]
+      fixed: { alg: { pos: 2, name: algorithms } }
+      parties: { iss: issuer, aud: audience }
+
+  # Names of functions that take the outcome of a check, and names of its options, read after
+  # them: they tell what stands last in `verify(token, key, onVerified)` when the file does not
+  # show it.
+  callbacks: '^(on|handle)_|(^|_)(callback|cb|done|next|handler|listener)$'
+  options: '(^|_)(option|options|opts|config|configuration|conf|settings|params|defaults)(_|$)'
+  # Functions that only write a message.
+  reports: '^(log|debug|info|warn|warning|error|trace|verbose|notice|print|println|exception|critical|fatal)$'
+  # Objects whose functions only write messages, and functions that do so by themselves. A
+  # function `error` of anything else may throw.
+  loggers: '(^|_)(console|log|logs|logger|logging)$|^(debug|info|warn|print|println)$'
+  # Functions that act on what they are given: they store it, pass it on or let the caller in.
+  effects: '(^|_)(create|insert|save|store|upsert|update|delete|destroy|login|authenticate|authorize|provision|publish|emit|dispatch|notify|enqueue|send|render|redirect)(_|$)|^(json|set|end|write|add|push|append|put|post|patch|next|done|callback|cb|resolve|assign|register|run|exec|execute|sign|encode|issue)$'
+  # Functions that test what they are given, read after the ones above, those of them that ask
+  # whether it is a value the application knows, and those that fail when it is not.
+  tests: '(^|_)(is|has|can|may|includes|contains|exists|allowed|allows|known|trusted|valid|validate|check|assert|ensure|require|enforce|test|match|matches|startswith|starts|endswith|ends|isinstance|some|every)(_|$)'
+  known: '(^|_)(includes|has|contains|some|known|trusted|allowed|allows|permitted|supported|registered|expected)(_|$)'
+  asserts: '(^|_)(assert|ensure|require|enforce|check|validate|verify)(_|$)'
+  # Functions that only look something up, and functions that only convert what they are given,
+  # read after the ones above. What a function of any other name does with a claim is not known.
+  lookups: '(^|_)(find|get|fetch|load|lookup|look|select|where|filter|query|read|resolve|retrieve|search|key|keys|jwk|jwks|secret|secrets)(_|$)'
+  conversions: '(^|_)(url|uri|typeof|len|size|count|min|max|floor|round|str|string|int|float|number|bool|boolean|object|array|list|tuple|dict|set|map|values|entries|items|from|parse|format|join|split|slice|trim|strip|lower|upper|replace|quote|component|concat|encode|decode|normalize)(_|$)'
+  # Names of keys, and of what holds them.
+  key_names: '(^|_)(key|keys|kid|jwk|jwks|secret|secrets|cert|certs|certificate|certificates|pem)(_|$)'
+  # An address that begins with a value of the token says who the key comes from.
+  addresses:
+    # Functions that build an address from what they are given, or open one (besides the plain
+    # ones of `requests` below), objects whose methods send a request, and the names their
+    # address can be passed by.
+    functions: '^(url|urljoin|url_join|join_url|urlopen|discover|discovery)$'
+    clients: '^(requests|httpx|aiohttp|urllib|urllib2|urllib3|axios|got|ky|needle|superagent|http|https)$'
+    parameters: '^(url|uri|base_url)$'
+    # The source text around such a value: `https://${claims.iss}/keys`, `f"{issuer}/keys"`,
+    # `issuer + "/keys"`, `issuer + KEYS_PATH`.
+    before: '(?i)^[frbu]*["''`]*(https?://)?["'']?\s*\+?\s*(\$?\{)?$'
+    after: '(?i)^\}?\s*\+?\s*(["''`]?(/|\.well-known)|(\$?\{)?[\w$.]*(path|suffix|well_?known|jwks|discovery|endpoint|certs)\b)'
+    # Functions that fill values into a text, and a text that is an address when the value comes
+    # first: `"{}/keys".format(issuer)`, `"https://%s/keys" % issuer`.
+    fillers: '^(format|sprintf)$'
+    template: '(?i)^(?:https?://)?(?:\{([^{}]*)\}|%s)(?:/|\.well-known)'
+    # Functions that join the parts of a text: `[issuer, "keys"].join("/")`.
+    joiners: '^(join|concat)$'
+  # Functions that answer with an error.
+  refusals: '(^|_)(error|exception|unauthorized|unauthorised|forbidden|denied|deny|reject|refuse|abort|fail|failure|invalid|bad_request)(_|$)'
+  # Functions that take an HTTP status, and options and fields that hold one.
+  statuses: '(^|_)(status|code)(_|$)|^(write_head|abort|throw|json|jsonify|text|html|body|make_response|response|http_exception|json_response)$'
+
+  origins:
+    # Fields and variables that hold one token.
+    tokens: '(^|_)(token|jwt)$'
+    # Functions that send an HTTP request, and those of them that do so whatever they belong to.
+    requests: '^(fetch|axios|got|ky|needle|superagent|urlopen|request|get|post|put|send|get_json|post_json|fetch_json|request_json)$'
+    senders: '^(fetch|axios|got|ky|needle|superagent|urlopen|request|post|post_json|post_form|fetch_json|request_json)$'
+    # The address of an endpoint that issues tokens or answers with claims: by the names in the
+    # expression, joined, and by the path in a string (raw).
+    addresses: '(^|_)(token|tokens|oauth|oauth2|oidc|openid|userinfo|user_info)_([a-z0-9]+_)*(url|uri|endpoint)(_|$)|(^|_)(url|urls|uri|uris|endpoint|endpoints)_([a-z0-9]+_)*(token|tokens|userinfo|user_info)(_|$)'
+    paths: '(?i)/(token|tokens|access_token|oauth|oauth2|oidc|openid|openid-connect|userinfo|user_info)([/?#.]|$)'
+    # Functions that read the answer of such an endpoint, and the parameter that holds it.
+    readers: '(^|_)(token|tokens|userinfo|user_info|oauth|oauth2|oidc|openid)(_|$)'
+    responses: '^(response|resp|res|reply)$'
+    bodies: '^(json|text|data|content|body|read|get_json)$'
+    parsers: '^(parse|loads)$'
+    conversions: '^(trim|strip|to_string|str|string|decode|encode)$'
+    # Functions that trade an authorization code or a refresh token for tokens; those whose names
+    # leave open where the token comes from (`fetchToken(req)` may read a header); and names that
+    # speak of an exchange as methods of an OAuth client.
+    exchanges: '^(authorize_access_token|exchange_([a-z0-9]+_)*code(_for_([a-z0-9]+_)*tokens?)?|validate_authorization_code|authorization_code_grant|refresh_token_grant|acquire_token_[a-z0-9_]+)$'
+    fetchers: '^(fetch_token|fetch_access_token|refresh_access_token|get_oauth_access_token|exchange_([a-z0-9]+_)*tokens?)$'
+    client_exchanges: '^(get_token|get_tokens|request_token|callback|grant|oauth_callback)$'
+    clients: '(^|_)(oauth|oauth2|oidc|openid|client|idp|sso)([0-9]*|_client)$'
+    # The parameters of a token request, which a request to the application may bring back from
+    # the provider, and what it brings along to be checked.
+    exchange_parameters: '^(([a-z0-9]+_)*(auth|authorization|oauth|access|login|device)_)?code$|(^|_)code_verifier$|^(oauth_|pkce_)?verifier$|(^|_)refresh_token$|^(redirect|callback)_ur[il]$|^client_(id|secret|assertion)$|^grant_type$|^scopes?$|(^|_)assertion$|^(subject|actor)_token$|^authorization_response$|^auth_code_flow$'
+    exchange_checks: '^(state|nonce|iss|session_state)$'
+    # Documented methods of OAuth libraries that are given the request or its parameters, and
+    # what they do not read from it.
+    request_readers: '^(authorize_access_token|authorization_code_grant|acquire_token_by_auth_code_flow|acquire_token_by_code|callback|oauth_callback|callback_params)$'
+    credentials: '^(header|headers|authorization|authorization_header|auth_header|bearer|bearer_token)$'
+    # An OAuth sign-in callback takes both tokens and ends with the function to call.
+    callback: [access_token, refresh_token]
+    callback_ends: '^(done|cb|callback|next|verified|verify)$'
+    # The session, the objects that frameworks keep it on (`req.session`, `res.locals.session`),
+    # and functions that give such an object. The request of a Python framework has the session as
+    # a dictionary, and an annotation (raw text) tells it from the body of a request. Then
+    # functions that give the session, by all the names in the callee: `getServerSession(options)`,
+    # `sessions.open(request)`, `store.session.findUnique(...)`. A name that only speaks of the
+    # kind of value (`SessionShape.parse(message)`, `Session(**message)`) is none of them.
+    sessions: '^([a-z0-9]+_)*session$'
+    session_holders: '^(req|request|http_request|ctx|context|locals|state|g|handshake|socket|websocket)$'
+    session_mappings: '^(req|request|http_request)$'
+    request_types: '(?i)(^|[^a-z0-9_]|http|wsgi|asgi)request\b'
+    holder_functions: '^(get|use|create|make|current)_([a-z0-9]+_)*(req|request|ctx|context|locals|state|store)$'
+    session_functions: '^auth$|(^|_)(get|use|load|read|fetch|find|open|lookup|retrieve|require|current|verify|exchange_code_for)_([a-z0-9]+_)*session$|(^|_)sessions?_([a-z0-9]+_)*(get|open|load|read|fetch|find|lookup|retrieve|current)(_[a-z0-9]+)*$'
+    # A request, the parts of one that its sender chooses, and further names that are such a part
+    # when they are read from a request (`request.json`).
+    outside: '^(req|request|http_request|ctx|context|event)$'
+    outside_parts: '^(body|raw_body|header|headers|authorization|authorization_header|auth_header|bearer|bearer_token|cookie|cookies|query|query_params|query_string|query_string_parameters|params|path_params|search_params|form|form_data|payload|args|files|input|message|msg|call)$'
+    request_parts: '^(json|get_json|get|post|values|data|meta)$'
+    # What the application or its framework keeps on a request, and the address it was sent to.
+    application_parts: '^(session|app|env|state|locals|platform|config|settings|user|log|logger|signal|method|url|original_url|next_url|href|full_path|get_full_path|build_absolute_uri)$'
+    # Words in the names of what a request, a message or an address brings (`auth_header`,
+    # `getCookie`): a call that passes such a thing hands the token in from outside.
+    carriers: '(^|_)(header|headers|cookie|cookies|bearer|authorization|request|req|body|query|params|param|message|msg|socket|websocket|form|url|href|hash|payload|input|event)(_|$)'
+    # Methods that frameworks call by their names, with what a request brings.
+    framework_methods: '^(authenticate(_[a-z0-9_]+)?|validate(_[a-z0-9_]+)?|verify(_[a-z0-9_]+)?|get_user|load_user|get_validated_token|resolve(_[a-z0-9_]+)?|mutate|dispatch|handle(r|_[a-z0-9_]+)?|process_(request|view)|before_request|on_[a-z0-9_]+|can_activate|has_permission|use|intercept|transform|call|receive|connect|subscribe|get|post|put|patch|delete)$'
+    # Decorators of the languages and their standard libraries that only change how the function
+    # below them runs. Any other one may register it.
+    plain_decorators: '^(staticmethod|classmethod|property|cached_property|cache|lru_cache|wraps|override|overload|abstractmethod|final|deprecated|no_type_check)$'
+    # Classes, by API path, that call no method of the classes that extend them. Any other class
+    # of a package may: its documentation says which methods to override.
+    plain_bases: [abc.ABC, enum.Enum, typing.Generic, typing.NamedTuple, typing.Protocol, typing.TypeVar, typing_extensions.Protocol, events]
+    # Decorators that make a field a column of a stored record (`@Column() accessToken: string`):
+    # it holds what the application stored, and no request.
+    stored_fields: '^([a-z0-9]+_)*column$|^prop(erty)?$'
+    # A request that gives the certificate check up proves nothing (raw text).
+    unchecked: '(?i)reject_?unauthorized["'']?\s*:\s*(false|!1|0)|(verify|verify_ssl|ssl)\s*=\s*(false|0)|(strict_?ssl|verify_?ssl)["'']?\s*:\s*(false|!1|0)|insecure'

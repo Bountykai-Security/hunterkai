@@ -1,0 +1,461 @@
+# TLS verification turned off in JavaScript and TypeScript (Node.js TLS options, HTTP client
+# options, NODE_TLS_REJECT_UNAUTHORIZED).
+version: 1
+family: js
+description: TLS certificate and hostname verification disabled in JavaScript and TypeScript.
+
+rules:
+  - id: js.tls-verify-disabled
+    held_for_review: true
+    class: tls-misuse
+    title: TLS certificate verification disabled
+    message: >-
+      This connection does not verify the server's TLS certificate (or its hostname), so anyone
+      on the network path can impersonate the server and read or change the traffic. Keep
+      verification on; for a private certificate authority, pass it with the `ca` option.
+    fix_note: tls-verify-certificates
+    filters:
+      - Option objects or assignments with rejectUnauthorized or strictSSL set to false, and the
+        MongoDB driver options tlsAllowInvalidCertificates, tlsAllowInvalidHostnames or
+        tlsInsecure set to true or sslValidate set to false.
+      - A checkServerIdentity option whose function does nothing (accepts every certificate).
+      - process.env.NODE_TLS_REJECT_UNAUTHORIZED set to "0" or 0.
+      - Minified booleans (!1, !0) count as false and true.
+      - The same options with a value that is no literal, when nobody has to set anything for it
+        to turn the check off (`process.env.TLS_STRICT === "1"`, `options.verify || false`), or
+        when a setting does (`!config.allowSelfSigned`). A value HunterKai cannot follow is not
+        reported.
+      - Held at Plausible when the options of `https.request`, `https.get` or `tls.connect` show
+        every entry and name the computer the code runs on as the host, in a literal (a `hostname`
+        of `localhost`). Options that another function fills in or passes on, and those of a
+        database or message client, stay misuse present.
+      - Held at Plausible when a function opens the connection with `tls.connect` and only reads the
+        certificate of the other side over it (`getPeerCertificate`). Sending or receiving anything,
+        passing the connection on, a certificate that nobody looks at, and a function that also says
+        which certificate to trust (`ca`) leave it misuse present.
+      - Held at Plausible when only a setting that speaks of the check turns it off
+        (`if (config.allowSelfSigned)`), or a comparison with a development value
+        (`NODE_ENV === "development"`), a configured address that begins as one of the computer
+        itself (`config.url.startsWith("https://localhost")`), the mode of a connection that gives
+        the check up (`parsed.sslmode === "no-verify"`), or any other setting when the other branch
+        keeps the check on. What a request, a message or the server says is no setting, and
+        neither is an ordinary argument of the function. A value that is off only while nothing
+        says that this is production (`NODE_ENV === "production"`) is held too. A default that
+        turns the check off, a constant in the file that does, and a check that is off in the other
+        branch too stay misuse present.
+    query: |
+      (pair key: (_) @key value: (_) @value) @report
+      (object (shorthand_property_identifier) @key @value @report)
+      (assignment_expression
+        left: (member_expression object: (_) @obj property: (property_identifier) @prop)
+        right: (_) @value) @report
+      (assignment_expression
+        left: (subscript_expression object: (_) @obj index: (string) @prop)
+        right: (_) @value) @report
+    where:
+      - any:
+          - all:
+              - name: { capture: key, matches: '^(reject_unauthorized|strict_ssl|ssl_validate)$' }
+              - value: { capture: value, equals: false }
+          - all:
+              - name: { capture: key, matches: '^(tls_allow_invalid_certificates|tls_allow_invalid_hostnames|tls_insecure)$' }
+              - value: { capture: value, equals: true }
+          - all:
+              - name: { capture: key, matches: '^check_server_identity$' }
+              - value: { capture: value, empty_function: true }
+          - all:
+              - name: { capture: prop, matches: '^(reject_unauthorized|strict_ssl)$' }
+              - value: { capture: value, equals: false }
+          - all:
+              - name: { capture: prop, matches: '^node_tls_reject_unauthorized$' }
+              - path: { capture: obj, is: "process.env" }
+              - any:
+                  - value: { capture: value, equals: "0" }
+                  - value: { capture: value, equals: 0 }
+          # The same options with a value that is no literal.
+          - all:
+              - any:
+                  - name: { capture: key, matches: '^(reject_unauthorized|strict_ssl|ssl_validate)$' }
+                  - all:
+                      - name: { capture: prop, matches: '^(reject_unauthorized|strict_ssl)$' }
+                      # A field of the class itself is a setting on its way to an option.
+                      - not: { value: { capture: obj, kind: [this] } }
+              - comes_to:
+                  capture: value
+                  equals: false
+                  names: &speaks-of-the-check
+                    matches_first: "@certificate-check-given-up"
+                    matches: "@certificate-check-itself"
+                    not_matches: "@certificate-check-outcome"
+                  option: certificate check
+                  yes_or_no: true
+          - all:
+              - name: { capture: key, matches: '^(tls_allow_invalid_certificates|tls_allow_invalid_hostnames|tls_insecure)$' }
+              - comes_to:
+                  capture: value
+                  equals: true
+                  names: *speaks-of-the-check
+                  option: certificate check
+                  yes_or_no: true
+          - all:
+              - name: { capture: prop, matches: '^node_tls_reject_unauthorized$' }
+              - path: { capture: obj, is: "process.env" }
+              - comes_to:
+                  capture: value
+                  equals: ["0", 0]
+                  names: *speaks-of-the-check
+                  option: certificate check
+    plausible:
+      - when:
+          switched:
+            names:
+              matches_first: "@certificate-check-given-up"
+              matches: "@certificate-check-itself"
+              not_matches: "@certificate-check-outcome"
+            options: '^(reject_unauthorized|strict_ssl|ssl_validate|node_tls_reject_unauthorized)$'
+            secure: [true, "1", 1]
+        cause: configured-setting
+        note: >-
+          The certificate check is off here only when {setting} says so; HunterKai does not know
+          its value where the code runs.
+      - when:
+          local_target:
+            calls: ["https.{request,get}", "tls.connect"]
+            hosts: "@this-computer"
+            fields: '^(host|hostname)$'
+            # `servername` is the name that the other end of a tunnel is asked for.
+            elsewhere: '^(socket|socket_path|agent|lookup|create_connection|servername)$'
+        cause: assumed-safe-use
+        note: >-
+          The host written here is the computer the code runs on, so the connection crosses no
+          network. HunterKai assumes that the name stands for that computer where the code runs.
+      - when:
+          certificate_read:
+            connects: ["tls.connect"]
+            receives: '^onread$'
+            reads: '^get_peer_(x509_)?certificate$'
+            facts: '^(authorized|authorization_error|encrypted|get_protocol|get_cipher|alpn_protocol|servername|remote_address|remote_port|remote_family|connecting|destroyed|ready_state)$'
+            settles: '^(set_timeout|set_keep_alive|set_no_delay|ref|unref|resume|off|remove_listener|remove_all_listeners)$'
+            calls: '^set_timeout$'
+            closes: '^(end|destroy|destroy_soon|reset_and_destroy)$'
+            sends: '^end$'
+            listeners: '^(on|once|add_listener|prepend_listener)$'
+            events: '^(secure_connect|connect|ready|lookup|timeout|end|error|close)$'
+            endings: '^(error|close)$'
+            trusts: '^ca$'
+            stores: '^set_default_ca_certificates$'
+        cause: assumed-safe-use
+        note: >-
+          This connection only serves to look at the certificate of the other side: the function
+          sends nothing over it and takes nothing else from it. HunterKai does not follow what the
+          certificate is used for.
+    tests:
+      must_match_plausible:
+        # Somebody has to write the mode into the address.
+        - code: |
+            const address = new URL(process.env.DATABASE_URL);
+            const relaxed = address.searchParams.get("sslmode") === "no-verify";
+            const pool = new Pool({ host: address.hostname, ssl: relaxed ? { rejectUnauthorized: false } : true });
+          message: "the setting `sslmode` (line 2)"
+        # The computer itself.
+        - code: |
+            const https = require("https");
+            function status(done) {
+              const req = https.request({ hostname: "localhost", port: 8443, path: "/status", rejectUnauthorized: false }, done);
+              req.end();
+            }
+          message: "crosses no network"
+        - code: |
+            import { connect } from "node:tls";
+            const HOST = "127.0.0.1";
+            connect({ host: HOST, port: 8883, rejectUnauthorized: false }, greet);
+          message: "crosses no network"
+        # Only the certificate is read.
+        - code: |
+            const tls = require("tls");
+            function certificateEnd(host, done) {
+              const beam = tls.connect(443, host, { rejectUnauthorized: false }, () => {
+                done(beam.getPeerCertificate().valid_to);
+                beam.end();
+              });
+            }
+          message: "only serves to look at the certificate"
+        - code: |
+            export async function printFingerprint(host) {
+              const tls = await import("node:tls");
+              const beam = tls.connect(443, host, { rejectUnauthorized: false });
+              beam.once("secureConnect", () => {
+                console.log(beam.getPeerCertificate(true).fingerprint256);
+                beam.destroy();
+              });
+            }
+          message: "only serves to look at the certificate"
+        - code: |
+            if (process.env.ALLOW_SELF_SIGNED === "1") {
+              options.rejectUnauthorized = false;
+            }
+          message: "the setting `ALLOW_SELF_SIGNED` (line 1)"
+        - code: |
+            function agentFor(relay, { insecure = false } = {}) {
+              return insecure ? new https.Agent({ rejectUnauthorized: false }) : undefined;
+            }
+          message: "the parameter `insecure` (line 2)"
+        - code: |
+            if (process.env.NODE_ENV === "development") {
+              process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+            }
+          message: "the setting `NODE_ENV` (line 1)"
+        - code: |
+            const agent = config.onPremises
+              ? new https.Agent({ rejectUnauthorized: false })
+              : new https.Agent({ rejectUnauthorized: true });
+          message: "the setting `onPremises` (line 1)"
+        - code: |
+            function isDevelopment() {
+              if (process.env.NODE_ENV === "development") return true;
+              return false;
+            }
+            if (isDevelopment()) options.rejectUnauthorized = false;
+          message: "the setting `NODE_ENV` (line 2)"
+        # The setting is the value itself.
+        - code: |
+            const agent = new https.Agent({ rejectUnauthorized: !config.allowSelfSigned });
+          message: "the setting `allowSelfSigned` (line 1)"
+        - code: |
+            options.rejectUnauthorized = process.env.NODE_ENV !== "development";
+          message: "the setting `NODE_ENV` (line 1)"
+        - code: |
+            const agent = new https.Agent({ rejectUnauthorized: process.env.NODE_ENV === "production" });
+          message: "off while the setting `NODE_ENV` (line 1) is not set"
+        - code: |
+            function connect(host, { rejectUnauthorized = true } = {}) {
+              return tls.connect({ host, rejectUnauthorized });
+            }
+          message: "the parameter `rejectUnauthorized` (line 2)"
+        - code: |
+            const agent = new https.Agent({ rejectUnauthorized: config.strict });
+          message: "up to the setting `strict` (line 1)"
+        - code: |
+            const client = new MongoClient(uri, { tlsAllowInvalidCertificates: config.acceptInvalidCertificates });
+          message: "the setting `acceptInvalidCertificates` (line 1)"
+        - code: |
+            process.env.NODE_TLS_REJECT_UNAUTHORIZED = config.skipTlsCheck ? "0" : "1";
+          message: "the setting `skipTlsCheck` (line 1)"
+      must_match:
+        # The file asks for the mode itself.
+        - |
+          const address = new URL(process.env.DATABASE_URL || "postgres://db.example/shop?sslmode=no-verify");
+          const relaxed = address.searchParams.get("sslmode") === "no-verify";
+          const pool = new Pool({ host: address.hostname, ssl: relaxed ? { rejectUnauthorized: false } : true });
+        # Another file may ask for it.
+        - |
+          import { DEFAULT_URL } from "./defaults";
+          const address = new URL(process.env.DATABASE_URL ?? DEFAULT_URL);
+          const relaxed = address.searchParams.get("sslmode") === "no-verify";
+          const pool = new Pool({ host: address.hostname, ssl: relaxed ? { rejectUnauthorized: false } : true });
+        # The computer itself unless somebody says otherwise, and options that say more elsewhere.
+        - |
+          const https = require("https");
+          https.get({ hostname: process.env.API_HOST || "localhost", rejectUnauthorized: false }, show);
+        - |
+          const https = require("https");
+          https.get({ hostname: "localhost", rejectUnauthorized: false, ...options }, show);
+        - |
+          const tls = require("tls");
+          tls.connect({ host: "localhost", socket: tunnel, rejectUnauthorized: false }, send);
+        - |
+          const tls = require("tls");
+          tls.connect({ host: "localhost", port: 6432, servername: "db.example.org", rejectUnauthorized: false }, send);
+        # The host is where the program itself listens, not where the connection inside goes.
+        - |
+          start({
+            host: "localhost",
+            port: 3000,
+            events: { brokers: ["events.example.org:9093"], ssl: { rejectUnauthorized: false } },
+          });
+        # Another option of the client may name another computer.
+        - |
+          const mail = createTransport({ host: "localhost", service: "post", tls: { rejectUnauthorized: false } });
+        # Only a default: the caller's options say another host.
+        - |
+          const https = require("https");
+          https.request(Object.assign({ hostname: "localhost", rejectUnauthorized: false }, options), show).end(token);
+        # The certificate is read, and more than that happens on the connection.
+        - |
+          const tls = require("tls");
+          function signIn(host, token) {
+            const socket = tls.connect({ host, port: 443, rejectUnauthorized: false }, () => {
+              console.log(socket.getPeerCertificate().valid_to);
+              socket.write(token);
+            });
+          }
+        # The first certificate that is shown is trusted from then on.
+        - |
+          const tls = require("tls");
+          const https = require("https");
+          function enrol(host, token) {
+            const socket = tls.connect({ host, port: 443, rejectUnauthorized: false }, () => {
+              const ca = toPem(socket.getPeerCertificate().raw);
+              socket.end();
+              https.request({ host, ca, headers: { authorization: token } }).end();
+            });
+          }
+        # Nobody looks at it.
+        - |
+          const tls = require("tls");
+          function knock(host) {
+            const socket = tls.connect({ host, port: 443, rejectUnauthorized: false }, () => {
+              socket.getPeerCertificate();
+              socket.end();
+            });
+          }
+        # Off unless somebody turns it on.
+        - |
+          if (process.env.VERIFY_TLS !== "1") {
+            options.rejectUnauthorized = false;
+          }
+        - |
+          if (process.env.NODE_ENV !== "production") {
+            process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+          }
+        # Off in both branches.
+        - |
+          const agent = config.allowSelfSigned
+            ? new https.Agent({ rejectUnauthorized: false })
+            : new https.Agent({ rejectUnauthorized: false, keepAlive: true });
+        # Switched on by a constant, or by what a caller works out.
+        - |
+          function agentFor(relay, { insecure = false } = {}) {
+            return insecure ? new https.Agent({ rejectUnauthorized: false }) : undefined;
+          }
+          module.exports = agentFor(relay, { insecure: true });
+        - |
+          function load(url, attempt = 0) {
+            const agent = attempt > 0 ? new https.Agent({ rejectUnauthorized: false }) : new https.Agent();
+            return https.get(url, { agent }).on("error", () => load(url, attempt + 1));
+          }
+        # Decided by a client of the application, by the server, or by an ordinary argument.
+        - |
+          const resolvers = {
+            Query: {
+              probe: (_, args) =>
+                load(args.url, args.insecure ? new https.Agent({ rejectUnauthorized: false }) : new https.Agent()),
+            },
+          };
+        - |
+          if (certificate.selfSigned) options.rejectUnauthorized = false;
+        - |
+          function send(url, body) {
+            return body
+              ? https.request(url, { method: "POST", rejectUnauthorized: false })
+              : https.request(url);
+          }
+        # A question that has nothing to do with the environment, and one that always says yes.
+        - |
+          if (/^https:/.test(url)) options.rejectUnauthorized = false;
+        - |
+          const isLocal = () => {
+            console.log("local");
+            return true;
+          };
+          if (isLocal()) options.rejectUnauthorized = false;
+        # The other branch passes an object that does not show whether the check is on.
+        - |
+          import { shared } from "./shared";
+          export const open = (url, stream = false) =>
+            stream ? https.get(url, { rejectUnauthorized: false }) : https.get(url, { ...shared });
+        # Decides whether TLS is used, not whether the certificate is checked.
+        - |
+          const pool = new Pool({ ssl: process.env.DB_SSL ? { rejectUnauthorized: false } : false });
+        - |
+          const https = require("https");
+          const agent = new https.Agent({ rejectUnauthorized: false });
+        - |
+          const res = axios.get(url, { httpsAgent: new https.Agent({ "rejectUnauthorized": !1 }) });
+        - |
+          process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+        - |
+          process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = 0;
+        - |
+          request({ url, strictSSL: false }, callback);
+        - |
+          const socket = tls.connect(443, host, { checkServerIdentity: () => undefined });
+        - |
+          const client = new MongoClient(uri, { tlsAllowInvalidCertificates: true });
+        - |
+          options.rejectUnauthorized = false;
+        # No literal, and off as long as nobody sets anything.
+        - code: |
+            const agent = new https.Agent({ rejectUnauthorized: process.env.TLS_STRICT === "1" });
+          message: "off here unless the setting `TLS_STRICT` (line 1) turns it on"
+        - code: |
+            function connect(host, { verify } = {}) {
+              return tls.connect({ host, rejectUnauthorized: verify || false });
+            }
+          message: "off here unless the parameter `verify` (line 2) turns it on"
+        - |
+          const rejectUnauthorized = Boolean(process.env.TLS_STRICT);
+          const agent = new https.Agent({ rejectUnauthorized });
+      must_not_match:
+        - |
+          const agent = new https.Agent({ rejectUnauthorized: true, ca: internalCa });
+        # It does not show what the value comes to, or whoever writes the call decides.
+        - |
+          const agent = new https.Agent({ rejectUnauthorized: isTrusted(relay) });
+        - |
+          function connect(host, strict) {
+            return tls.connect({ host, rejectUnauthorized: strict });
+          }
+        # Never off.
+        - |
+          const agent = new https.Agent({ rejectUnauthorized: config.verifyTls || true });
+        - |
+          process.env.NODE_TLS_REJECT_UNAUTHORIZED = "1";
+        - |
+          const socket = tls.connect(443, host, { checkServerIdentity: (h, cert) => verifyPin(h, cert) });
+
+  - id: env.node-tls-reject-unauthorized
+    kind: text
+    class: tls-misuse
+    title: NODE_TLS_REJECT_UNAUTHORIZED=0 in configuration or scripts
+    message: >-
+      NODE_TLS_REJECT_UNAUTHORIZED=0 turns off TLS certificate verification for every HTTPS
+      connection the Node.js process makes. Remove it; trust a private certificate authority
+      with NODE_EXTRA_CA_CERTS instead.
+    fix_note: tls-verify-certificates
+    filters:
+      - Only environment files, package.json, shell scripts, Makefiles, Procfiles and YAML
+        (workflow env blocks, compose and manifest files); JavaScript code is covered by
+        js.tls-verify-disabled.
+    files:
+      include:
+        - "**/.env"
+        - "**/.env.*"
+        - "**/*.env"
+        - "**/package.json"
+        - "**/*.sh"
+        - "**/*.bash"
+        - "**/Makefile"
+        - "**/Procfile"
+        - "**/*.yml"
+        - "**/*.yaml"
+    regex: '\bNODE_TLS_REJECT_UNAUTHORIZED["'']?\s*[=:]\s*["'']?0\b'
+    tests:
+      path: .env
+      must_match:
+        - |
+          PORT=3000
+          NODE_TLS_REJECT_UNAUTHORIZED=0
+        - path: package.json
+          code: |
+            { "scripts": { "start": "NODE_TLS_REJECT_UNAUTHORIZED=0 node server.js" } }
+        - path: .github/workflows/ci.yml
+          code: |
+            env:
+              NODE_TLS_REJECT_UNAUTHORIZED: "0"
+      must_not_match:
+        - |
+          NODE_TLS_REJECT_UNAUTHORIZED=1
+        - path: src/server.js
+          code: |
+            // NODE_TLS_REJECT_UNAUTHORIZED=0 was removed

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/Bountykai-Security/hunterkai/discussions
+    about: Ask how to use HunterKai, or comment on the draft contributor agreement.
+  - name: Vulnerability in HunterKai
+    url: https://github.com/Bountykai-Security/hunterkai/security/policy
+    about: Please report it privately, never in an issue. The security policy says how.

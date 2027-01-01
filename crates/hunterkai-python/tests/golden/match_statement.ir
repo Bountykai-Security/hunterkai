@@ -1,0 +1,22 @@
+module match_statement (match_statement.py)
+  binding route = Function { func: 1 }
+  f0 Module match_statement parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function match_statement.route parent=Some(0) class=None
+    param command #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = v0.split @2:11
+    v2 = call#0 @2:11
+    v3 = unpack v2[0] @3:15
+    v4 = unpack v2[0] @5:15
+    v5 = unpack v2[1] @5:23
+    v6 = List {...v2} @5:29
+    v7 = v2.user @7:23
+    v8 = v2.y @9:27
+    v9 = v2.x @9:41
+    v10 = phi [v8, v9] @9:14
+    v11 = const Null @14:22
+    v12 = phi [v3, v4] @2:5
+    v13 = phi [v3, v5, v7, v10, v2, v11] @2:5
+    call#0 Plain `command.split` callee=v1 recv=v0 args=[] -> v2 @2:11
+    return v13

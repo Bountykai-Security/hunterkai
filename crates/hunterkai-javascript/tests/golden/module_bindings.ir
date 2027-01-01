@@ -1,0 +1,19 @@
+module module_bindings (module_bindings.js)
+  binding handler = Function { func: 1 }
+  binding handler = Function { func: 2 }
+  binding count = Value { value: 9 }
+  binding implicitGlobal = Value { value: 10 }
+  f0 Module module_bindings parent=None class=None
+    v0 = const Undefined @2:5
+    v1 = global process @3:5
+    v2 = v1.env @3:5
+    v3 = v2.DEBUG @3:5
+    v4 = func f1 @4:13
+    v5 = func f2 @6:13
+    v6 = phi [v4, v5] @3:1
+    v7 = const Num("0") @8:13
+    v8 = const Num("1") @9:17
+    v9 = op Arith [v7, v8] @9:9
+    v10 = const Str("set") @10:18
+  f1 Function module_bindings:debugHandler parent=Some(0) class=None
+  f2 Function module_bindings:prodHandler parent=Some(0) class=None

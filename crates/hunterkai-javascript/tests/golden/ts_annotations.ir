@@ -1,0 +1,50 @@
+module ts_annotations (ts_annotations.ts)
+  import#0 Member local=Request module=express member=Request in f0
+  import#1 Member local=Response module=express member=Response in f0
+  import#2 Namespace local=express module=express member=- in f0
+  export handler = Local { name: "handler" }
+  binding Request = Import { import: 0 }
+  binding Response = Import { import: 1 }
+  binding express = Import { import: 2 }
+  binding handler = Function { func: 1 }
+  binding cb = Function { func: 2 }
+  f0 Module ts_annotations parent=None class=None
+    v0 = import#0 @3:15
+    v1 = import#1 @3:24
+    v2 = import#2 @4:8
+    v3 = func f1 @5:8
+    v4 = func f2 @12:12
+  f1 Function ts_annotations:handler parent=Some(0) class=None async
+    param req #0 Positional v0 ann=Request default=None
+    param res #1 Positional v1 ann=express.Response default=None
+    param opt #2 Positional v2 ann=Opts default=None
+    v0 = param#0 @5:31
+    v1 = param#1 @5:61
+    v2 = param#2 @5:84
+    v3 = global connect @6:30
+    v4 = call#0 @6:30
+    v5 = await v4 @6:24
+    v6 = const Null @7:27
+    v7 = v5.find @8:16
+    v8 = v0.params @8:24
+    v9 = v8.id @8:24
+    v10 = call#1 @8:16
+    v11 = await v10 @8:10
+    v12 = v0.body @9:11
+    v13 = v1.json @10:3
+    v14 = call#2 @10:3
+    call#0 Plain `connect` callee=v3 recv=- args=[] -> v4 @6:30
+    call#1 Plain `db.find` callee=v7 recv=v5 args=[v9] -> v10 @8:16
+    call#2 Plain `res.json` callee=v13 recv=v1 args=[v11, v12] -> v14 @10:3
+    var-annotation db v5 ann=Database
+    var-annotation user v6 ann=User
+    var-annotation user v11 ann=User
+    var-annotation { body } v0 ann=-
+  f2 Arrow ts_annotations:cb parent=Some(0) class=None
+    param req #0 Positional v0 ann=Request default=None
+    param n #1 Positional v1 ann=Array default=None
+    v0 = param#0 @12:13
+    v1 = param#1 @12:44
+    v2 = v0.user @12:68
+    v3 = v2.name @12:68
+    return v3

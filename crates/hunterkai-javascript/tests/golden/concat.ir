@@ -1,0 +1,33 @@
+module concat (concat.js)
+  binding build = Function { func: 1 }
+  f0 Module concat parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function concat:build parent=Some(0) class=None
+    param id #0 Positional v0 ann=- default=None
+    param n #1 Positional v1 ann=- default=None
+    param m #2 Positional v2 ann=- default=None
+    param name #3 Positional v3 ann=- default=None
+    v0 = param#0 @2:16
+    v1 = param#1 @2:20
+    v2 = param#2 @2:23
+    v3 = param#3 @2:26
+    v4 = const Num("1") @3:23
+    v5 = op Arith [v1, v2, v4] @3:15
+    v6 = const Str("id=") @4:18
+    v7 = concat ["id=", v0] @5:14
+    v8 = const Str("a") @6:14
+    v9 = concat ["a", v1, v2] @6:14
+    v10 = const Str("!") @7:22
+    v11 = concat [v1, v2, "!"] @7:14
+    v12 = const Str("x") @8:15
+    v13 = concat ["x", v0] @8:15
+    v14 = const Str("y") @8:28
+    v15 = concat ["y", v3] @8:28
+    v16 = concat ["x", v0, "y", v3] @8:14
+    v17 = const Str("WHERE ") @9:12
+    v18 = const Str("name = '") @10:9
+    v19 = const Str("'") @10:29
+    v20 = concat ["name = '", v3, "'"] @10:9
+    v21 = concat ["WHERE name = '", v3, "'"] @10:3
+    v22 = Array {v5, v7, v9, v11, v16, v21} @11:10
+    return v22

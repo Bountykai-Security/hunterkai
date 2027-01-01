@@ -1,0 +1,13 @@
+# Route policy of the workspace app. Server Actions are public endpoints too, so the default
+# covers them.
+version: 1
+default: authentication
+routes:
+  - path: "/api/health"
+    require: public
+objects:
+  - model: project
+    require: ownership
+checks:
+  - function: "lib/auth:requireUser"
+    kind: authentication

@@ -1,0 +1,25 @@
+module boolean_conditional (boolean_conditional.py)
+  binding choose = Function { func: 1 }
+  f0 Module boolean_conditional parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function boolean_conditional.choose parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    param b #1 Positional v1 ann=- default=None
+    param c #2 Positional v2 ann=- default=None
+    param d #3 Positional v3 ann=- default=None
+    v0 = param#0 @1:12
+    v1 = param#1 @1:15
+    v2 = param#2 @1:18
+    v3 = param#3 @1:21
+    v4 = select [v0, v1] @2:9
+    v5 = select [v0, v1, v2] @3:9
+    v6 = select [v0, v1] @4:9
+    v7 = op Unary [v0] @5:9
+    v8 = op Compare [v0, v1, v2] @6:9
+    v9 = op Compare [v0, v1] @7:9
+    v10 = const Null @8:18
+    v11 = op Compare [v0, v10] @8:9
+    v12 = op Unary [v0] @9:9
+    v13 = select [v3, v2] @10:9
+    v14 = Tuple {v4, v3, v6, v7, v8, v9, v11, v12, v13} @11:12
+    return v14

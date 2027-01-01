@@ -1,0 +1,55 @@
+module class_method_kinds (class_method_kinds.py)
+  binding Account = Class { class: 0 }
+  class#0 class_method_kinds.Account bases=[] methods=[2, 3, 4, 5, 6] in f0
+  f0 Module class_method_kinds parent=None class=None
+    v0 = class#0 @1:1
+  f1 ClassBody class_method_kinds.Account parent=Some(0) class=Some(0)
+    v0 = global staticmethod @2:6
+    v1 = func f2 @3:5
+    v2 = call#0 @2:5
+    v3 = global classmethod @6:6
+    v4 = func f3 @7:5
+    v5 = call#1 @6:5
+    v6 = global property @10:6
+    v7 = func f4 @11:5
+    v8 = call#2 @10:5
+    v9 = v8.setter @14:6
+    v10 = func f5 @15:5
+    v11 = call#3 @14:5
+    v12 = func f6 @18:5
+    call#0 Decorator `staticmethod` callee=v0 recv=- args=[v1] -> v2 @2:5
+    call#1 Decorator `classmethod` callee=v3 recv=- args=[v4] -> v5 @6:5
+    call#2 Decorator `property` callee=v6 recv=- args=[v7] -> v8 @10:5
+    call#3 Decorator `balance.setter` callee=v9 recv=- args=[v10] -> v11 @14:5
+  f2 StaticMethod class_method_kinds.Account.parse parent=Some(1) class=Some(0)
+    param text #0 Positional v0 ann=- default=None
+    decorator staticmethod v0 call=None
+    v0 = param#0 @3:15
+    return v0
+  f3 ClassMethod class_method_kinds.Account.create parent=Some(1) class=Some(0)
+    param cls #0 Receiver v0 ann=- default=None
+    param raw #1 Positional v1 ann=- default=None
+    decorator classmethod v3 call=None
+    v0 = param#0 @7:16
+    v1 = param#1 @7:21
+    v2 = call#0 @8:16
+    call#0 Plain `cls` callee=v0 recv=- args=[v1] -> v2 @8:16
+    return v2
+  f4 Getter class_method_kinds.Account.balance parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    decorator property v6 call=None
+    v0 = param#0 @11:17
+    v1 = v0._balance @12:16
+    return v1
+  f5 Setter class_method_kinds.Account.balance#2 parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    param value #1 Positional v1 ann=- default=None
+    decorator balance.setter v9 call=None
+    v0 = param#0 @15:17
+    v1 = param#1 @15:23
+    store Field { base: 0, name: "_balance" } <- v1 @16:9
+  f6 ClassMethod class_method_kinds.Account.__init_subclass__ parent=Some(1) class=Some(0)
+    param cls #0 Receiver v0 ann=- default=None
+    param kw #1 KwArgs v1 ann=- default=None
+    v0 = param#0 @18:27
+    v1 = param#1 @18:32

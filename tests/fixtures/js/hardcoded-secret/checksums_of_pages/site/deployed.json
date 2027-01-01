@@ -1,0 +1,10 @@
+{
+  "server": "example.org",
+  "checksums": {
+    "start": "5ca830852c6fe9c72f39d80f6d3228c08d0b1cff7bae669255aaf80d2d7f1fc9",
+    "courses": "e7ec3b982459bed2bd60cd0d460a6952790b048485f8c2c80774343c5e40ecc3",
+    "courses.glazing": "38d97dcb88930c2555c27f0c98f2973ca9b75425d4dcb9f0ec51f89eeb68aac0",
+    "account.password": "456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123",
+    "opening-hours": "494a2a78cff5fa0b179383a7b1c741c8152f6d7446306107758f18dffab8c90c"
+  }
+}

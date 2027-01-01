@@ -1,0 +1,24 @@
+module cjs_esm_mix (cjs_esm_mix.js)
+  import#0 Default local=config module=./config member=- in f0
+  import#1 Require local=db module=./db member=- in f0
+  export query = Local { name: "query" }
+  export legacy = Value { value: 2 }
+  binding config = Import { import: 0 }
+  binding db = Import { import: 1 }
+  binding query = Function { func: 1 }
+  f0 Module cjs_esm_mix parent=None class=None
+    v0 = import#0 @2:8
+    v1 = import#1 @3:12
+    v2 = func f1 @4:22
+    v3 = global module @5:1
+    v4 = v3.exports @5:1
+    store Field { base: 4, name: "legacy" } <- v2 @5:1
+  f1 Arrow cjs_esm_mix:query parent=Some(0) class=None
+    param sql #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:23
+    v1 = global db @4:31
+    v2 = v1.run @4:31
+    v3 = global config @4:43
+    v4 = call#0 @4:31
+    call#0 Plain `db.run` callee=v2 recv=v1 args=[v0, v3] -> v4 @4:31
+    return v4

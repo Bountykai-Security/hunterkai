@@ -1,0 +1,29 @@
+module membership_narrowing_elif (membership_narrowing_elif.py)
+  binding SIZES = Value { value: 2 }
+  binding size_of = Function { func: 1 }
+  f0 Module membership_narrowing_elif parent=None class=None
+    v0 = const Num("1") @1:10
+    v1 = const Num("2") @1:13
+    v2 = Tuple {v0, v1} @1:9
+    v3 = func f1 @4:1
+  f1 Function membership_narrowing_elif.size_of parent=Some(0) class=None
+    param value #0 Positional v0 ann=- default=None
+    param fallback #1 Positional v1 ann=- default=None
+    v0 = param#0 @4:13
+    v1 = param#1 @4:20
+    v2 = op Compare [v0, v1] @5:8
+    v3 = global SIZES @7:23
+    v4 = op Compare [v0, v3] @7:10
+    v5 = const Num("1") @7:23
+    v6 = const Num("2") @7:23
+    v7 = select [v5, v6] @7:10
+    v8 = const Num("1") @8:18
+    v9 = const Num("3") @9:25
+    v10 = const Num("4") @9:28
+    v11 = Tuple {v9, v10} @9:24
+    v12 = op Compare [v7, v11] @9:15
+    v13 = op Unary [v12] @9:10
+    v14 = select [v9, v10] @9:10
+    v15 = phi [v1, v8, v7, v14] @5:5
+    v16 = phi [v0, v7, v14] @5:5
+    return v15

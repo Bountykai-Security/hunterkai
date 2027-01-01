@@ -1,0 +1,22 @@
+module generators (generators.py)
+  binding gen = Function { func: 1 }
+  binding pairs = Function { func: 2 }
+  f0 Module generators parent=None class=None
+    v0 = func f1 @1:1
+    v1 = func f2 @9:1
+  f1 Function generators.gen parent=Some(0) class=None generator
+    param items #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:9
+    v1 = iter v0 @2:9
+    v2 = global other @4:16
+    v3 = call#0 @4:16
+    v4 = iter v3 @4:16
+    v5 = unknown value sent to a generator @5:16
+    call#0 Plain `other` callee=v2 recv=- args=[v0] -> v3 @4:16
+    return v1, v4, v5
+  f2 Function generators.pairs parent=Some(0) class=None generator
+    v0 = const Num("1") @10:11
+    v1 = const Num("2") @10:14
+    v2 = Tuple {v0, v1} @10:11
+    return v2
+  unsupported yield @5:16

@@ -1,0 +1,22 @@
+module nested_loops (nested_loops.py)
+  binding grid = Function { func: 1 }
+  f0 Module nested_loops parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function nested_loops.grid parent=Some(0) class=None
+    param rows #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = List {} @2:11
+    v2 = iter v0 @3:9
+    v3 = iter v2 @4:13
+    v4 = v3.strip @5:20
+    v5 = call#0 @5:20
+    v6 = v1.append @6:13
+    v7 = call#1 @6:13
+    v8 = phi [v9] @3:5
+    v9 = phi [v8, v3] @4:9
+    v10 = phi [v11] @3:5
+    v11 = phi [v10, v5] @4:9
+    v12 = Tuple {v1, v11} @8:12
+    call#0 Plain `c.strip` callee=v4 recv=v3 args=[] -> v5 @5:20
+    call#1 Plain `out.append` callee=v6 recv=v1 args=[v5] -> v7 @6:13
+    return v12

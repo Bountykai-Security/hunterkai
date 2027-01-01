@@ -1,0 +1,62 @@
+# XML parsers configured to resolve external entities, in Python.
+version: 1
+family: python
+description: XML parser configuration that enables external entities or network access.
+
+rules:
+  - id: py.xxe-parser-config
+    class: xxe
+    title: XML parser configured to resolve external entities
+    message: >-
+      This XML parser is explicitly configured to resolve entities or fetch external resources.
+      A document can then read local files or make the server send requests (XXE). Parse
+      untrusted XML with defusedxml, or keep resolve_entities=False and no_network=True.
+    fix_note: xml-parser-hardening
+    filters:
+      - lxml XMLParser created with resolve_entities=True or no_network=False, resolved through
+        imports.
+      - A SAX parser with feature_external_ges or feature_external_pes switched on.
+    query: |
+      (call function: (_) @callee) @report
+      (call
+        function: (attribute attribute: (identifier) @method)
+        arguments: (argument_list . (_) @feature . (_) @flag)
+        (#eq? @method "setFeature")) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: ["lxml.etree.{XMLParser,XMLPullParser,iterparse}"] }
+              - any:
+                  - arg: { name: resolve_entities, value: { equals: true } }
+                  - arg: { name: no_network, value: { equals: false } }
+          - all:
+              - value: { capture: feature, path: ["xml.sax.handler.{feature_external_ges,feature_external_pes}"] }
+              - any:
+                  - value: { capture: flag, equals: true }
+                  - value: { capture: flag, equals: 1 }
+    tests:
+      must_match:
+        - |
+          from lxml import etree
+          parser = etree.XMLParser(resolve_entities=True)
+          tree = etree.fromstring(data, parser)
+        - |
+          from lxml import etree
+          parser = etree.XMLParser(no_network=False, load_dtd=True)
+        - |
+          import xml.sax
+          from xml.sax.handler import feature_external_ges
+          parser = xml.sax.make_parser()
+          parser.setFeature(feature_external_ges, True)
+      must_not_match:
+        - |
+          from lxml import etree
+          parser = etree.XMLParser(resolve_entities=False, no_network=True)
+        - |
+          import xml.sax
+          from xml.sax.handler import feature_external_ges
+          parser = xml.sax.make_parser()
+          parser.setFeature(feature_external_ges, False)
+        - |
+          import defusedxml.ElementTree as ET
+          tree = ET.fromstring(data)

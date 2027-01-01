@@ -1,0 +1,42 @@
+module nested_function_scopes (nested_function_scopes.py)
+  binding outer = Function { func: 1 }
+  class#0 nested_function_scopes.outer.Handler bases=[] methods=[5] in f1
+    field payload = Some((4, 0)) static=true
+  f0 Module nested_function_scopes parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function nested_function_scopes.outer parent=Some(0) class=None
+    param request #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = v0.json @2:12
+    v2 = func f2 @4:5
+    v3 = func f3 @7:5
+    v4 = class#0 @11:5
+    v5 = call#0 @17:5
+    v6 = call#1 @18:12
+    v7 = Tuple {v6, v4} @18:12
+    call#0 Plain `update` callee=v3 recv=- args=[] -> v5 @17:5
+    call#1 Plain `validate` callee=v2 recv=- args=[] -> v6 @18:12
+    return v7
+  f2 Function nested_function_scopes.outer.validate parent=Some(1) class=None
+    capture#0 data outer=Some((1, 1))
+    v0 = capture#0 @5:16
+    v1 = v0.id @5:16
+    return v1
+  f3 Function nested_function_scopes.outer.update parent=Some(1) class=None
+    capture#0 data outer=Some((1, 1))
+    v0 = global clean @9:16
+    v1 = capture#0 @9:22
+    v2 = call#0 @9:16
+    call#0 Plain `clean` callee=v0 recv=- args=[v1] -> v2 @9:16
+    store Capture { capture: 0 } <- v2 @9:9
+  f4 ClassBody nested_function_scopes.outer.Handler parent=Some(1) class=Some(0)
+    capture#0 data outer=Some((1, 1))
+    v0 = capture#0 @12:19
+    v1 = func f5 @14:9
+  f5 Method nested_function_scopes.outer.Handler.run parent=Some(4) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    capture#0 data outer=Some((1, 1))
+    v0 = param#0 @14:17
+    v1 = capture#0 @15:20
+    keeps its receiver, calling []
+    return v1

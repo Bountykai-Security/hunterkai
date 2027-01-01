@@ -1,0 +1,55 @@
+[package]
+name = "hunterkai-engine"
+description = "HunterKai engine binary: scan pipeline, CLI and JSON-RPC sidecar"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+hunterkai-core.workspace = true
+hunterkai-ir.workspace = true
+hunterkai-universe.workspace = true
+hunterkai-parse.workspace = true
+hunterkai-python.workspace = true
+hunterkai-javascript.workspace = true
+hunterkai-specs.workspace = true
+hunterkai-flow.workspace = true
+hunterkai-misuse.workspace = true
+hunterkai-ledger.workspace = true
+hunterkai-report.workspace = true
+blake3.workspace = true
+clap.workspace = true
+globset.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tempfile.workspace = true
+
+# The per-worker memory cap, applied with the operating system's own mechanism.
+[target.'cfg(windows)'.dependencies]
+win-custody.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+rlimit.workspace = true
+
+# The process counters of the scan profile (`src/profile/process.rs`).
+[target.'cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "hunterkai_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hunterkai-engine"
+path = "src/main.rs"

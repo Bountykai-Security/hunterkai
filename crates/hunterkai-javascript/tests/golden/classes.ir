@@ -1,0 +1,61 @@
+module classes (classes.js)
+  binding Repo = Class { class: 0 }
+  class#0 classes:Repo bases=[0] methods=[1, 2, 3, 4, 5, 6] in f0
+    field table = Some((1, 1)) static=false
+    field instances = Some((0, 2)) static=true
+    field #secret = None static=false
+  f0 Module classes parent=None class=None
+    v0 = global Base @2:20
+    v1 = class#0 @2:1
+    v2 = const Num("0") @4:22
+  f1 Constructor classes:Repo.constructor parent=Some(0) class=Some(0)
+    param db #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:15
+    v1 = const Str("users") @3:11
+    v2 = this @3:11
+    v3 = super @7:5
+    v4 = call#0 @7:5
+    v5 = this @8:5
+    call#0 Plain `super` callee=v3 recv=- args=[v0] -> v4 @7:5
+    store Field { base: 2, name: "table" } <- v1 @3:11
+    store Field { base: 5, name: "db" } <- v0 @8:5
+    keeps its receiver, calling []
+  f2 Method classes:Repo.find parent=Some(0) class=Some(0)
+    param id #0 Positional v0 ann=- default=None
+    v0 = param#0 @10:8
+    v1 = this @11:12
+    v2 = v1.db @11:12
+    v3 = v2.query @11:12
+    v4 = const Str("SELECT * FROM ") @11:26
+    v5 = this @11:45
+    v6 = v5.table @11:45
+    v7 = const Str(" WHERE id = ") @11:58
+    v8 = concat ["SELECT * FROM ", v6, " WHERE id = ", v0] @11:26
+    v9 = call#0 @11:12
+    call#0 Plain `this.db.query` callee=v3 recv=v2 args=[v8] -> v9 @11:12
+    keeps its receiver, calling []
+    return v9
+  f3 StaticMethod classes:Repo.create parent=Some(0) class=Some(0)
+    v0 = global Repo @13:32
+    v1 = global connect @13:37
+    v2 = call#0 @13:37
+    v3 = call#1 @13:28
+    call#0 Plain `connect` callee=v1 recv=- args=[] -> v2 @13:37
+    call#1 New `Repo` callee=v0 recv=- args=[v2] -> v3 @13:28
+    return v3
+  f4 Getter classes:Repo.size parent=Some(0) class=Some(0)
+    v0 = this @14:23
+    v1 = v0.#secret @14:23
+    return v1
+  f5 Setter classes:Repo.size#1 parent=Some(0) class=Some(0)
+    param v #0 Positional v0 ann=- default=None
+    v0 = param#0 @15:12
+    v1 = this @15:17
+    store Field { base: 1, name: "#secret" } <- v0 @15:17
+  f6 Method classes:Repo.rows parent=Some(0) class=Some(0) async generator
+    v0 = super @16:26
+    v1 = v0.rows @16:26
+    v2 = call#0 @16:26
+    v3 = iter v2 @16:19
+    call#0 Plain `super.rows` callee=v1 recv=v0 args=[] -> v2 @16:26
+    return v3

@@ -1,0 +1,24 @@
+module super_calls (super_calls.py)
+  binding Child = Class { class: 0 }
+  class#0 super_calls.Child bases=[0] methods=[2] in f0
+  f0 Module super_calls parent=None class=None
+    v0 = global Parent @1:13
+    v1 = class#0 @1:1
+  f1 ClassBody super_calls.Child parent=Some(0) class=Some(0)
+    v0 = func f2 @2:5
+  f2 Constructor super_calls.Child.__init__ parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    param x #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:18
+    v1 = param#1 @2:24
+    v2 = super @3:9
+    v3 = v2.__init__ @3:9
+    v4 = call#0 @3:9
+    v5 = global Child @4:15
+    v6 = super @4:9
+    v7 = v6.setup @4:9
+    v8 = call#1 @4:9
+    call#0 Plain `super().__init__` callee=v3 recv=v2 args=[v1] -> v4 @3:9
+    call#1 Plain `super(Child, self).setup` callee=v7 recv=v6 args=[] -> v8 @4:9
+    store Field { base: 0, name: "x" } <- v1 @5:9
+    calls 1 base constructor(s) first

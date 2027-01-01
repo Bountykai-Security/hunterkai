@@ -1,0 +1,112 @@
+# Deserializers that rebuild functions or arbitrary objects from text.
+pack: js/serialization
+family: js
+version: 1
+description: >-
+  Deserializers that can run code while they rebuild a value: node-serialize, funcster,
+  serialize-to-js and js-yaml with the full schema. JSON.parse is not among them.
+models: [node-serialize, funcster, serialize-to-js, js-yaml]
+detect: [node-serialize, funcster, serialize-to-js, js-yaml]
+
+sinks:
+  - id: js.serialization.node-serialize
+    paths: [node-serialize.unserialize]
+    class: deserialization
+    args: [0]
+    note: >-
+      Functions marked with the _$$ND_FUNC$$_ prefix are rebuilt with eval, and one that is
+      invoked immediately runs during unserialize.
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        const serialize = require("node-serialize");
+        const { source } = require("hunterkai_test");
+        const session = serialize.unserialize(source());
+        console.log(session.user);
+      must_not_flow: |
+        const serialize = require("node-serialize");
+        const { source } = require("hunterkai_test");
+        const session = JSON.parse(source());
+        const defaults = serialize.unserialize(serialize.serialize({ theme: "light" }));
+        console.log(session.user, defaults.theme);
+
+  - id: js.serialization.funcster
+    paths: ["funcster.{deepDeserialize,deserialize}"]
+    class: deserialization
+    args: [0]
+    note: funcster rebuilds serialized functions by compiling their source text.
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        const funcster = require("funcster");
+        const { source } = require("hunterkai_test");
+        const handlers = funcster.deepDeserialize(JSON.parse(source()));
+        console.log(handlers);
+      must_not_flow: |
+        const funcster = require("funcster");
+        const { source } = require("hunterkai_test");
+        const stored = funcster.deepSerialize({ greet: function () { return "hi"; } });
+        const handlers = funcster.deepDeserialize(stored);
+        console.log(handlers, JSON.parse(source()));
+
+  - id: js.serialization.serialize-to-js
+    paths: [serialize-to-js.deserialize]
+    class: deserialization
+    args: [0]
+    note: The deserialize function of serialize-to-js evaluates its input as JavaScript.
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        const { deserialize } = require("serialize-to-js");
+        const { source } = require("hunterkai_test");
+        const state = deserialize(source());
+        console.log(state);
+      must_not_flow: |
+        const { serialize } = require("serialize-to-js");
+        const { source } = require("hunterkai_test");
+        const text = serialize({ query: source() });
+        console.log(text);
+
+  - id: js.serialization.js-yaml-full-schema
+    paths: ["js-yaml.{load,loadAll}"]
+    class: deserialization
+    args: [0]
+    when:
+      - arg: 1
+        field: schema
+        path: js-yaml.DEFAULT_FULL_SCHEMA
+    note: >-
+      DEFAULT_FULL_SCHEMA (js-yaml 3) accepts !!js/function and !!js/regexp, which build
+      functions from document text. js-yaml 4 removed it; its load is safe by default.
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        const yaml = require("js-yaml");
+        const { source } = require("hunterkai_test");
+        const config = yaml.load(source(), { schema: yaml.DEFAULT_FULL_SCHEMA });
+        console.log(config);
+      must_not_flow: |
+        const yaml = require("js-yaml");
+        const { source } = require("hunterkai_test");
+        const config = yaml.load(source(), { schema: yaml.JSON_SCHEMA });
+        console.log(config);
+
+  - id: js.serialization.js-yaml-full-schema-load-all
+    paths: [js-yaml.loadAll]
+    class: deserialization
+    args: [0]
+    when:
+      - arg: 2
+        field: schema
+        path: js-yaml.DEFAULT_FULL_SCHEMA
+    note: loadAll(text, iterator, options) with DEFAULT_FULL_SCHEMA.
+    fix_note: deserialize-untrusted
+    tests:
+      must_flow: |
+        const yaml = require("js-yaml");
+        const { source } = require("hunterkai_test");
+        yaml.loadAll(source(), (doc) => console.log(doc), { schema: yaml.DEFAULT_FULL_SCHEMA });
+      must_not_flow: |
+        const yaml = require("js-yaml");
+        const { source } = require("hunterkai_test");
+        yaml.loadAll(source(), (doc) => console.log(doc), { schema: yaml.CORE_SCHEMA });

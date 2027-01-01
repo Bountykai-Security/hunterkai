@@ -1,0 +1,25 @@
+[package]
+name = "hunterkai-flow"
+description = "HunterKai binding, value-flow graph and taint analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+hashbrown.workspace = true
+hunterkai-core.workspace = true
+hunterkai-ir.workspace = true
+hunterkai-specs.workspace = true
+regex.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+smallvec.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

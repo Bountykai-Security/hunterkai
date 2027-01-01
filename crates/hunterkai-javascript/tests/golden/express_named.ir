@@ -1,0 +1,79 @@
+module express_named (express_named.js)
+  import#0 Member local= module=express member=Router in f0
+  export * = Value { value: 2 }
+  binding router = Value { value: 2 }
+  binding controller = Value { value: 5 }
+  binding audit = Function { func: 1 }
+  f0 Module express_named parent=None class=None
+    v0 = func f1 @7:1
+    v1 = import#0 @2:16
+    v2 = call#0 @2:16
+    v3 = func f2 @4:3
+    v4 = func f3 @5:11
+    v5 = Object {show: v3, remove: v4} @3:20
+    v6 = v2.get @8:1
+    v7 = const Str("/items/:id") @8:12
+    v8 = v5.show @8:34
+    v9 = Array {v0, v8} @8:26
+    v10 = call#1 @8:1
+    v11 = v2.delete @9:1
+    v12 = const Str("/items/:id") @9:15
+    v13 = v5.remove @9:36
+    v14 = call#2 @9:1
+    v15 = v2.route @10:1
+    v16 = const Str("/items") @10:14
+    v17 = call#3 @10:1
+    v18 = v17.get @10:1
+    v19 = v5.show @10:28
+    v20 = call#4 @10:1
+    v21 = v20.post @10:1
+    v22 = call#5 @10:1
+    v23 = global module @11:1
+    call#0 Plain `require("express").Router` callee=v1 recv=- args=[] -> v2 @2:16
+    call#1 Plain `router.get` callee=v6 recv=v2 args=[v7, v9] -> v10 @8:1
+    call#2 Plain `router.delete` callee=v11 recv=v2 args=[v12, v0, v13] -> v14 @9:1
+    call#3 Plain `router.route` callee=v15 recv=v2 args=[v16] -> v17 @10:1
+    call#4 Plain `router.route("/items").get` callee=v18 recv=v17 args=[v19] -> v20 @10:1
+    call#5 Plain `router.route("/items").get(controller.show).post` callee=v21 recv=v20 args=[v0] -> v22 @10:1
+    store Field { base: 23, name: "exports" } <- v2 @11:1
+  f1 Function express_named:audit parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    param next #2 Positional v2 ann=- default=None
+    v0 = param#0 @7:16
+    v1 = param#1 @7:21
+    v2 = param#2 @7:26
+    v3 = global log @7:34
+    v4 = v0.ip @7:38
+    v5 = call#0 @7:34
+    v6 = call#1 @7:47
+    call#0 Plain `log` callee=v3 recv=- args=[v4] -> v5 @7:34
+    call#1 Plain `next` callee=v2 recv=- args=[] -> v6 @7:47
+  f2 Method express_named:controller.show parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    v0 = param#0 @4:8
+    v1 = param#1 @4:13
+    v2 = v1.render @4:20
+    v3 = const Str("show") @4:31
+    v4 = v0.params @4:45
+    v5 = v4.id @4:45
+    v6 = Object {id: v5} @4:39
+    v7 = call#0 @4:20
+    call#0 Plain `res.render` callee=v2 recv=v1 args=[v3, v6] -> v7 @4:20
+  f3 Arrow express_named:controller.remove parent=Some(0) class=None async
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    v0 = param#0 @5:18
+    v1 = param#1 @5:23
+    v2 = global db @5:39
+    v3 = v2.remove @5:39
+    v4 = v0.params @5:49
+    v5 = v4.id @5:49
+    v6 = call#0 @5:39
+    v7 = await v6 @5:33
+    v8 = v1.sendStatus @5:65
+    v9 = const Num("204") @5:80
+    v10 = call#1 @5:65
+    call#0 Plain `db.remove` callee=v3 recv=v2 args=[v5] -> v6 @5:39
+    call#1 Plain `res.sendStatus` callee=v8 recv=v1 args=[v9] -> v10 @5:65

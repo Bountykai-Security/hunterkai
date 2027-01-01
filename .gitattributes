@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.gz binary
+*.zip binary
+*.wasm binary
+*.node binary
+
+# Code written to be scanned is not counted in GitHub's language statistics.
+tests/fixtures/** linguist-vendored
+**/tests/golden/** linguist-vendored

@@ -1,0 +1,67 @@
+# Svelte components: the {@html} tag. See core.yaml for the conventions shared by every pack.
+#
+# A component's markup is lowered into a function `<template>` that reads the component's
+# script bindings; each `{@html expression}` there is a JSX-like call of the innermost
+# enclosing element (empty at the top level of the markup) whose one prop is `@html`. See
+# docs/engine-design.md.
+pack: js/svelte
+family: js
+version: 1
+description: >-
+  Svelte components: the {@html} tag, which inserts an expression's value into the page as
+  HTML without escaping it.
+models: [svelte]
+detect: [svelte]
+
+sinks:
+  - id: js.svelte.html-tag
+    paths: ["*.@html"]
+    kind: jsx-prop
+    class: xss-dom
+    position: html
+    note: >-
+      {@html expression} inserts the value as markup, unescaped; a plain {expression} is
+      escaped and inserted as text.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow:
+        - |
+          <script>
+            import { source } from "hunterkai_test";
+            const bio = source();
+          </script>
+
+          <article class="bio">
+            {@html bio}
+          </article>
+        - |
+          <script>
+            import { source } from "hunterkai_test";
+            let banner = "";
+            function show() {
+              banner = "<b>" + source() + "</b>";
+            }
+          </script>
+
+          <button on:click={show}>Show</button>
+          {@html banner}
+      must_not_flow:
+        - |
+          <script>
+            import { source } from "hunterkai_test";
+            const bio = source();
+          </script>
+
+          <article class="bio">
+            {bio}
+          </article>
+        - |
+          <script>
+            import DOMPurify from "dompurify";
+            import { source } from "hunterkai_test";
+            const bio = DOMPurify.sanitize(source());
+          </script>
+
+          <article class="bio">
+            {@html bio}
+          </article>

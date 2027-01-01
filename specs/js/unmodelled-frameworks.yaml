@@ -1,0 +1,96 @@
+# JavaScript and TypeScript web frameworks HunterKai has no model for.
+#
+# Each entry has the framework's name, as reports print it, and the modules whose import shows
+# that an application serves requests with it. A listed module also names everything under it
+# (`hono` names `hono/cors`), and one written with a member names that member alone
+# (`react-router.createCookie`). An entry models nothing. It makes the coverage ledger and every
+# report say that request data entering through the framework is not followed, and the route
+# inventory that the routes registered through it are missing. `routes: false` is for a library
+# through which no application registers an HTTP route: the inventory does not name it. When a
+# framework gets a model, delete its entry and list its modules under `detect` of the pack that
+# models it.
+#
+# List only frameworks that hand a request's data to the handlers an application writes, by
+# modules that code serving requests imports. What a client or a build configuration imports too
+# says nothing about requests: leave such a module out, or list it under `except` when it lies
+# under a listed one.
+pack: js/unmodelled-frameworks
+family: js
+version: 1
+description: >-
+  Web, API and full-stack frameworks whose requests are not followed: the names reports print,
+  and the modules that show one is in use.
+
+unmodelled_frameworks:
+  # HTTP servers and routers.
+  - {name: Koa, modules: [koa, "@koa/router", koa-router]}
+  - {name: Fastify, modules: [fastify]}
+  # The typed client and the components run in browsers too.
+  - {name: Hono, modules: [hono, "@hono/node-server", "@hono/zod-openapi"], except: [hono/client, hono/jsx, hono/css]}
+  - {name: hapi, modules: ["@hapi/hapi", hapi]}
+  - {name: Restify, modules: [restify]}
+  - {name: Polka, modules: [polka]}
+  - {name: Elysia, modules: [elysia]}
+  - {name: h3, modules: [h3]}
+  - {name: Nitro, modules: [nitro, nitropack]}
+  - {name: itty-router, modules: [itty-router]}
+  - {name: AdonisJS, modules: ["@adonisjs/core", "@adonisjs/http-server"]}
+  - {name: Sails, modules: [sails]}
+  # The transports a server adds. Clients share the core package, `@feathersjs/feathers`.
+  - {name: Feathers, modules: ["@feathersjs/express", "@feathersjs/koa", "@feathersjs/socketio"]}
+  - {name: LoopBack, modules: ["@loopback/rest", loopback]}
+  - {name: Meteor, modules: [meteor/meteor]}
+
+  # Socket servers: the messages clients send, no HTTP routes. The clients have packages of their
+  # own (`socket.io-client`, `sockjs-client`, `@hocuspocus/provider`), except that of `ws`.
+  - {name: Socket.IO, modules: [socket.io], routes: false}
+  - {name: ws, modules: [ws.WebSocketServer, ws.Server], routes: false}
+  - {name: SockJS, modules: [sockjs], routes: false}
+  - {name: NestJS WebSockets, modules: ["@nestjs/websockets"], routes: false}
+  - {name: Hocuspocus, modules: ["@hocuspocus/server"], routes: false}
+
+  # Full-stack frameworks: loaders, actions, server functions and endpoints. What configures
+  # their build is left out: a static site next to an application imports it too.
+  - {name: SvelteKit, modules: ["@sveltejs/kit"], except: ["@sveltejs/kit/vite"]}
+  - {name: Remix, modules: ["@remix-run/node", "@remix-run/cloudflare", "@remix-run/deno", "@remix-run/server-runtime"]}
+  # The server's entry, and the cookies and sessions of loaders and actions. The rest of
+  # `react-router` runs in browsers, and `@react-router/dev` builds applications without a
+  # server as well.
+  - name: React Router server
+    modules:
+      - "@react-router/node"
+      - "@react-router/express"
+      - "@react-router/architect"
+      - "@react-router/cloudflare"
+      - "@react-router/serve"
+      - react-router.ServerRouter
+      - react-router.createRequestHandler
+      - react-router.createCookie
+      - react-router.createCookieSessionStorage
+      - react-router.createSessionStorage
+  - {name: Nuxt, modules: [nuxt], except: [nuxt/config, nuxt/kit, nuxt/schema]}
+  # The adapters that render pages on demand, and what needs one. Without them a site is static.
+  - name: Astro
+    modules: ["@astrojs/node", "@astrojs/cloudflare", "@astrojs/netlify", "@astrojs/vercel", "astro:actions", "astro:middleware"]
+    except: ["@astrojs/vercel/static"]
+  - {name: SolidStart, modules: ["@solidjs/start"], except: ["@solidjs/start/client", "@solidjs/start/config"]}
+  - name: TanStack Start
+    modules: ["@tanstack/react-start", "@tanstack/solid-start"]
+    except:
+      - "@tanstack/react-start/client"
+      - "@tanstack/react-start/config"
+      - "@tanstack/react-start/plugin"
+      - "@tanstack/solid-start/client"
+      - "@tanstack/solid-start/config"
+      - "@tanstack/solid-start/plugin"
+
+  # Remote procedure and GraphQL servers: the arguments of procedures and resolvers.
+  #
+  # Clients of a tRPC server take its links' observable and two type helpers from its package.
+  - name: tRPC
+    modules: ["@trpc/server"]
+    except: ["@trpc/server/observable", "@trpc/server.inferRouterInputs", "@trpc/server.inferRouterOutputs"]
+  - {name: Apollo Server, modules: ["@apollo/server", apollo-server, apollo-server-express]}
+  - {name: GraphQL Yoga, modules: [graphql-yoga]}
+  - {name: TypeGraphQL, modules: [type-graphql]}
+  - {name: NestJS GraphQL, modules: ["@nestjs/graphql"]}

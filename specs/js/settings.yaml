@@ -1,0 +1,71 @@
+# The objects in which frameworks and packages hold the settings of whoever runs the program.
+# process.env and the command line are in core.yaml.
+#
+# They are sources with the env label, like the environment itself: no visitor writes them, so
+# they start no finding unless that label is enabled. The engine also reads them where it asks
+# whose value an address is (`${config.get("api")}/${item}`).
+pack: js/settings
+family: js
+version: 1
+description: >-
+  Settings objects: the ConfigService of NestJS, the config package, and the variables that Vite
+  puts into a program.
+models: ["@nestjs/config", config]
+detect: ["@nestjs/config", config]
+
+sources:
+  - id: js.settings.nestjs
+    paths: ["@nestjs/config.ConfigService"]
+    label: env
+    note: >-
+      ConfigService reads the environment and the configuration files of a NestJS application
+      (docs.nestjs.com/techniques/configuration).
+    tests:
+      must_flow: |
+        import { ConfigService } from "@nestjs/config";
+        import { sink } from "hunterkai_test";
+        export class Banner {
+          constructor(private readonly config: ConfigService) {}
+          show() {
+            sink(this.config.get("BANNER"));
+          }
+        }
+      must_not_flow: |
+        import { ConfigService } from "@nestjs/config";
+        import { sink } from "hunterkai_test";
+        export class Banner {
+          constructor(private readonly config: ConfigService) {}
+          show() {
+            sink(Number(this.config.get("BANNER_WIDTH")));
+          }
+        }
+
+  - id: js.settings.config-package
+    paths: [config, config.default]
+    label: env
+    note: >-
+      The config package reads the files under config/ and the variables they name
+      (github.com/node-config/node-config).
+    tests:
+      must_flow: |
+        const config = require("config");
+        const { sink } = require("hunterkai_test");
+        sink(config.get("banner.text"));
+      must_not_flow: |
+        const config = require("config");
+        const { sink } = require("hunterkai_test");
+        sink(Number(config.get("banner.width")));
+
+  - id: js.settings.import-meta-env
+    paths: [import.meta.env]
+    label: env
+    note: >-
+      Vite and Bun put variables of the environment into import.meta.env (vite.dev, "Env Variables
+      and Modes").
+    tests:
+      must_flow: |
+        import { sink } from "hunterkai_test";
+        sink(import.meta.env.VITE_STARTUP_HOOK);
+      must_not_flow: |
+        import { sink } from "hunterkai_test";
+        sink(Number(import.meta.env.VITE_WORKER_COUNT));

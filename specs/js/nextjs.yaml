@@ -1,0 +1,637 @@
+# Next.js and React: request types of API routes, route handlers and middleware, redirect and
+# rewrite helpers, router navigation and dangerouslySetInnerHTML.
+pack: js/nextjs
+family: js
+version: 1
+description: >-
+  Next.js pages API routes (NextApiRequest, NextApiResponse), App Router route handlers and
+  middleware (NextRequest, NextResponse, the standard Request), the props of App Router pages,
+  redirect helpers from next/navigation, router navigation, and React's
+  dangerouslySetInnerHTML property.
+models: [next, react]
+detect: [next, react, react-dom]
+
+types:
+  - id: js.next.api-response-chain
+    paths: ["next.NextApiResponse.{status(),setHeader()}"]
+    type: next.NextApiResponse
+  - id: js.next.app-router
+    paths: ["next/navigation.useRouter()"]
+    type: next/navigation.AppRouter
+  - id: js.next.pages-router
+    paths: ["next/router.useRouter()"]
+    type: next/router.Router
+
+# Next.js finds a page by its file: the default export of a `page` file under `app/`, called with
+# one object, the props of the page.
+file_exports:
+  - id: js.next.page
+    files: ["**/app/**/page.{js,jsx,ts,tsx}"]
+    exports: [default]
+    when_imported: [next]
+    params:
+      - index: 0
+        type: next.PageProps
+    note: >-
+      The props hold the query string (searchParams) and the dynamic segments (params) of the
+      URL, each as a promise since Next.js 15.
+
+sources:
+  - id: js.next.api-request
+    paths: ["next.NextApiRequest.{query,body,cookies,url}"]
+    # The parser of the query string makes strings and lists of strings; the body may be any JSON.
+    texts: [next.NextApiRequest.url]
+    named_texts: ["next.NextApiRequest.{query,cookies}"]
+    note: Request data of a pages API route whose handler is typed with NextApiRequest.
+    tests:
+      must_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { sink } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          sink(req.query.callback);
+          res.status(200).json({ ok: true });
+        }
+      must_not_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { sink } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          sink(req.method === "POST" ? "create" : "read");
+          res.status(200).json({ ok: true });
+        }
+
+  - id: js.next.request
+    paths:
+      - "next/server.NextRequest.{url,cookies}"
+      - "next/server.NextRequest.nextUrl.{searchParams,search,pathname,href}"
+    texts: [next/server.NextRequest.url, "next/server.NextRequest.nextUrl.{search,pathname,href}"]
+    named_texts: [next/server.NextRequest.cookies, next/server.NextRequest.nextUrl.searchParams]
+    note: The URL and cookies of a NextRequest (route handlers and middleware).
+    tests:
+      must_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { sink } from "hunterkai_test";
+        export function GET(request: NextRequest) {
+          const next = request.nextUrl.searchParams.get("next");
+          sink(next);
+          return NextResponse.json({ ok: true });
+        }
+      must_not_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { sink } from "hunterkai_test";
+        export function GET(request: NextRequest) {
+          sink(request.nextUrl.basePath);
+          return NextResponse.json({ ok: true });
+        }
+
+  - id: js.next.request-headers
+    paths: [next.NextApiRequest.headers, next/server.NextRequest.headers]
+    named_texts: [next.NextApiRequest.headers, next/server.NextRequest.headers]
+    except_classes: [open-redirect]
+    note: >-
+      The headers of a request. They choose no open redirect: a page of another site cannot make
+      a visitor's browser send a header, the Referer names the page the visitor came from, and
+      Host is the site already asked.
+    tests:
+      must_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { sink } from "hunterkai_test";
+        export function GET(request: NextRequest) {
+          sink(request.headers.get("x-callback"));
+          return NextResponse.json({ ok: true });
+        }
+      must_not_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        export function POST(request: NextRequest) {
+          return NextResponse.redirect(request.headers.get("referer") ?? "https://www.example.com/");
+        }
+
+  - id: js.next.request-body
+    paths: ["next/server.NextRequest.{json(),formData(),text(),arrayBuffer(),blob()}"]
+    texts: ["next/server.NextRequest.text()"]
+    note: The body of a NextRequest.
+    tests:
+      must_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { sink } from "hunterkai_test";
+        export async function POST(request: NextRequest) {
+          const body = await request.json();
+          sink(body.expression);
+          return NextResponse.json({ ok: true });
+        }
+      must_not_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { sink } from "hunterkai_test";
+        export async function POST(request: NextRequest) {
+          sink(request.method);
+          return NextResponse.json({ ok: true });
+        }
+
+  - id: js.next.page-search-params
+    paths: [next.PageProps.searchParams]
+    named_texts: [next.PageProps.searchParams]
+    note: >-
+      The query string of a page's URL, as an object whose values are strings or lists of
+      strings. None is an object, so none can carry the query operators of NoSQL operator
+      injection ({"$ne": null}).
+    tests:
+      file: app/search/page.tsx
+      must_flow:
+        - |
+          import { notFound } from "next/navigation";
+          import { sink } from "hunterkai_test";
+          type Props = { searchParams: Promise<{ formula?: string }> };
+          export default async function Page({ searchParams }: Props) {
+            const { formula } = await searchParams;
+            if (!formula) notFound();
+            sink(formula);
+            return <p>{formula}</p>;
+          }
+        - |
+          import Link from "next/link";
+          import { sink } from "hunterkai_test";
+          const Page = async (props) => {
+            sink((await props.searchParams).formula);
+            return <Link href="/">Back</Link>;
+          };
+          export default Page;
+        - |
+          import { MongoClient } from "mongodb";
+          import { notFound } from "next/navigation";
+          export default async function Page({ searchParams }) {
+            const { harbour } = await searchParams;
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const tides = client.db("coast").collection("tides");
+            const tide = await tides.findOne({ harbour: { $regex: harbour, $options: "i" } });
+            return tide ? <p>{tide.height}</p> : notFound();
+          }
+      must_not_flow:
+        - |
+          import { MongoClient } from "mongodb";
+          import { notFound } from "next/navigation";
+          export default async function Page({ searchParams }) {
+            const { name } = await searchParams;
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const product = await client.db("shop").collection("products").findOne({ name });
+            return product ? <p>{product.title}</p> : notFound();
+          }
+        - |
+          import { notFound } from "next/navigation";
+          import { sink } from "hunterkai_test";
+          export function preview({ searchParams }) {
+            sink(searchParams.formula);
+          }
+          export default async function Page() {
+            preview({ searchParams: { formula: "price" } });
+            notFound();
+          }
+
+  - id: js.next.page-params
+    paths: [next.PageProps.params]
+    texts: [next.PageProps.params]
+    except_classes:
+      - mass-assignment
+      # Decided by where the encoded text stands: see js.next.encoded-page-params.
+      - command-injection
+      - template-injection
+      - path-traversal
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+    note: >-
+      The dynamic segments of a page's URL. Next.js hands them to a page percent-encoded
+      (encodeURIComponent), so a value holds letters, digits, the marks -_.!~*'() and percent
+      signs: enough to end a quoted string or to name a host. None is an object, and their names
+      are the folder names of the project.
+    tests:
+      file: app/reports/[slug]/page.tsx
+      must_flow: |
+        import { notFound } from "next/navigation";
+        import { sink } from "hunterkai_test";
+        export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+          const { slug } = await params;
+          sink("open('" + slug + "')");
+          notFound();
+        }
+      must_not_flow: |
+        import { MongoClient } from "mongodb";
+        import Link from "next/link";
+        export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+          const { slug } = await params;
+          const client = await MongoClient.connect("mongodb://localhost:27017");
+          const report = await client.db("office").collection("reports").findOne({ slug });
+          return <Link href="/reports">{report.title}</Link>;
+        }
+
+  - id: js.next.encoded-page-params
+    paths: [next.PageProps.params]
+    classes:
+      - command-injection
+      - template-injection
+      - path-traversal
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+    harmful_only_if: the text does harm although it is percent-encoded, or the code decodes it first
+    note: >-
+      The same segments, for the classes whose harm needs a slash, a colon, a space, a brace, an
+      angle bracket or a shell operator. A percent-encoded value holds none of them, so a file
+      name with an extension behind it stays in its folder and a path after a slash stays on the
+      site. It still does harm where it stands alone (the host of a redirect, the name of a
+      program, a list of segments with a parent folder among them), inside a quoted string of a
+      script, and wherever the code decodes it (decodeURIComponent).
+    tests:
+      file: app/reports/[slug]/page.tsx
+      must_flow:
+        - |
+          import { redirect } from "next/navigation";
+          export default async function Page({ params }: { params: Promise<{ region: string }> }) {
+            const { region } = await params;
+            redirect("https://" + region + "/reports");
+          }
+        - |
+          import { exec } from "child_process";
+          import Link from "next/link";
+          export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+            const slug = decodeURIComponent((await params).slug);
+            exec("render-report " + slug);
+            return <Link href="/reports">Back</Link>;
+          }
+      must_not_flow: |
+        import { execFile } from "child_process";
+        import { redirect } from "next/navigation";
+        export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+          const { slug } = await params;
+          execFile("render-report", ["--name", slug]);
+          redirect("/reports/list?from=" + slug);
+        }
+
+  - id: js.next.web-request
+    paths: [Request.url, "Request.{json(),formData(),text(),arrayBuffer(),blob()}"]
+    texts: [Request.url, "Request.text()"]
+    heuristic: true
+    note: >-
+      A parameter annotated with the standard Request type, which is how App Router route
+      handlers receive the request. The annotation alone does not prove where the value comes
+      from, so this source is heuristic.
+    tests:
+      must_flow: |
+        import { sink } from "hunterkai_test";
+        export async function POST(request: Request) {
+          const form = await request.formData();
+          sink(form.get("script"));
+          return new Response("ok");
+        }
+      must_not_flow: |
+        import { sink } from "hunterkai_test";
+        export async function POST(request: Request) {
+          sink(request.method);
+          return new Response("ok");
+        }
+
+  - id: js.next.web-request-headers
+    paths: [Request.headers]
+    named_texts: [Request.headers]
+    except_classes: [open-redirect]
+    heuristic: true
+    note: The headers of the same Request; like every header, they choose no open redirect.
+    tests:
+      must_flow: |
+        import { sink } from "hunterkai_test";
+        export async function POST(request: Request) {
+          sink(request.headers.get("x-callback"));
+          return new Response("ok");
+        }
+      must_not_flow: |
+        import { redirect } from "next/navigation";
+        export async function POST(request: Request) {
+          redirect(request.headers.get("referer") ?? "/");
+        }
+
+propagators:
+  - id: js.react.use
+    paths: [react.use]
+    from: [0]
+    note: use(promise) is what the promise resolves to, and use(context) the context's value.
+    tests:
+      must_flow: |
+        "use client";
+        import { use } from "react";
+        import { source, sink } from "hunterkai_test";
+        export default function Preview() {
+          sink(use(source()));
+          return null;
+        }
+      must_not_flow: |
+        "use client";
+        import { createContext, use } from "react";
+        import { source, sink } from "hunterkai_test";
+        const Theme = createContext("light");
+        export default function Preview() {
+          sink(use(Theme));
+          return <p>{source()}</p>;
+        }
+
+# The URL of a request as an object, for the URL host positions of SSRF and redirect sinks (see
+# core.yaml, "Values that are a URL").
+url_values:
+  - id: js.next.next-url
+    paths: ["next/server.NextRequest.nextUrl"]
+    absolute: true
+    delimited: true
+    parts:
+      href: url
+      origin: origin
+      protocol: scheme
+      username: authority
+      password: authority
+      host: authority
+      hostname: authority
+      port: authority
+      pathname: path
+      search: query
+      searchParams: query-parameters
+      hash: fragment
+    changes: {clone: named}
+    own: [open-redirect]
+    note: >-
+      request.nextUrl extends the URL API with the routing fields of Next.js; clone() returns a
+      copy to change for a redirect or a rewrite. It is the address the browser asked for, so a
+      redirect to it stays on the site.
+    tests:
+      must_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware(request: NextRequest) {
+          const url = request.nextUrl.clone();
+          url.host = source();
+          return NextResponse.rewrite(url);
+        }
+      must_not_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware(request: NextRequest) {
+          const url = request.nextUrl.clone();
+          url.pathname = "/sites/" + source();
+          return NextResponse.rewrite(url);
+        }
+
+  - id: js.next.request-address
+    paths: ["next/server.NextRequest.url", Request.url]
+    absolute: true
+    immutable: true
+    own: [open-redirect]
+    note: >-
+      The absolute URL of the request a route handler or middleware answers. A browser took its
+      host from the address it asked for, so a redirect to it stays on the site; a client that
+      sends the request itself names any host in it, so a request the server makes with it is
+      still one the client chose.
+    tests:
+      must_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export async function GET(request: NextRequest) {
+          const status = await fetch(new URL("/api/status?of=" + source(), request.url));
+          return NextResponse.json(await status.json());
+        }
+      must_not_flow: |
+        import { NextRequest, NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware(request: NextRequest) {
+          return NextResponse.redirect(new URL("/login?next=" + source(), request.url));
+        }
+
+served_roots:
+  - id: js.next.public-directory
+    directory: public
+    when_imported: [next]
+    heuristic: true
+    note: >-
+      Next.js serves the public directory of the project (its working directory) at the site's
+      root. A production server serves only the files present at build time, so whether a file
+      written there at run time is served depends on the deployment: findings through this root
+      stay Plausible.
+
+sinks:
+  - id: js.next.api-response-redirect
+    paths: [next.NextApiResponse.redirect]
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    when:
+      - arg: 1
+        absent: true
+    note: res.redirect(url).
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { source } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          res.redirect(source());
+        }
+      must_not_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { source } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          res.redirect("/docs/" + encodeURIComponent(source()));
+        }
+
+  - id: js.next.api-response-redirect-with-status
+    paths: [next.NextApiResponse.redirect]
+    class: open-redirect
+    args: [1]
+    position: redirect-host
+    when:
+      - arg: 1
+        absent: false
+    note: res.redirect(status, url).
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { source } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          res.redirect(307, source());
+        }
+      must_not_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { source } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          res.redirect(307, "/login?from=" + encodeURIComponent(source()));
+        }
+
+  - id: js.next.api-response-send
+    paths: ["next.NextApiResponse.{send,write,end}"]
+    class: xss-reflected
+    args: [0]
+    position: html
+    note: A string body goes out as text/html unless another content type was set first.
+    fix_note: xss-escape-output
+    tests:
+      must_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { source } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          res.status(200).send("<p>" + source() + "</p>");
+        }
+      must_not_flow: |
+        import type { NextApiRequest, NextApiResponse } from "next";
+        import { source } from "hunterkai_test";
+        export default function handler(req: NextApiRequest, res: NextApiResponse) {
+          res.status(200).json({ echo: source() });
+        }
+
+  - id: js.next.navigation-redirect
+    paths: ["next/navigation.{redirect,permanentRedirect}"]
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        import { redirect } from "next/navigation";
+        import { source } from "hunterkai_test";
+        export default async function Page() {
+          redirect(source());
+        }
+      must_not_flow: |
+        import { redirect } from "next/navigation";
+        import { source } from "hunterkai_test";
+        export default async function Page() {
+          redirect("/search?q=" + encodeURIComponent(source()));
+        }
+
+  - id: js.next.response-redirect
+    paths: [next/server.NextResponse.redirect]
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        import { NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware() {
+          return NextResponse.redirect(source());
+        }
+      must_not_flow: |
+        import { NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware() {
+          const next = encodeURIComponent(source());
+          return NextResponse.redirect("https://app.example.com/login?next=" + next);
+        }
+
+  - id: js.next.response-rewrite
+    paths: [next/server.NextResponse.rewrite]
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: A rewrite to another host makes the server fetch that URL and return its response.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import { NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware() {
+          return NextResponse.rewrite(source());
+        }
+      must_not_flow: |
+        import { NextResponse } from "next/server";
+        import { source } from "hunterkai_test";
+        export function middleware() {
+          const id = encodeURIComponent(source());
+          return NextResponse.rewrite("https://backend.example.com/items?id=" + id);
+        }
+
+  - id: js.next.router-push
+    paths:
+      - "next/navigation.AppRouter.{push,replace}"
+      - "next/router.Router.{push,replace}"
+      - "next/router.{push,replace}"
+    class: open-redirect
+    args: [0]
+    position: redirect-host
+    note: Navigating to an absolute URL leaves the application.
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        "use client";
+        import { useRouter } from "next/navigation";
+        import { source } from "hunterkai_test";
+        export default function Continue() {
+          const router = useRouter();
+          return <button onClick={() => router.push(source())}>Continue</button>;
+        }
+      must_not_flow: |
+        "use client";
+        import { useRouter } from "next/navigation";
+        import { source } from "hunterkai_test";
+        export default function Continue() {
+          const router = useRouter();
+          const step = encodeURIComponent(source());
+          return <button onClick={() => router.push("/checkout?step=" + step)}>Continue</button>;
+        }
+
+  - id: js.next.dangerously-set-inner-html
+    paths: ["*.dangerouslySetInnerHTML"]
+    kind: jsx-prop
+    class: xss-dom
+    field: __html
+    position: html
+    note: React inserts the __html string as markup without escaping it.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow: |
+        import { source } from "hunterkai_test";
+        export default function Bio() {
+          const html = source();
+          return <div dangerouslySetInnerHTML={{ __html: html }} />;
+        }
+      must_not_flow:
+        - |
+          import { source } from "hunterkai_test";
+          export default function Bio() {
+            const text = source();
+            return <div>{text}</div>;
+          }
+        - |
+          import DOMPurify from "dompurify";
+          import { source } from "hunterkai_test";
+          export default function Bio() {
+            const html = DOMPurify.sanitize(source());
+            return <div dangerouslySetInnerHTML={{ __html: html }} />;
+          }
+
+# Route inventory (Next.js routing documentation). App Router route handlers are `route` files
+# under `app/` that export a function per HTTP method; the folders are the URL path, except
+# route groups in parentheses and parallel-route slots, and private `_` folders are not
+# routable. Pages Router API routes are files under `pages/api/` whose default export answers
+# every method. Server Actions are functions in a module that starts with the "use server"
+# directive, or whose own body starts with it: Next.js exposes each as an endpoint that clients
+# call with POST, whatever page uses it.
+routes:
+  - id: js.next.route-handlers
+    kind: file
+    files: ["**/app/**/route.{js,jsx,ts,tsx,mjs}"]
+    file_path: {after: [app], file: drop, skip_segments: ["(*)", "@*"], exclude_segments: ["_*"]}
+    exports: {GET: GET, HEAD: HEAD, POST: POST, PUT: PUT, PATCH: PATCH, DELETE: DELETE, OPTIONS: OPTIONS}
+    request_params: {from: 1}
+    note: The second parameter holds the dynamic segments (params) of the URL.
+  - id: js.next.api-routes
+    kind: file
+    files: ["**/pages/api/**/*.{js,jsx,ts,tsx,mjs}"]
+    file_path: {after: [pages], file: stem, exclude_segments: ["_*"]}
+    exports: {default: ANY}
+  - id: js.next.server-actions
+    kind: directive
+    directive: use server
+    methods: [POST]
+    request_params: {from: 0}
+    note: Every argument of a Server Action comes from the client.

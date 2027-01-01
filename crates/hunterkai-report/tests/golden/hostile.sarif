@@ -1,0 +1,546 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "columnKind": "unicodeCodePoints",
+      "invocations": [
+        {
+          "endTimeUtc": "2026-11-11T10:00:12Z",
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-11-11T10:00:00Z",
+          "toolExecutionNotifications": [
+            {
+              "descriptor": {
+                "id": "hk.coverage.partial"
+              },
+              "level": "note",
+              "locations": [
+                {
+                  "physicalLocation": {
+                    "artifactLocation": {
+                      "uri": "src/%1B%5B31mred%1B%5B0m%1B%5D8%3B%3Bhttps%3A//example.invalid%07link%1B%5D8%3B%3B%07.js",
+                      "uriBaseId": "%SRCROOT%"
+                    },
+                    "region": {
+                      "byteLength": 10,
+                      "byteOffset": 10
+                    }
+                  }
+                }
+              ],
+              "message": {
+                "text": "Partially analysed because the parser reported errors; 1 range was not analysed."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.capped"
+              },
+              "level": "warning",
+              "locations": [
+                {
+                  "physicalLocation": {
+                    "artifactLocation": {
+                      "uri": "src/routes/items.py",
+                      "uriBaseId": "%SRCROOT%"
+                    }
+                  }
+                }
+              ],
+              "message": {
+                "text": "A work bound was reached in stage taint (value visits); the file was not fully analysed."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.crashed"
+              },
+              "level": "error",
+              "locations": [
+                {
+                  "physicalLocation": {
+                    "artifactLocation": {
+                      "uri": "src/broken%E2%80%AEyp.py",
+                      "uriBaseId": "%SRCROOT%"
+                    }
+                  }
+                }
+              ],
+              "message": {
+                "text": "The analysis crashed on this file: worker stopped \\x1b[2J"
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.skipped"
+              },
+              "level": "note",
+              "message": {
+                "text": "120 files skipped: vendored or installed dependency."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.skipped"
+              },
+              "level": "note",
+              "message": {
+                "text": "1 file skipped: binary."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.skipped"
+              },
+              "level": "note",
+              "message": {
+                "text": "1 file skipped: minified."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.not-analysed"
+              },
+              "level": "note",
+              "message": {
+                "text": "1 file present but not analysed in this version: template."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.layer"
+              },
+              "level": "warning",
+              "message": {
+                "text": "Analysis layer taint: capped."
+              }
+            },
+            {
+              "descriptor": {
+                "id": "hk.coverage.unmodelled-call"
+              },
+              "level": "note",
+              "message": {
+                "text": "Library call somelib.client.send received tainted data in 2 calls and has no model."
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "hk.call_sites": {
+          "strict": 10,
+          "unknown": 3,
+          "weak": 1,
+          "wide": 2
+        },
+        "hk.candidates": {
+          "by_tier": {
+            "assist": 1,
+            "candidate": 1,
+            "misuse-present": 2,
+            "plausible": 1
+          },
+          "total": 5
+        },
+        "hk.configuration": "interactive",
+        "hk.coverage": {
+          "analysed": 5,
+          "capped": 1,
+          "crashed": 1,
+          "not_analysed": 1,
+          "partial": 1,
+          "skipped": 2,
+          "skipped_dir_files": 120,
+          "universe": 131
+        },
+        "hk.coverage_line": "analysed 6 of 131 files (1 partially); 1 crashed; 1 capped by a work bound; 122 skipped: top rules vendored or installed dependency (120), binary (1), minified (1); 1 present but not analysed",
+        "hk.derivation": "cold",
+        "hk.engine_version": "0.1.0",
+        "hk.findings": {
+          "by_tier": {
+            "assist": 1,
+            "candidate": 1,
+            "misuse-present": 2,
+            "plausible": 1
+          },
+          "not_in_sarif_by_tier": {
+            "assist": 1,
+            "plausible": 1
+          },
+          "printable": 5,
+          "results": 3,
+          "withheld_locked_tier": 0
+        },
+        "hk.finished_at": "2026-11-11T10:00:12Z",
+        "hk.mode": "offline",
+        "hk.occurrence_scheme": "v2",
+        "hk.precision": "unmeasured",
+        "hk.results_capped": false,
+        "hk.root": "demo-repo",
+        "hk.scan_id": "20261111T100000Z-0a1b2c3d",
+        "hk.spec_hash": "0123456789abcdef0123",
+        "hk.started_at": "2026-11-11T10:00:00Z",
+        "hk.wall_time": {
+          "unit": "milliseconds",
+          "value": 12345
+        }
+      },
+      "results": [
+        {
+          "kind": "fail",
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "config/keys.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endLine": 7,
+                  "snippet": {
+                    "text": "[snippet withheld: it holds a secret]"
+                  },
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Hard-coded secret: a credential is written in the source (misuse present). Engine-written explanation."
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "hk1-000000000000000000000003"
+          },
+          "properties": {
+            "hk.alt_witnesses": 0,
+            "hk.attempt": "not_attempted",
+            "hk.claim_type": "misuse",
+            "hk.class": "hardcoded-secret",
+            "hk.cone_signature": "cone1-000000000000000000000003",
+            "hk.configuration": "interactive",
+            "hk.disposition": "open",
+            "hk.edge_tier": "none",
+            "hk.fix_note": "hardcoded-secret",
+            "hk.id": "HK-0003",
+            "hk.masked_secret": "hunt…(45 chars, #62b760d4)",
+            "hk.occurrence_id": "hk1-000000000000000000000003",
+            "hk.precision": "unmeasured",
+            "hk.region_complete": true,
+            "hk.severity": "high",
+            "hk.tier": "misuse-present",
+            "hk.tier_label": "misuse present",
+            "hk.tier_reason": "a local engine rule matched; this is not a claim of exploitability"
+          },
+          "ruleId": "test.hardcoded-secret",
+          "ruleIndex": 0
+        },
+        {
+          "kind": "fail",
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "app.settings"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/settings.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 20,
+                  "endLine": 3,
+                  "snippet": {
+                    "text": "DEBUG = True  # ```fence```\nprint('```')"
+                  },
+                  "startColumn": 8,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Debug mode enabled in production code (misuse present). The application starts with debug mode on."
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "hk1-000000000000000000000001"
+          },
+          "properties": {
+            "hk.alt_witnesses": 0,
+            "hk.attempt": "not_attempted",
+            "hk.claim_type": "misuse",
+            "hk.class": "misconfiguration",
+            "hk.cone_signature": "cone1-000000000000000000000001",
+            "hk.configuration": "interactive",
+            "hk.disposition": "open",
+            "hk.edge_tier": "none",
+            "hk.fix_note": "misconfiguration",
+            "hk.id": "HK-0001",
+            "hk.occurrence_id": "hk1-000000000000000000000001",
+            "hk.precision": "unmeasured",
+            "hk.region_complete": true,
+            "hk.severity": "medium",
+            "hk.tier": "misuse-present",
+            "hk.tier_label": "misuse present",
+            "hk.tier_reason": "a local engine rule matched; this is not a claim of exploitability"
+          },
+          "ruleId": "test.misconfiguration",
+          "ruleIndex": 1
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "executionOrder": 1,
+                      "kinds": [
+                        "taint"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "the data enters here"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/%1B%5B31mred%1B%5B0m%1B%5D8%3B%3Bhttps%3A//example.invalid%07link%1B%5D8%3B%3B%07.js",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "endLine": 4,
+                            "snippet": {
+                              "text": "const q = req.query.q; // \\u{202e} \\u{2066}admin\\u{2069} \\u{2066}"
+                            },
+                            "startLine": 4
+                          }
+                        }
+                      },
+                      "properties": {
+                        "hk.edge_tier": "strict",
+                        "hk.note": "request parameter read",
+                        "hk.step": "source"
+                      }
+                    },
+                    {
+                      "executionOrder": 2,
+                      "location": {
+                        "message": {
+                          "text": "string building"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "packages/%40org/team/src/util.js",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "endLine": 10,
+                            "snippet": {
+                              "text": "return '`' + q + '`';"
+                            },
+                            "startLine": 10
+                          }
+                        }
+                      },
+                      "properties": {
+                        "hk.edge_tier": "strict",
+                        "hk.note": "string building",
+                        "hk.step": "concat"
+                      }
+                    },
+                    {
+                      "executionOrder": 3,
+                      "kinds": [
+                        "danger"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "reaches the dangerous call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "packages/%40org/team/src/db.js",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "endLine": 20,
+                            "snippet": {
+                              "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [10481760 more characters]"
+                            },
+                            "startLine": 20
+                          }
+                        }
+                      },
+                      "properties": {
+                        "hk.edge_tier": "strict",
+                        "hk.note": "argument 0 of `query`",
+                        "hk.step": "sink"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "kind": "review",
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "runQuery"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "packages/%40org/team/src/db.js",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endLine": 20,
+                  "snippet": {
+                    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [10481760 more characters]"
+                  },
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "SQL injection: request data reaches a query (candidate, not yet judged). Data enters at src/\\x1b[31mred\\x1b[0m\\x1b]8;;https://example.invalid\\x07link\\x1b]8;;\\x07.js:4 and reaches the dangerous call at packages/@org/team/src/db.js:20."
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "hk1-000000000000000000000002"
+          },
+          "properties": {
+            "hk.alt_witnesses": 0,
+            "hk.attempt": "not_attempted",
+            "hk.claim_type": "flow",
+            "hk.class": "sql-injection",
+            "hk.cone_signature": "cone1-000000000000000000000002",
+            "hk.configuration": "interactive",
+            "hk.disposition": "open",
+            "hk.edge_tier": "strict",
+            "hk.fix_note": "sql-injection",
+            "hk.id": "HK-0002",
+            "hk.message": "Data from a request parameter reaches a SQL query without a sanitizer.",
+            "hk.occurrence_id": "hk1-000000000000000000000002",
+            "hk.precision": "unmeasured",
+            "hk.region_complete": true,
+            "hk.severity": "critical",
+            "hk.tier": "candidate",
+            "hk.tier_label": "candidate, not yet judged",
+            "hk.tier_reason": "an engine-only flow that no model has judged"
+          },
+          "relatedLocations": [
+            {
+              "id": 1,
+              "message": {
+                "text": "where the data enters"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/%1B%5B31mred%1B%5B0m%1B%5D8%3B%3Bhttps%3A//example.invalid%07link%1B%5D8%3B%3B%07.js",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endLine": 4,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "ruleId": "test.sql-injection",
+          "ruleIndex": 2
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/Bountykai-Security/hunterkai",
+          "name": "HunterKai",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Hard-coded secret (CWE-798)"
+              },
+              "help": {
+                "markdown": "Fix note: `hardcoded-secret`",
+                "text": "Fix note: hardcoded-secret"
+              },
+              "id": "test.hardcoded-secret",
+              "name": "TestHardcodedSecret",
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-798"
+                ]
+              },
+              "shortDescription": {
+                "text": "Hard-coded secret"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Security misconfiguration (CWE-16)"
+              },
+              "help": {
+                "markdown": "Fix note: `misconfiguration`",
+                "text": "Fix note: misconfiguration"
+              },
+              "id": "test.misconfiguration",
+              "name": "TestMisconfiguration",
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-16"
+                ]
+              },
+              "shortDescription": {
+                "text": "Security misconfiguration"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "SQL injection (CWE-89)"
+              },
+              "help": {
+                "markdown": "Fix note: `sql-injection`",
+                "text": "Fix note: sql-injection"
+              },
+              "id": "test.sql-injection",
+              "name": "TestSqlInjection",
+              "properties": {
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-89"
+                ]
+              },
+              "shortDescription": {
+                "text": "SQL injection"
+              }
+            }
+          ],
+          "semanticVersion": "0.1.0",
+          "version": "0.1.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

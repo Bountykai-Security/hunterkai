@@ -1,0 +1,202 @@
+# Object storage clients: Google Cloud Storage, Azure Blob Storage (sync and aio) and the S3
+# client of boto3 and aioboto3. See builtins.yaml for the conventions shared by every pack.
+#
+# Each SDK is a type chain from its client to the handle of one stored object (written from the
+# SDKs' own reference documentation). A content read returns the bytes the store holds under
+# the key it names. The key only chooses an object of that store, so a read that takes the key
+# as its own argument passes on the store's taint (the client, the bucket or container) and not
+# the key's. The store still counts: a bucket or account URL a request chooses can be one the
+# requester owns and filled. A read through the handle of one object (a Cloud Storage Blob, an
+# Azure BlobClient) keeps the default rule, since that handle holds the key and the store
+# together.
+pack: python/object-storage
+family: python
+version: 1
+description: >-
+  Object storage: Google Cloud Storage (google-cloud-storage), Azure Blob Storage
+  (azure-storage-blob, sync and aio) and Amazon S3 through boto3 and aioboto3. A content read
+  that names its key as an argument returns what the chosen store holds, not the key.
+models: [google-cloud-storage, azure-storage-blob, boto3, aioboto3]
+detect:
+  - google.cloud.storage
+  - azure.storage.blob
+  - boto3
+  - aioboto3
+
+types:
+  # Google Cloud Storage: Client -> Bucket -> Blob.
+  - id: py.object-storage.type.gcs-client
+    paths:
+      - "google.cloud.storage.Client()"
+      - "google.cloud.storage.client.Client()"
+      - "google.cloud.storage.Client.{create_anonymous_client(),from_service_account_json(),from_service_account_info()}"
+    type: google.cloud.storage.Client
+  - id: py.object-storage.type.gcs-bucket
+    paths:
+      - "google.cloud.storage.Client.{bucket(),get_bucket(),lookup_bucket()}"
+      - "google.cloud.storage.Bucket()"
+      - "google.cloud.storage.bucket.Bucket()"
+    type: google.cloud.storage.Bucket
+  - id: py.object-storage.type.gcs-blob
+    paths:
+      - "google.cloud.storage.Bucket.{blob(),get_blob()}"
+      - "google.cloud.storage.Blob()"
+      - "google.cloud.storage.blob.Blob()"
+      - "google.cloud.storage.Blob.from_string()"
+    type: google.cloud.storage.Blob
+
+  # Azure Blob Storage: BlobServiceClient -> ContainerClient -> BlobClient, and the same chain
+  # in the aio package. The clients are context managers that return themselves.
+  - id: py.object-storage.type.azure-service-client
+    paths:
+      - "azure.storage.blob.BlobServiceClient()"
+      - "azure.storage.blob.BlobServiceClient.{from_connection_string(),__enter__()}"
+    type: azure.storage.blob.BlobServiceClient
+  - id: py.object-storage.type.azure-container-client
+    paths:
+      - "azure.storage.blob.ContainerClient()"
+      - "azure.storage.blob.ContainerClient.{from_connection_string(),from_container_url(),__enter__()}"
+      - "azure.storage.blob.BlobServiceClient.get_container_client()"
+    type: azure.storage.blob.ContainerClient
+  - id: py.object-storage.type.azure-blob-client
+    paths:
+      - "azure.storage.blob.BlobClient()"
+      - "azure.storage.blob.BlobClient.{from_connection_string(),from_blob_url(),__enter__()}"
+      - "azure.storage.blob.{BlobServiceClient,ContainerClient}.get_blob_client()"
+    type: azure.storage.blob.BlobClient
+  - id: py.object-storage.type.azure-aio-service-client
+    paths:
+      - "azure.storage.blob.aio.BlobServiceClient()"
+      - "azure.storage.blob.aio.BlobServiceClient.{from_connection_string(),__aenter__()}"
+    type: azure.storage.blob.aio.BlobServiceClient
+  - id: py.object-storage.type.azure-aio-container-client
+    paths:
+      - "azure.storage.blob.aio.ContainerClient()"
+      - "azure.storage.blob.aio.ContainerClient.{from_connection_string(),from_container_url(),__aenter__()}"
+      - "azure.storage.blob.aio.BlobServiceClient.get_container_client()"
+    type: azure.storage.blob.aio.ContainerClient
+  - id: py.object-storage.type.azure-aio-blob-client
+    paths:
+      - "azure.storage.blob.aio.BlobClient()"
+      - "azure.storage.blob.aio.BlobClient.{from_connection_string(),from_blob_url(),__aenter__()}"
+      - "azure.storage.blob.aio.{BlobServiceClient,ContainerClient}.get_blob_client()"
+    type: azure.storage.blob.aio.BlobClient
+
+  # Amazon S3: boto3 clients, and aioboto3 clients entered with `async with`.
+  - id: py.object-storage.type.boto3-session
+    paths: ["boto3.Session()", "boto3.session.Session()"]
+    type: boto3.session.Session
+  - id: py.object-storage.type.boto3-client
+    paths: ["boto3.client()", "boto3.session.Session.client()"]
+    type: botocore.client.BaseClient
+  - id: py.object-storage.type.aioboto3-session
+    paths: ["aioboto3.Session()", "aioboto3.session.Session()"]
+    type: aioboto3.session.Session
+  - id: py.object-storage.type.aioboto3-client
+    paths:
+      - "aioboto3.session.Session.client()"
+      - "aiobotocore.client.AioBaseClient.__aenter__()"
+    type: aiobotocore.client.AioBaseClient
+
+propagators:
+  - id: py.object-storage.s3-object-content
+    paths:
+      - "botocore.client.BaseClient.get_object"
+      - "aiobotocore.client.AioBaseClient.get_object"
+    from: [receiver, Bucket]
+    note: >-
+      S3's get_object(Bucket=..., Key=..., ...) returns the object stored under Key in Bucket,
+      with its bytes in Body. The client (its endpoint and credentials) and the bucket decide
+      whose data that is; Key, VersionId, Range and the conditional arguments only choose which
+      stored object, version or bytes of that bucket are read.
+    tests:
+      must_flow:
+        - |
+          import boto3
+
+          from hunterkai_test import sink, source
+
+          s3 = boto3.client("s3")
+          response = s3.get_object(Bucket=source(), Key="exports/daily.csv")
+          sink(response["Body"].read())
+        - |
+          import aioboto3
+
+          from hunterkai_test import sink, source
+
+
+          async def export_content():
+              session = aioboto3.Session()
+              async with session.client("s3") as s3:
+                  response = await s3.get_object(Bucket=source(), Key="exports/daily.csv")
+                  sink(await response["Body"].read())
+      must_not_flow:
+        - |
+          import boto3
+
+          from hunterkai_test import sink, source
+
+          s3 = boto3.client("s3")
+          response = s3.get_object(Bucket="exports", Key=source())
+          sink(response["Body"].read())
+        - |
+          import aioboto3
+
+          from hunterkai_test import sink, source
+
+
+          async def export_content():
+              session = aioboto3.Session()
+              async with session.client("s3") as s3:
+                  response = await s3.get_object(Bucket="exports", Key=source())
+                  sink(await response["Body"].read())
+
+  - id: py.object-storage.container-blob-content
+    paths:
+      - "azure.storage.blob.ContainerClient.download_blob"
+      - "azure.storage.blob.aio.ContainerClient.download_blob"
+    from: [receiver]
+    note: >-
+      Azure's ContainerClient.download_blob(blob, offset, length, ...) returns a downloader
+      whose readall() and chunks() give the bytes stored under the blob name in that container
+      (sync and aio). The container client (its account, container and credentials) decides
+      whose data that is; the blob name, the range and the options only choose which stored
+      bytes of that container are read.
+    tests:
+      must_flow:
+        - |
+          from azure.storage.blob import ContainerClient
+
+          from hunterkai_test import sink, source
+
+          container = ContainerClient.from_container_url(source())
+          sink(container.download_blob("daily.csv").readall())
+        - |
+          from azure.storage.blob.aio import ContainerClient
+
+          from hunterkai_test import sink, source
+
+
+          async def export_content():
+              container = ContainerClient.from_container_url(source())
+              downloader = await container.download_blob("daily.csv")
+              sink(await downloader.readall())
+      must_not_flow:
+        - |
+          from azure.storage.blob import BlobServiceClient
+
+          from hunterkai_test import sink, source
+
+          service = BlobServiceClient("https://exports.blob.core.windows.net")
+          container = service.get_container_client("daily")
+          sink(container.download_blob(source()).readall())
+        - |
+          from azure.storage.blob.aio import ContainerClient
+
+          from hunterkai_test import sink, source
+
+
+          async def export_content():
+              container = ContainerClient.from_container_url("https://exports.blob.core.windows.net/daily")
+              downloader = await container.download_blob(source(), offset=0, length=4096)
+              sink(await downloader.readall())

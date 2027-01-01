@@ -1,0 +1,39 @@
+module closure_late_binding (closure_late_binding.js)
+  binding setup = Function { func: 1 }
+  f0 Module closure_late_binding parent=None class=None
+    v0 = func f1 @3:1
+  f1 Function closure_late_binding:setup parent=Some(0) class=None
+    param app #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:16
+    v1 = global defaults @4:16
+    v2 = call#0 @4:16
+    v3 = func f2 @5:19
+    v4 = global load @6:12
+    v5 = call#1 @6:12
+    v6 = func f3 @7:18
+    v7 = v0.use @8:3
+    v8 = call#2 @8:3
+    v9 = phi [v2, v5] @5:28
+    call#0 Plain `defaults` callee=v1 recv=- args=[] -> v2 @4:16
+    call#1 Plain `load` callee=v4 recv=- args=[] -> v5 @6:12
+    call#2 Plain `app.use` callee=v7 recv=v0 args=[v3] -> v8 @8:3
+  f2 Arrow closure_late_binding:setup.handler parent=Some(1) class=None
+    param req #0 Positional v0 ann=- default=None
+    capture#0 config outer=Some((1, 9))
+    capture#1 helper outer=Some((1, 6))
+    v0 = param#0 @5:20
+    v1 = capture#0 @5:28
+    v2 = v1.render @5:28
+    v3 = v0.query @5:42
+    v4 = v3.page @5:42
+    v5 = capture#1 @5:58
+    v6 = call#0 @5:58
+    v7 = call#1 @5:28
+    call#0 Plain `helper` callee=v5 recv=- args=[v0] -> v6 @5:58
+    call#1 Plain `config.render` callee=v2 recv=v1 args=[v4, v6] -> v7 @5:28
+    return v7
+  f3 Arrow closure_late_binding:setup.helper parent=Some(1) class=None
+    param r #0 Positional v0 ann=- default=None
+    v0 = param#0 @7:19
+    v1 = v0.ip @7:25
+    return v1

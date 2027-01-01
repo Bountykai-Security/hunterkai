@@ -1,0 +1,72 @@
+{
+  "name": "hunterkai",
+  "version": "0.1.0",
+  "mcpName": "io.github.Bountykai-Security/hunterkai",
+  "description": "Security scanner for Python, JavaScript and TypeScript: static analysis (SAST) that shows how data reaches the dangerous line. CLI and MCP server for AI coding agents (0.1 preview)",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "hunterkai": "dist/cli.js"
+  },
+  "exports": {
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "default": "./dist/types.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "fix-notes/",
+    "prices.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-fix-notes.mjs",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=4 \"test-build/test/**/*.test.js\"",
+    "clean": "node -e \"for (const d of ['dist', 'test-build', 'fix-notes']) require('node:fs').rmSync(d, { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "commander": "14.0.3",
+    "ink": "8.0.0",
+    "react": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  },
+  "keywords": [
+    "security",
+    "security-scanner",
+    "code-security",
+    "appsec",
+    "sast",
+    "static-analysis",
+    "taint-analysis",
+    "secret-detection",
+    "python",
+    "javascript",
+    "typescript",
+    "sarif",
+    "cli",
+    "mcp",
+    "mcp-server"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bountykai-Security/hunterkai.git",
+    "directory": "packages/hunterkai"
+  },
+  "homepage": "https://github.com/Bountykai-Security/hunterkai",
+  "bugs": {
+    "url": "https://github.com/Bountykai-Security/hunterkai/issues"
+  }
+}

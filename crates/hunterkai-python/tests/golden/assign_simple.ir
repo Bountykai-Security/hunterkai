@@ -1,0 +1,10 @@
+module assign_simple (assign_simple.py)
+  binding y = Value { value: 0 }
+  binding a = Value { value: 2 }
+  binding b = Value { value: 2 }
+  binding x = Value { value: 0 }
+  f0 Module assign_simple parent=None class=None
+    v0 = const Num("1") @1:5
+    v1 = global make @3:9
+    v2 = call#0 @3:9
+    call#0 Plain `make` callee=v1 recv=- args=[] -> v2 @3:9

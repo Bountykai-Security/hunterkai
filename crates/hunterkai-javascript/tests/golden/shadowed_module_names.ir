@@ -1,0 +1,20 @@
+module shadowed_module_names (shadowed_module_names.js)
+  import#0 Require local= module=./inner member=- in f1
+  binding wrap = Function { func: 1 }
+  binding exports = Value { value: 1 }
+  f0 Module shadowed_module_names parent=None class=None
+    v0 = func f1 @3:1
+    v1 = Object {} @7:17
+    v2 = const Num("2") @8:13
+    store Field { base: 1, name: "y" } <- v2 @8:1
+  f1 Function shadowed_module_names:wrap parent=Some(0) class=None
+    param module #0 Positional v0 ann=- default=None
+    param exports #1 Positional v1 ann=- default=None
+    param require #2 Positional v2 ann=- default=None
+    v0 = param#0 @3:15
+    v1 = param#1 @3:23
+    v2 = param#2 @3:32
+    v3 = import#0 @4:20
+    v4 = const Num("1") @5:15
+    store Field { base: 0, name: "exports" } <- v3 @4:3
+    store Field { base: 1, name: "x" } <- v4 @5:3

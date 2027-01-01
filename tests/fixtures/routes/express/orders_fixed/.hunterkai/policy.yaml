@@ -1,0 +1,13 @@
+# Route policy of the orders service.
+version: 1
+routes:
+  - path: "/health"
+    require: public
+  - path: "/admin/**"
+    require: role
+  - path: "/orders/**"
+    require: authentication
+objects:
+  - model: Order
+    require: ownership
+    except: ["/admin/**"]

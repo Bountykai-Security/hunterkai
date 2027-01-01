@@ -1,0 +1,48 @@
+# Regular expressions with nested quantifiers (catastrophic backtracking), in JavaScript and
+# TypeScript.
+version: 1
+family: js
+description: Literal regex patterns that backtrack exponentially.
+
+rules:
+  - id: js.regex-redos
+    held_for_review: true
+    class: redos
+    title: Regular expression with nested quantifiers
+    message: >-
+      This pattern repeats a group that itself contains an unbounded repetition of the same
+      text, such as (a+)+. On an input that almost matches, the backtracking regex engine tries
+      exponentially many ways to split it, and one short request can block the event loop for
+      minutes. Rewrite the pattern so each character can be matched in only one way.
+    fix_note: regex-no-nested-quantifiers
+    filters:
+      - Regex literals, and string or template literals passed to RegExp or new RegExp.
+      - Only a quantified group whose body is a single unbounded piece (plus optional pieces),
+        followed by something that can fail; alternation overlap is not judged.
+    query: |
+      (regex) @report
+      (new_expression
+        constructor: (identifier) @ctor
+        arguments: (arguments . [(string) (template_string)] @report)
+        (#eq? @ctor "RegExp"))
+      (call_expression
+        function: (identifier) @ctor
+        arguments: (arguments . [(string) (template_string)] @report)
+        (#eq? @ctor "RegExp"))
+    where:
+      - redos: {}
+    tests:
+      must_match:
+        - |
+          const EMAIL = /^([a-zA-Z0-9]+)*@example\.com$/;
+        - |
+          const re = new RegExp("^(\\w+\\s?)+$");
+        - |
+          if (/(a+)+b/.test(input)) { reject(); }
+      must_not_match:
+        - |
+          const EMAIL = /^[a-zA-Z0-9]+@example\.com$/;
+        - |
+          const words = input.match(/(\w+\s)+/g);
+        - |
+          const re = new RegExp(userPattern);

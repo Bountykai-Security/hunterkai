@@ -1,0 +1,2153 @@
+# SQL and document-database clients: connection and query-builder types, query-text sinks and
+# MongoDB filter sinks.
+pack: js/db
+family: js
+version: 1
+description: >-
+  Database clients for Node.js: mysql, mysql2, pg, postgres, sqlite3, sqlite, better-sqlite3,
+  Sequelize, Knex, TypeORM, Prisma, the MongoDB driver and Mongoose. Query text built from
+  tainted data is SQL injection; tainted MongoDB filters are operator injection, and $where is
+  JavaScript run by the database server.
+models:
+  - mysql
+  - mysql2
+  - pg
+  - postgres
+  - sqlite3
+  - sqlite
+  - better-sqlite3
+  - sequelize
+  - knex
+  - typeorm
+  - prisma
+  - mongodb
+  - mongoose
+detect:
+  - mysql
+  - mysql2
+  - pg
+  - postgres
+  - sqlite3
+  - sqlite
+  - better-sqlite3
+  - sequelize
+  - sequelize-typescript
+  - knex
+  - typeorm
+  - "@prisma/client"
+  - mongodb
+  - mongoose
+
+types:
+  - id: js.db.mysql.connection
+    paths: ["mysql.createConnection()"]
+    type: mysql.Connection
+  - id: js.db.mysql.pool
+    paths: ["mysql.createPool()"]
+    type: mysql.Pool
+  - id: js.db.mysql2.connection
+    paths: ["mysql2.createConnection()"]
+    type: mysql2.Connection
+  - id: js.db.mysql2.pool
+    paths: ["mysql2.createPool()"]
+    type: mysql2.Pool
+  - id: js.db.mysql2-promise.connection
+    paths:
+      - "mysql2/promise.createConnection()"
+      - "mysql2.Connection.promise()"
+      - "mysql2/promise.Pool.getConnection()"
+    type: mysql2/promise.Connection
+  - id: js.db.mysql2-promise.pool
+    paths: ["mysql2/promise.createPool()", "mysql2.Pool.promise()"]
+    type: mysql2/promise.Pool
+  - id: js.db.pg.client
+    paths: ["pg.Client()", "pg.Pool.connect()"]
+    type: pg.Client
+  - id: js.db.pg.pool
+    paths: ["pg.Pool()"]
+    type: pg.Pool
+  - id: js.db.postgres.sql
+    paths: ["postgres()"]
+    type: postgres.Sql
+  - id: js.db.sqlite3.module
+    paths: ["sqlite3.verbose()"]
+    type: sqlite3
+  - id: js.db.sqlite3.database
+    paths: ["sqlite3.Database()", "sqlite3.cached.Database()"]
+    type: sqlite3.Database
+  - id: js.db.sqlite.database
+    paths: ["sqlite.open()"]
+    type: sqlite.Database
+  - id: js.db.better-sqlite3.database
+    paths: ["better-sqlite3()"]
+    type: better-sqlite3.Database
+  - id: js.db.sequelize.instance
+    paths: ["sequelize()", "sequelize.Sequelize()", "sequelize-typescript.Sequelize()"]
+    type: sequelize.Sequelize
+  - id: js.db.sequelize.model
+    paths: ["sequelize.Sequelize.define()", "sequelize.Model.init()"]
+    type: sequelize.Model
+  # A model's finders and builders give one record of the model.
+  - id: js.db.sequelize.record
+    paths: ["sequelize.Model.{findByPk(),findOne(),create(),build()}"]
+    type: sequelize.ModelInstance
+  - id: js.db.knex.instance
+    paths: ["knex()", "knex.knex()", "knex.default()", "knex.Knex.transaction()"]
+    type: knex.Knex
+  - id: js.db.knex.query-builder
+    paths:
+      - "knex.Knex()"
+      - "knex.{Knex,QueryBuilder}.{select(),from(),table(),into(),column(),columns(),distinct(),where(),andWhere(),orWhere(),whereNot()}"
+      - "knex.{Knex,QueryBuilder}.{whereIn(),whereNotIn(),whereNull(),whereNotNull(),whereBetween(),whereLike(),whereILike(),whereRaw(),orWhereRaw()}"
+      - "knex.{Knex,QueryBuilder}.{join(),innerJoin(),leftJoin(),rightJoin(),joinRaw(),groupBy(),groupByRaw(),orderBy(),orderByRaw(),having(),havingRaw()}"
+      - "knex.{Knex,QueryBuilder}.{limit(),offset(),insert(),update(),del(),delete(),returning(),first(),modify(),transacting(),clone()}"
+    type: knex.QueryBuilder
+  - id: js.db.typeorm.data-source
+    paths:
+      - "typeorm.{DataSource(),Connection()}"
+      - "typeorm.{createConnection(),getConnection()}"
+      - "typeorm.DataSource.initialize()"
+    type: typeorm.DataSource
+  - id: js.db.typeorm.entity-manager
+    paths:
+      - "typeorm.{DataSource,Connection}.manager"
+      - "typeorm.{DataSource,Connection}.createEntityManager()"
+      - "typeorm.getManager()"
+    type: typeorm.EntityManager
+  - id: js.db.typeorm.repository
+    paths:
+      - "typeorm.{DataSource,Connection,EntityManager}.{getRepository(),getTreeRepository()}"
+      - "typeorm.getRepository()"
+    type: typeorm.Repository
+  - id: js.db.typeorm.query-runner
+    paths: ["typeorm.{DataSource,Connection}.createQueryRunner()"]
+    type: typeorm.QueryRunner
+  - id: js.db.typeorm.builder-type
+    paths:
+      - "typeorm.{DataSource,Connection,EntityManager,Repository,QueryRunner}.createQueryBuilder()"
+      - "typeorm.SelectQueryBuilder.{select(),addSelect(),from(),where(),andWhere(),orWhere(),having(),andHaving(),orHaving(),orderBy(),addOrderBy(),groupBy(),addGroupBy()}"
+      - "typeorm.SelectQueryBuilder.{leftJoin(),leftJoinAndSelect(),innerJoin(),innerJoinAndSelect(),limit(),offset(),take(),skip(),setParameter(),setParameters(),withDeleted()}"
+    type: typeorm.SelectQueryBuilder
+  - id: js.db.prisma.client
+    paths: ["@prisma/client.PrismaClient()", "@prisma/client.PrismaClient.$extends()"]
+    type: "@prisma/client.PrismaClient"
+  - id: js.db.mongodb.client
+    paths: ["mongodb.MongoClient()", "mongodb.MongoClient.connect()"]
+    type: mongodb.MongoClient
+  - id: js.db.mongodb.db
+    paths: ["mongodb.MongoClient.db()"]
+    type: mongodb.Db
+  - id: js.db.mongodb.collection
+    paths: ["mongodb.Db.collection()"]
+    type: mongodb.Collection
+  - id: js.db.mongoose.connection
+    paths: ["mongoose.createConnection()"]
+    type: mongoose.Connection
+  - id: js.db.mongoose.model
+    paths: ["mongoose.model()", "mongoose.Connection.model()"]
+    type: mongoose.Model
+  - id: js.db.mongoose.query
+    paths:
+      - "mongoose.Model.{find(),findOne(),findById(),where(),countDocuments(),updateOne(),updateMany(),deleteOne(),deleteMany(),findOneAndUpdate(),findOneAndDelete()}"
+      - "mongoose.Query.{find(),findOne(),where(),equals(),sort(),limit(),skip(),select(),populate(),lean(),or(),and(),nor(),gt(),gte(),lt(),lte(),in(),nin(),ne(),regex(),exists(),elemMatch()}"
+    type: mongoose.Query
+
+callbacks:
+  - id: js.db.mysql.get-connection
+    paths: [mysql.Pool.getConnection]
+    callbacks: [0]
+    params:
+      - index: 1
+        type: mysql.Connection
+    note: pool.getConnection((err, connection) => ...).
+  - id: js.db.mysql2.get-connection
+    paths: [mysql2.Pool.getConnection]
+    callbacks: [0]
+    params:
+      - index: 1
+        type: mysql2.Connection
+    note: pool.getConnection((err, connection) => ...).
+  - id: js.db.pg.pool-connect
+    paths: [pg.Pool.connect]
+    callbacks: [0]
+    params:
+      - index: 1
+        type: pg.Client
+    note: pool.connect((err, client, release) => ...).
+  - id: js.db.postgres.begin
+    paths: [postgres.Sql.begin]
+    callbacks_from: 0
+    params:
+      - index: 0
+        type: postgres.Sql
+    note: sql.begin([options], async (sql) => ...).
+  - id: js.db.knex.transaction
+    paths: ["knex.{Knex,QueryBuilder}.transaction"]
+    callbacks: [0]
+    params:
+      - index: 0
+        type: knex.Knex
+    note: knex.transaction(async (trx) => ...); trx has the query methods of knex.
+  - id: js.db.typeorm.transaction
+    paths: ["typeorm.{DataSource,Connection,EntityManager}.transaction"]
+    callbacks_from: 0
+    params:
+      - index: 0
+        type: typeorm.EntityManager
+    note: dataSource.transaction([isolationLevel], async (manager) => ...).
+  - id: js.db.prisma.transaction
+    paths: ["@prisma/client.PrismaClient.$transaction"]
+    callbacks: [0]
+    params:
+      - index: 0
+        type: "@prisma/client.PrismaClient"
+    note: prisma.$transaction(async (tx) => ...); tx has the client's query methods.
+
+sinks:
+  # ---- Mass assignment ---------------------------------------------------------------------
+  - id: js.db.mongoose.mass-create
+    paths: ["mongoose.Model.{create,insertMany}", mongoose.Model]
+    class: mass-assignment
+    args: [0]
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      Creating documents from an object writes every field it holds. An object from the
+      request lets the client choose them, role and ownership included.
+    tests:
+      must_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const User = mongoose.model("User", new mongoose.Schema({ email: String, role: String }));
+        async function signUp() {
+          return User.create(JSON.parse(source()));
+        }
+        module.exports = { signUp };
+      must_not_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const User = mongoose.model("User", new mongoose.Schema({ email: String, role: String }));
+          async function signUp() {
+            const body = JSON.parse(source());
+            return User.create({ email: String(body.email) });
+          }
+          module.exports = { signUp };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const User = mongoose.model("User", new mongoose.Schema({ email: String, role: String }));
+          async function signUp() {
+            const { email } = JSON.parse(source());
+            return User.create(Object.assign({ role: "member" }, { email }));
+          }
+          module.exports = { signUp };
+
+  - id: js.db.mongoose.mass-update
+    paths: ["mongoose.Model.{findByIdAndUpdate,findOneAndUpdate,findOneAndReplace,updateOne,updateMany,replaceOne}"]
+    class: mass-assignment
+    args: [1]
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      The second argument is the update; an object from the request sets any field it names. The
+      fields under an update operator have rows of their own.
+    tests:
+      must_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+        async function save(id) {
+          return Account.findByIdAndUpdate(id, JSON.parse(source()), { new: true });
+        }
+        module.exports = { save };
+      must_not_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+        async function save(id) {
+          const body = JSON.parse(source());
+          return Account.findByIdAndUpdate(id, { name: String(body.name) }, { new: true });
+        }
+        module.exports = { save };
+
+  - id: js.db.mongoose.mass-update-set
+    paths: ["mongoose.Model.{findByIdAndUpdate,findOneAndUpdate,updateOne,updateMany}"]
+    class: mass-assignment
+    args: [1]
+    field: $set
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      The document of the $set operator names the fields to write; one from the request sets any
+      field it names.
+    tests:
+      must_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+          async function save(id) {
+            return Account.updateOne({ _id: id }, { $set: JSON.parse(source()) });
+          }
+          module.exports = { save };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+          function changes(body) {
+            return { $set: body, $inc: { version: 1 } };
+          }
+          async function save(id) {
+            return Account.updateOne({ _id: id }, changes(JSON.parse(source())));
+          }
+          module.exports = { save };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+          function changes(body) {
+            const update = {};
+            update.$set = body;
+            return update;
+          }
+          async function save(id) {
+            return Account.findByIdAndUpdate(id, changes(JSON.parse(source())));
+          }
+          module.exports = { save };
+      must_not_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+          function changes(body) {
+            return { $set: { name: String(body.name) } };
+          }
+          async function save(id) {
+            return Account.updateOne({ _id: id }, changes(JSON.parse(source())));
+          }
+          module.exports = { save };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Account = mongoose.model("Account", new mongoose.Schema({ name: String, seen: Array }));
+          async function save(id) {
+            return Account.updateOne({ _id: id }, { $set: { name: source() }, $push: { seen: source() } });
+          }
+          module.exports = { save };
+
+  - id: js.db.mongoose.mass-update-set-on-insert
+    paths: ["mongoose.Model.{findByIdAndUpdate,findOneAndUpdate,updateOne,updateMany}"]
+    class: mass-assignment
+    args: [1]
+    field: $setOnInsert
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      The document of the $setOnInsert operator names the fields of a document the update
+      creates; one from the request sets any field it names.
+    tests:
+      must_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+        function firstValues(body) {
+          return { $set: { seenAt: new Date() }, $setOnInsert: body };
+        }
+        async function save(id) {
+          return Account.updateOne({ _id: id }, firstValues(JSON.parse(source())), { upsert: true });
+        }
+        module.exports = { save };
+      must_not_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Account = mongoose.model("Account", new mongoose.Schema({ name: String, role: String }));
+        async function save(id) {
+          const { name } = JSON.parse(source());
+          return Account.updateOne({ _id: id }, { $setOnInsert: { name, role: "member" } }, { upsert: true });
+        }
+        module.exports = { save };
+
+  - id: js.db.sequelize.mass-assignment
+    paths: ["sequelize.Model.{create,build,bulkCreate,update,upsert}", "sequelize.ModelInstance.{update,set}"]
+    class: mass-assignment
+    args: [0]
+    position: property-name
+    unless:
+      - arg: 1
+        field: fields
+        absent: false
+    fix_note: mass-assignment-allowlist
+    note: >-
+      The values object of a create or an update; an object from the request sets any column
+      it names, unless the options list the columns to write (`{ fields: [...] }`).
+    tests:
+      must_flow: |
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Member = sequelize.define("Member", { nickname: DataTypes.STRING, role: DataTypes.STRING });
+        async function save(id) {
+          const member = await Member.findByPk(id);
+          await member.update(JSON.parse(source()));
+        }
+        module.exports = { save };
+      must_not_flow:
+        - |
+          const { DataTypes, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          const Member = sequelize.define("Member", { nickname: DataTypes.STRING, role: DataTypes.STRING });
+          async function save(id) {
+            const member = await Member.findByPk(id);
+            await member.update({ nickname: String(JSON.parse(source()).nickname) });
+          }
+          module.exports = { save };
+        - |
+          const { DataTypes, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          const Member = sequelize.define("Member", { nickname: DataTypes.STRING, role: DataTypes.STRING });
+          async function save(id) {
+            const member = await Member.findByPk(id);
+            await member.update(JSON.parse(source()), { fields: ["nickname"] });
+          }
+          module.exports = { save };
+
+  - id: js.db.prisma.mass-assignment
+    paths: ["@prisma/client.PrismaClient.*.{create,update,createMany,updateMany}"]
+    class: mass-assignment
+    args: [0]
+    field: data
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: The data field of a create or an update; an object from the request sets any column it names.
+    tests:
+      must_flow:
+        - |
+          const { PrismaClient } = require("@prisma/client");
+          const { source } = require("hunterkai_test");
+          const prisma = new PrismaClient();
+          async function save(id) {
+            return prisma.user.update({ where: { id }, data: JSON.parse(source()) });
+          }
+          module.exports = { save };
+        - |
+          const { PrismaClient } = require("@prisma/client");
+          const { source } = require("hunterkai_test");
+          const prisma = new PrismaClient();
+          async function save(id) {
+            const data = { ...JSON.parse(source()), updatedAt: new Date() };
+            return prisma.user.update({ where: { id }, data });
+          }
+          module.exports = { save };
+      must_not_flow:
+        - |
+          const { PrismaClient } = require("@prisma/client");
+          const { source } = require("hunterkai_test");
+          const prisma = new PrismaClient();
+          async function save(id) {
+            const body = JSON.parse(source());
+            return prisma.user.update({ where: { id }, data: { name: String(body.name) } });
+          }
+          module.exports = { save };
+        - |
+          const { PrismaClient } = require("@prisma/client");
+          const { source } = require("hunterkai_test");
+          const prisma = new PrismaClient();
+          async function save(id) {
+            const { name, archived } = JSON.parse(source());
+            return prisma.user.update({
+              where: { id },
+              data: { name, ...(archived && { archivedAt: new Date() }) },
+            });
+          }
+          module.exports = { save };
+
+  # ---- SQL -------------------------------------------------------------------------------
+  - id: js.db.mysql.query
+    paths: ["{mysql,mysql2,mysql2/promise}.{Connection,Pool}.{query,execute}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    backslash_escapes: true
+    note: >-
+      The SQL text of query or execute; values passed in the second argument are bound. MySQL
+      and MariaDB read a backslash in a text as an escape unless the SQL mode
+      NO_BACKSLASH_ESCAPES is on.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const mysql = require("mysql2/promise");
+        const { source } = require("hunterkai_test");
+        async function findOrders() {
+          const pool = mysql.createPool({ host: "localhost", user: "app", database: "shop" });
+          const [rows] = await pool.query("SELECT * FROM orders WHERE status = '" + source() + "'");
+          return rows;
+        }
+        module.exports = { findOrders };
+      must_not_flow: |
+        const mysql = require("mysql2/promise");
+        const { source } = require("hunterkai_test");
+        async function findOrders() {
+          const pool = mysql.createPool({ host: "localhost", user: "app", database: "shop" });
+          const [rows] = await pool.query("SELECT * FROM orders WHERE status = ?", [source()]);
+          return rows;
+        }
+        module.exports = { findOrders };
+
+  - id: js.db.mysql.query-options
+    paths: ["{mysql,mysql2,mysql2/promise}.{Connection,Pool}.{query,execute}"]
+    class: sql-injection
+    args: [0]
+    field: sql
+    position: query-text
+    backslash_escapes: true
+    note: The sql field of an options object ({ sql, values, timeout }).
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const mysql = require("mysql");
+        const { source } = require("hunterkai_test");
+        const connection = mysql.createConnection({ host: "localhost", user: "app" });
+        const sql = "SELECT * FROM users WHERE name = '" + source() + "'";
+        connection.query({ sql: sql, timeout: 1000 }, (err, rows) => console.log(rows));
+      must_not_flow: |
+        const mysql = require("mysql");
+        const { source } = require("hunterkai_test");
+        const connection = mysql.createConnection({ host: "localhost", user: "app" });
+        const sql = "SELECT * FROM users WHERE name = ?";
+        connection.query({ sql: sql, timeout: 1000, values: [source()] }, (err, rows) => console.log(rows));
+
+  - id: js.db.pg.query
+    paths: ["pg.{Client,Pool}.query"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: The SQL text; values passed in the second argument are bound ($1, $2, ...).
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const { Pool } = require("pg");
+        const { source } = require("hunterkai_test");
+        const pool = new Pool();
+        async function byEmail() {
+          const res = await pool.query(`SELECT id FROM accounts WHERE email = '${source()}'`);
+          return res.rows;
+        }
+        module.exports = { byEmail };
+      must_not_flow: |
+        const { Pool } = require("pg");
+        const { source } = require("hunterkai_test");
+        const pool = new Pool();
+        async function byEmail() {
+          const res = await pool.query("SELECT id FROM accounts WHERE email = $1", [source()]);
+          return res.rows;
+        }
+        module.exports = { byEmail };
+
+  - id: js.db.pg.query-config
+    paths: ["pg.{Client,Pool}.query"]
+    class: sql-injection
+    args: [0]
+    field: text
+    position: query-text
+    note: The text field of a query config object ({ text, values, name }).
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const pg = require("pg");
+        const { source } = require("hunterkai_test");
+        const client = new pg.Client();
+        async function load() {
+          await client.connect();
+          return client.query({ text: "SELECT * FROM jobs WHERE owner = '" + source() + "'" });
+        }
+        module.exports = { load };
+      must_not_flow: |
+        const pg = require("pg");
+        const { source } = require("hunterkai_test");
+        const client = new pg.Client();
+        async function load() {
+          await client.connect();
+          return client.query({ text: "SELECT * FROM jobs WHERE owner = $1", values: [source()] });
+        }
+        module.exports = { load };
+
+  - id: js.db.postgres.unsafe
+    paths: [postgres.Sql.unsafe]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: sql.unsafe runs its text as given; the tagged-template form binds every value.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import postgres from "postgres";
+        import { source } from "hunterkai_test";
+        const sql = postgres("postgres://localhost/app");
+        const rows = await sql.unsafe("SELECT * FROM logs WHERE level = '" + source() + "'");
+        console.log(rows);
+      must_not_flow: |
+        import postgres from "postgres";
+        import { source } from "hunterkai_test";
+        const sql = postgres("postgres://localhost/app");
+        const rows = await sql.unsafe("SELECT * FROM logs WHERE level = $1", [source()]);
+        console.log(rows);
+
+  - id: js.db.sqlite3.query
+    paths: ["sqlite3.Database.{run,get,all,each,exec,prepare}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: The SQL text; values passed after it are bound to its placeholders.
+    fix_note: sql-parameterize
+    tests:
+      must_flow:
+        - |
+          const sqlite3 = require("sqlite3");
+          const { source } = require("hunterkai_test");
+          const db = new sqlite3.Database("app.db");
+          db.all("SELECT * FROM notes WHERE tag = '" + source() + "'", (err, rows) => console.log(rows));
+        - |
+          const sqlite3 = require("sqlite3").verbose();
+          const { source } = require("hunterkai_test");
+          const db = new sqlite3.Database("app.db");
+          db.exec("DELETE FROM notes WHERE id = " + source());
+      must_not_flow: |
+        const sqlite3 = require("sqlite3");
+        const { source } = require("hunterkai_test");
+        const db = new sqlite3.Database("app.db");
+        db.all("SELECT * FROM notes WHERE tag = ?", [source()], (err, rows) => console.log(rows));
+
+  - id: js.db.sqlite.query
+    paths: ["sqlite.Database.{run,get,all,each,exec,prepare}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: The promise wrapper from the sqlite package; values passed after the text are bound.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import sqlite3 from "sqlite3";
+        import { open } from "sqlite";
+        import { source } from "hunterkai_test";
+        const db = await open({ filename: "app.db", driver: sqlite3.Database });
+        const row = await db.get("SELECT * FROM users WHERE name = '" + source() + "'");
+        console.log(row);
+      must_not_flow: |
+        import sqlite3 from "sqlite3";
+        import { open } from "sqlite";
+        import { source } from "hunterkai_test";
+        const db = await open({ filename: "app.db", driver: sqlite3.Database });
+        const row = await db.get("SELECT * FROM users WHERE name = ?", source());
+        console.log(row);
+
+  - id: js.db.better-sqlite3.query
+    paths: ["better-sqlite3.Database.{prepare,exec}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: The SQL text of prepare or exec; values given to the statement's run, get or all are bound.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const Database = require("better-sqlite3");
+        const { source } = require("hunterkai_test");
+        const db = new Database("app.db");
+        const rows = db.prepare("SELECT * FROM items WHERE sku = '" + source() + "'").all();
+        console.log(rows);
+      must_not_flow: |
+        const Database = require("better-sqlite3");
+        const { source } = require("hunterkai_test");
+        const db = new Database("app.db");
+        const rows = db.prepare("SELECT * FROM items WHERE sku = ?").all(source());
+        console.log(rows);
+
+  - id: js.db.sequelize.query
+    paths: [sequelize.Sequelize.query]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: Raw SQL text; replacements and bind values in the options are bound.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const { Sequelize, QueryTypes } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        async function lanternColours() {
+          const sql = "SELECT colour FROM lanterns WHERE harbour = '" + source() + "'";
+          return sequelize.query(sql, { type: QueryTypes.SELECT });
+        }
+        module.exports = { lanternColours };
+      must_not_flow: |
+        const { Sequelize, QueryTypes } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        async function lanternColours() {
+          const sql = "SELECT colour FROM lanterns WHERE harbour = :harbour";
+          return sequelize.query(sql, {
+            replacements: { harbour: source() },
+            type: QueryTypes.SELECT,
+          });
+        }
+        module.exports = { lanternColours };
+
+  - id: js.db.sequelize.literal
+    paths: [sequelize.literal, sequelize.Sequelize.literal]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    values_later: true
+    note: Sequelize.literal inserts its text into the generated SQL unescaped.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const { Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const order = Sequelize.literal("price " + source());
+        module.exports = { order };
+      must_not_flow: |
+        const { Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const direction = source() === "desc" ? "DESC" : "ASC";
+        const order = Sequelize.literal("price " + direction);
+        module.exports = { order };
+
+  - id: js.db.knex.raw
+    paths:
+      - "knex.{Knex,QueryBuilder}.{raw,whereRaw,orWhereRaw,andWhereRaw,havingRaw,orHavingRaw,andHavingRaw}"
+      - "knex.{Knex,QueryBuilder}.{orderByRaw,groupByRaw,joinRaw,fromRaw}"
+    class: sql-injection
+    args: [0]
+    position: query-text
+    values_later: true
+    note: >-
+      Raw SQL fragments; values passed as bindings (? and ??) are escaped by Knex. The other
+      methods of a query builder give the same statement values, and a driver that fills in the
+      text itself puts the first of them at the first ?, inside quotes too.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const createKnex = require("knex");
+        const { source } = require("hunterkai_test");
+        const db = createKnex({ client: "pg", connection: "postgres://localhost/app" });
+        async function list() {
+          return db("users").whereRaw("name = '" + source() + "'");
+        }
+        module.exports = { list };
+      must_not_flow: |
+        const createKnex = require("knex");
+        const { source } = require("hunterkai_test");
+        const db = createKnex({ client: "pg", connection: "postgres://localhost/app" });
+        async function list() {
+          return db("users").whereRaw("name = ?", [source()]);
+        }
+        module.exports = { list };
+
+  - id: js.db.typeorm.query
+    paths: ["typeorm.{DataSource,Connection,EntityManager,Repository,QueryRunner}.query"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: Raw SQL text; values passed in the second argument are bound.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import { DataSource } from "typeorm";
+        import { source } from "hunterkai_test";
+        const dataSource = new DataSource({ type: "postgres", url: "postgres://localhost/app" });
+        export async function report(): Promise<unknown> {
+          return dataSource.manager.query("SELECT * FROM audit WHERE actor = '" + source() + "'");
+        }
+      must_not_flow: |
+        import { DataSource } from "typeorm";
+        import { source } from "hunterkai_test";
+        const dataSource = new DataSource({ type: "postgres", url: "postgres://localhost/app" });
+        export async function report(): Promise<unknown> {
+          return dataSource.manager.query("SELECT * FROM audit WHERE actor = $1", [source()]);
+        }
+
+  - id: js.db.typeorm.query-builder
+    paths:
+      - "typeorm.SelectQueryBuilder.{select,addSelect,where,andWhere,orWhere,having,andHaving,orHaving}"
+      - "typeorm.SelectQueryBuilder.{orderBy,addOrderBy,groupBy,addGroupBy}"
+    class: sql-injection
+    args: [0]
+    position: query-text
+    values_later: true
+    note: >-
+      Condition and ordering strings are copied into the SQL; values belong in the parameter
+      object (`where("user.name = :name", { name })`). The parameters of one call of the builder
+      count for the text of every other one.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import { DataSource } from "typeorm";
+        import { source } from "hunterkai_test";
+        const dataSource = new DataSource({ type: "sqlite", database: "app.db" });
+        export async function find(): Promise<unknown> {
+          return dataSource
+            .getRepository("User")
+            .createQueryBuilder("user")
+            .where("user.name = '" + source() + "'")
+            .getMany();
+        }
+      must_not_flow: |
+        import { DataSource } from "typeorm";
+        import { source } from "hunterkai_test";
+        const dataSource = new DataSource({ type: "sqlite", database: "app.db" });
+        export async function find(): Promise<unknown> {
+          return dataSource
+            .getRepository("User")
+            .createQueryBuilder("user")
+            .where("user.name = :name", { name: source() })
+            .getMany();
+        }
+
+  - id: js.db.typeorm.query-builder-untyped
+    paths: ["**.createQueryBuilder().**.{where,andWhere,orWhere,having,andHaving,orHaving,orderBy,addOrderBy,groupBy,addGroupBy}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    values_later: true
+    when:
+      - arg: 0
+        is_concat: true
+    heuristic: true
+    note: >-
+      A query builder on a receiver whose type is unknown (an injected repository, for
+      example), with condition text built in place.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        async function find(repo) {
+          return repo.createQueryBuilder("u").where(`u.email = '${source()}'`).getOne();
+        }
+        module.exports = { find };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        async function find(repo) {
+          return repo.createQueryBuilder("u").where("u.email = :email", { email: source() }).getOne();
+        }
+        module.exports = { find };
+
+  - id: js.db.prisma.raw-unsafe
+    paths: ["@prisma/client.PrismaClient.{$queryRawUnsafe,$executeRawUnsafe}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: The Unsafe variants run their text as given; values passed after it are bound.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import { PrismaClient } from "@prisma/client";
+        import { source } from "hunterkai_test";
+        const prisma = new PrismaClient();
+        export async function search(): Promise<unknown> {
+          return prisma.$queryRawUnsafe("SELECT * FROM posts WHERE title = '" + source() + "'");
+        }
+      must_not_flow: |
+        import { PrismaClient } from "@prisma/client";
+        import { source } from "hunterkai_test";
+        const prisma = new PrismaClient();
+        export async function search(): Promise<unknown> {
+          return prisma.$queryRawUnsafe("SELECT * FROM posts WHERE title = $1", source());
+        }
+
+  - id: js.db.prisma.raw-helper
+    paths: ["@prisma/client.Prisma.raw"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    note: Prisma.raw marks its text as trusted SQL inside a tagged $queryRaw template.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import { PrismaClient, Prisma } from "@prisma/client";
+        import { source } from "hunterkai_test";
+        const prisma = new PrismaClient();
+        export async function sorted(): Promise<unknown> {
+          const column = Prisma.raw(source());
+          return prisma.$queryRaw`SELECT * FROM posts ORDER BY ${column}`;
+        }
+      must_not_flow: |
+        import { PrismaClient } from "@prisma/client";
+        import { source } from "hunterkai_test";
+        const prisma = new PrismaClient();
+        export async function byTitle(): Promise<unknown> {
+          const title = source();
+          return prisma.$queryRaw`SELECT * FROM posts WHERE title = ${title}`;
+        }
+
+  - id: js.db.prisma.raw-unsafe-untyped
+    paths: ["**.{$queryRawUnsafe,$executeRawUnsafe}"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    heuristic: true
+    note: The Prisma Unsafe methods on a client whose type is unknown (passed in or injected).
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        async function revoke(db) {
+          return db.$executeRawUnsafe("DELETE FROM sessions WHERE token = '" + source() + "'");
+        }
+        module.exports = { revoke };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        async function revoke(db) {
+          return db.$executeRawUnsafe("DELETE FROM sessions WHERE token = $1", source());
+        }
+        module.exports = { revoke };
+
+  - id: js.db.query-untyped
+    paths: ["**.query"]
+    class: sql-injection
+    args: [0]
+    position: query-text
+    when:
+      - arg: 0
+        is_concat: true
+    heuristic: true
+    note: >-
+      Any query method on a receiver of unknown type, only when its first argument is text
+      built in place from tainted parts.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        async function load(db) {
+          return db.query("SELECT * FROM invoices WHERE customer = '" + source() + "'");
+        }
+        module.exports = { load };
+      must_not_flow: |
+        const { source } = require("hunterkai_test");
+        async function load(db) {
+          return db.query("SELECT * FROM invoices WHERE customer = $1", [source()]);
+        }
+        module.exports = { load };
+
+  # ---- MongoDB ---------------------------------------------------------------------------
+  - id: js.db.mongodb.filter
+    paths:
+      - "mongodb.Collection.{find,findOne,findOneAndUpdate,findOneAndDelete,findOneAndReplace}"
+      - "mongodb.Collection.{updateOne,updateMany,deleteOne,deleteMany,replaceOne,countDocuments,count}"
+    class: nosql-injection
+    # A text that MongoDB runs as JavaScript, or reads as the name of a field where it begins with "$".
+    text_keys: [$where, $expr, $function, $accumulator]
+    # A text in a pattern chooses what the query finds: ".*" is every document.
+    pattern_keys: [$regex]
+    args: [0]
+    note: >-
+      The query filter. A request value that is an object ({"$ne": null}, {"$gt": ""}) turns an
+      equality test into an operator; JSON bodies and nested query strings produce such objects.
+    fix_note: nosql-no-operator-injection
+    tests:
+      must_flow:
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function login() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const users = client.db("app").collection("users");
+            const creds = JSON.parse(source());
+            return users.findOne({ name: creds.name, password: creds.password });
+          }
+          module.exports = { login };
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function search() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const users = client.db("app").collection("users");
+            const filter = JSON.parse(source().trim());
+            return users.findOne(filter);
+          }
+          module.exports = { search };
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function readerOf() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const cards = client.db("library").collection("cards");
+            return cards.findOne({ number: { $regex: `^${source()}$`, $options: "i" } });
+          }
+          module.exports = { readerOf };
+      must_not_flow:
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function login() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const users = client.db("app").collection("users");
+            const creds = JSON.parse(source());
+            return users.findOne({ name: String(creds.name), password: String(creds.password) });
+          }
+          module.exports = { login };
+        - |
+          const { MongoClient } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function readerOf() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const cards = client.db("library").collection("cards");
+            const number = source().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return cards.findOne({ number: { $regex: `^${number}$`, $options: "i" } });
+          }
+          module.exports = { readerOf };
+
+  - id: js.db.mongodb.where
+    paths:
+      - "mongodb.Collection.{find,findOne,findOneAndUpdate,findOneAndDelete,findOneAndReplace}"
+      - "mongodb.Collection.{updateOne,updateMany,deleteOne,deleteMany,replaceOne,countDocuments,count}"
+    class: code-injection
+    args: [0]
+    field: $where
+    position: code
+    note: A $where clause is JavaScript that the database server runs for every document.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const { MongoClient } = require("mongodb");
+        const { source } = require("hunterkai_test");
+        async function cheaperThan() {
+          const client = new MongoClient("mongodb://localhost:27017");
+          const items = client.db("shop").collection("items");
+          const max = source();
+          return items.find({ $where: "this.price < " + max }).toArray();
+        }
+        module.exports = { cheaperThan };
+      must_not_flow: |
+        const { MongoClient } = require("mongodb");
+        const { source } = require("hunterkai_test");
+        async function cheaperThan() {
+          const client = new MongoClient("mongodb://localhost:27017");
+          const items = client.db("shop").collection("items");
+          const max = Number(source());
+          return items.find({ price: { $lt: max } }).toArray();
+        }
+        module.exports = { cheaperThan };
+
+  - id: js.db.mongoose.filter
+    paths:
+      - "mongoose.{Model,Query}.{find,findOne,findOneAndUpdate,findOneAndDelete,findOneAndRemove,findOneAndReplace}"
+      - "mongoose.{Model,Query}.{updateOne,updateMany,deleteOne,deleteMany,replaceOne,countDocuments,count,exists,where}"
+    class: nosql-injection
+    # A text that MongoDB runs as JavaScript, or reads as the name of a field where it begins with "$".
+    text_keys: [$where, $expr, $function, $accumulator]
+    # A text in a pattern chooses what the query finds: ".*" is every document.
+    pattern_keys: [$regex]
+    args: [0]
+    note: >-
+      The query filter. A request value that is an object turns an equality test into an
+      operator such as $ne or $gt.
+    fix_note: nosql-no-operator-injection
+    tests:
+      must_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const User = mongoose.model("User", new mongoose.Schema({ email: String, token: String }));
+          async function byToken() {
+            const body = JSON.parse(source());
+            return User.findOne({ email: body.email, token: body.token });
+          }
+          module.exports = { byToken };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Seat = mongoose.model("Seat", new mongoose.Schema({ row: String, booking: String }));
+          async function release() {
+            const booking = source().trim();
+            return Seat.deleteOne({ booking: { $regex: booking, $options: "i" } });
+          }
+          module.exports = { release };
+      must_not_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const User = mongoose.model("User", new mongoose.Schema({ email: String, token: String }));
+          async function byToken() {
+            const body = JSON.parse(source());
+            return User.findOne({ email: String(body.email), token: String(body.token) });
+          }
+          module.exports = { byToken };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Seat = mongoose.model("Seat", new mongoose.Schema({ row: String, booking: String }));
+          async function release() {
+            const booking = source().trim().replace(/[^A-Za-z0-9-]/g, "");
+            return Seat.deleteOne({ booking: { $regex: booking, $options: "i" } });
+          }
+          module.exports = { release };
+
+  - id: js.db.mongoose.where-name
+    paths: ["mongoose.{Model,Query}.where"]
+    class: nosql-injection
+    args: [0]
+    # A text is enough: it is the name itself.
+    position: code
+    # Conditions given as an object are a filter: js.db.mongoose.filter.
+    unless:
+      - arg: 0
+        is_object: true
+    note: >-
+      where(name, value) and where(name).equals(value) put the value into the filter under that
+      name (mongoosejs.com, "Query.prototype.where()"), and under the name $where it is JavaScript
+      that the database server runs. Another name reads a field the code did not mean.
+    fix_note: nosql-no-operator-injection
+    tests:
+      must_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Berth = mongoose.model("Berth", new mongoose.Schema({ holder: String, pier: String }));
+          async function berths(wanted) {
+            const name = source().trim();
+            return Berth.where(name, wanted).select("pier").lean();
+          }
+          module.exports = { berths };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Berth = mongoose.model("Berth", new mongoose.Schema({ holder: String, pier: String }));
+          async function berths(wanted) {
+            return Berth.find().where(String(source())).equals(wanted);
+          }
+          module.exports = { berths };
+      must_not_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Berth = mongoose.model("Berth", new mongoose.Schema({ holder: String, pier: String }));
+          async function berths() {
+            return Berth.where("holder", source().trim()).select("pier").lean();
+          }
+          module.exports = { berths };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Berth = mongoose.model("Berth", new mongoose.Schema({ holder: String, pier: String }));
+          async function berths() {
+            const free = { holder: null, pier: source().trim() };
+            return Berth.where(free).where({ pier: String(source()) }).lean();
+          }
+          module.exports = { berths };
+
+  - id: js.db.mongoose.where
+    paths:
+      - "mongoose.{Model,Query}.{find,findOne,findOneAndUpdate,findOneAndDelete,findOneAndRemove,findOneAndReplace}"
+      - "mongoose.{Model,Query}.{updateOne,updateMany,deleteOne,deleteMany,replaceOne,countDocuments,count,exists,where}"
+    class: code-injection
+    args: [0]
+    field: $where
+    position: code
+    note: A $where clause is JavaScript that the database server runs for every document.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Item = mongoose.model("Item", new mongoose.Schema({ stock: Number }));
+        async function lowStock() {
+          return Item.find({ $where: "this.stock < " + source() });
+        }
+        module.exports = { lowStock };
+      must_not_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Item = mongoose.model("Item", new mongoose.Schema({ stock: Number }));
+        async function lowStock() {
+          return Item.find({ stock: { $lt: Number(source()) } });
+        }
+        module.exports = { lowStock };
+
+  - id: js.db.mongoose.where-method
+    paths: ["mongoose.{Model,Query}.$where"]
+    class: code-injection
+    args: [0]
+    position: code
+    note: Model.$where and Query.$where take JavaScript that the database server runs.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Player = mongoose.model("Player", new mongoose.Schema({ score: Number }));
+        async function top() {
+          return Player.$where("this.score > " + source()).exec();
+        }
+        module.exports = { top };
+      must_not_flow: |
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Player = mongoose.model("Player", new mongoose.Schema({ score: Number }));
+        async function top() {
+          return Player.where("score").gt(Number(source())).exec();
+        }
+        module.exports = { top };
+
+  - id: js.db.mongo.where-untyped
+    paths:
+      - "**.{find,findOne,findOneAndUpdate,findOneAndDelete,updateOne,updateMany}"
+      - "**.{deleteOne,deleteMany,countDocuments}"
+    class: code-injection
+    args: [0]
+    field: $where
+    position: code
+    when:
+      - arg: 0
+        is_object: true
+    heuristic: true
+    note: >-
+      A $where clause passed to a collection or model whose type is unknown. The method names
+      are common words (`drawer.find(colour, size)`), so the row fires only on a filter written as
+      an object at the call, whose $where entry holds the tainted code; typed MongoDB and
+      Mongoose receivers have rows of their own.
+    fix_note: code-no-dynamic-eval
+    tests:
+      must_flow: |
+        const { source } = require("hunterkai_test");
+        async function cheaperThan(collection) {
+          return collection.find({ $where: "this.price < " + source() });
+        }
+        module.exports = { cheaperThan };
+      must_not_flow:
+        - |
+          const { source } = require("hunterkai_test");
+          async function cheaperThan(collection) {
+            return collection.find({ price: { $lt: Number(source()) } });
+          }
+          module.exports = { cheaperThan };
+        - |
+          const { source } = require("hunterkai_test");
+          function pickLantern(drawer) {
+            const [colour, size] = source().split(" ");
+            return drawer.find(colour, size);
+          }
+          module.exports = { pickLantern };
+
+sanitizers:
+  - id: js.db.mongodb.object-id
+    paths:
+      - "mongodb.{ObjectId,ObjectID}"
+      - "mongodb.{ObjectId,ObjectID}.createFromHexString"
+      - "mongoose.{Types,mongo}.{ObjectId,ObjectID}"
+      - "mongoose.{Types,mongo}.{ObjectId,ObjectID}.createFromHexString"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - mass-assignment
+      - prototype-pollution
+      - redos
+      - file-upload
+    note: >-
+      An identifier of the database: twelve bytes, written as 24 hexadecimal digits. It is made from
+      a text of that form, from the bytes or from a number, and anything else is refused with an
+      error (the API reference of the MongoDB driver, class ObjectId). So neither an operator nor a
+      text the request chose comes out of it.
+    tests:
+      must_flow: |
+        const { MongoClient, ObjectId } = require("mongodb");
+        const { source } = require("hunterkai_test");
+        async function vessel() {
+          const client = await MongoClient.connect("mongodb://localhost:27017");
+          const vessels = client.db("port").collection("vessels");
+          const wanted = JSON.parse(source());
+          return vessels.findOne({ _id: new ObjectId(wanted.id), flag: wanted.flag });
+        }
+        module.exports = { vessel };
+      must_not_flow:
+        - |
+          const { MongoClient, ObjectId } = require("mongodb");
+          const { source } = require("hunterkai_test");
+          async function vessel() {
+            const client = await MongoClient.connect("mongodb://localhost:27017");
+            const vessels = client.db("port").collection("vessels");
+            const wanted = JSON.parse(source());
+            return vessels.findOne({ _id: new ObjectId(wanted.id), flag: String(wanted.flag) });
+          }
+          module.exports = { vessel };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Vessel = mongoose.model("Vessel", new mongoose.Schema({ flag: String }));
+          async function scrap() {
+            const wanted = JSON.parse(source());
+            return Vessel.deleteOne({ _id: mongoose.Types.ObjectId.createFromHexString(wanted.id) });
+          }
+          module.exports = { scrap };
+  - id: js.db.sequelize.finder-rows
+    paths: ["sequelize.Model.{findAll,findOne,findByPk,findAndCountAll,count,max,min,sum}"]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - prototype-pollution
+      - redos
+      - file-upload
+    note: >-
+      Rows and numbers loaded by a Sequelize finder. Sequelize escapes or binds every value of
+      the where option and offers operators only as symbols (Op.gt), which parsed request data
+      cannot hold, so the request value that chose the rows does not reach their contents
+      through the query. What the rows hold is database data.
+    tests:
+      must_flow: |
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source, sink } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Invoice = sequelize.define("Invoice", { reference: DataTypes.STRING });
+        async function load() {
+          const reference = source();
+          const invoice = await Invoice.findOne({ where: { reference } });
+          sink(reference);
+          return invoice;
+        }
+        module.exports = { load };
+      must_not_flow:
+        - |
+          const { DataTypes, Sequelize } = require("sequelize");
+          const { source, sink } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          const Invoice = sequelize.define("Invoice", { reference: DataTypes.STRING });
+          async function load() {
+            const invoices = await Invoice.findAll({ where: { reference: source() } });
+            sink(invoices[0].id);
+            return invoices;
+          }
+          module.exports = { load };
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const express = require("express");
+          const { DataTypes, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const app = express();
+          app.use(express.static(path.join(__dirname, "public")));
+          const sequelize = new Sequelize("sqlite::memory:");
+          const Upload = sequelize.define("Upload", { storedName: DataTypes.STRING });
+          async function publish(data) {
+            const upload = await Upload.findByPk(source());
+            fs.writeFileSync(path.join(__dirname, "public", "files", upload.storedName), data);
+          }
+          module.exports = { app, publish };
+  - id: js.db.mongoose.finder-documents
+    paths: ["mongoose.Model.{find,findById,findOne}"]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - prototype-pollution
+      - redos
+      - file-upload
+    note: >-
+      The query of a Mongoose finder and the documents it loads. Mongoose casts the id and the
+      filter to the schema's types and sends them to the server as a query, so the request
+      value that chose the documents is not their content: what they hold is database data.
+      Query operators in a filter from the request are a sink of their own
+      (`js.db.mongoose.filter`); finders that also write (findOneAndUpdate) are not these.
+    tests:
+      must_flow: |
+        const mongoose = require("mongoose");
+        const { source, sink } = require("hunterkai_test");
+        const Profile = mongoose.model("Profile", new mongoose.Schema({ handle: String }));
+        async function load() {
+          const id = source();
+          const profile = await Profile.findById(id);
+          sink(id);
+          return profile;
+        }
+        module.exports = { load };
+      must_not_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source, sink } = require("hunterkai_test");
+          const Profile = mongoose.model("Profile", new mongoose.Schema({ handle: String }));
+          async function load() {
+            const profile = await Profile.findById(source()).lean();
+            sink(profile.handle);
+            return profile;
+          }
+          module.exports = { load };
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const express = require("express");
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const app = express();
+          app.use(express.static(path.join(__dirname, "public")));
+          const Upload = mongoose.model("Upload", new mongoose.Schema({ storedName: String }));
+          async function publish(data) {
+            const upload = await Upload.findById(source());
+            fs.writeFileSync(path.join(__dirname, "public", "files", upload.storedName), data);
+          }
+          module.exports = { app, publish };
+  - id: js.db.prisma.finder-records
+    paths: ["@prisma/client.PrismaClient.*.{findUnique,findUniqueOrThrow,findFirst,findFirstOrThrow,findMany}"]
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - prototype-pollution
+      - redos
+      - file-upload
+    note: >-
+      Records a Prisma Client finder loads. Prisma sends every value of `where` as a query
+      parameter, so the request value that chose the records does not reach their fields
+      through the query: what they hold is database data. Writes that return a record (create,
+      update, upsert) are not these.
+    tests:
+      must_flow: |
+        const { PrismaClient } = require("@prisma/client");
+        const { source, sink } = require("hunterkai_test");
+        const prisma = new PrismaClient();
+        async function load() {
+          const slug = source();
+          const article = await prisma.article.findFirst({ where: { slug } });
+          sink(slug);
+          return article;
+        }
+        module.exports = { load };
+      must_not_flow:
+        - |
+          const { PrismaClient } = require("@prisma/client");
+          const { source, sink } = require("hunterkai_test");
+          const prisma = new PrismaClient();
+          async function load() {
+            const article = await prisma.article.findUnique({ where: { id: source() } });
+            sink(article.summary);
+            return article;
+          }
+          module.exports = { load };
+        - |
+          const fs = require("fs");
+          const path = require("path");
+          const express = require("express");
+          const { PrismaClient } = require("@prisma/client");
+          const { source } = require("hunterkai_test");
+          const app = express();
+          app.use(express.static(path.join(__dirname, "public")));
+          const prisma = new PrismaClient();
+          async function publish(data) {
+            const upload = await prisma.upload.findUnique({ where: { id: source() } });
+            fs.writeFileSync(path.join(__dirname, "public", "files", upload.storedName), data);
+          }
+          module.exports = { app, publish };
+
+# Route inventory: calls that read stored objects by a key or a filter (Mongoose models,
+# Sequelize models and the Prisma client's model delegates).
+object_reads:
+  - id: js.db.mongoose-lookups
+    paths: ["mongoose.Model.{findById,findByIdAndUpdate,findByIdAndDelete,findOne,findOneAndUpdate,findOneAndDelete,find,updateOne,deleteOne}"]
+    key: [0]
+    model: receiver
+  - id: js.db.sequelize-primary-key
+    paths: ["sequelize.Model.findByPk"]
+    key: [0]
+    model: receiver
+  - id: js.db.sequelize-where
+    paths: ["sequelize.Model.{findOne,findAll,destroy}"]
+    key: [0]
+    key_field: where
+    model: receiver
+  - id: js.db.sequelize-update-where
+    paths: ["sequelize.Model.update"]
+    key: [1]
+    key_field: where
+    model: receiver
+    note: Model.update(values, { where }) takes its filter in the second argument.
+  - id: js.db.prisma-delegate
+    paths: ["@prisma/client.PrismaClient.*.{findUnique,findUniqueOrThrow,findFirst,findFirstOrThrow,findMany,update,updateMany,delete,deleteMany,upsert}"]
+    key: [0]
+    key_field: where
+    model: receiver-field
+
+# Stored cross-site scripting (docs/engine-design.md, "Stored values"): the writes of Mongoose,
+# Sequelize and the Prisma client (create, update, upsert, documents and records saved after a
+# function built or changed them) and the reads the object reads above do not list. Every
+# object read above is a read of its model too.
+stored_writes:
+  - id: js.db.stored-mongoose-create
+    paths: ["mongoose.Model.{create,insertMany}"]
+    model: receiver
+    entries: [{arg: 0}]
+    note: The documents to insert, one object or a list of them.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ body: source() });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String, title: String }));
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ title: source(), body: "" });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+  - id: js.db.stored-mongoose-update
+    paths: ["mongoose.Model.{updateOne,updateMany,findByIdAndUpdate,findOneAndUpdate,replaceOne,findOneAndReplace}"]
+    model: receiver
+    entries: [{arg: 1}, {arg: 1, field: $set}]
+    note: The update in the second argument; plain fields are set as with `$set`.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          await Note.findByIdAndUpdate(req.params.id, { $set: { body: source() } });
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findById(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+      must_not_flow: |
+        const escapeHtml = require("escape-html");
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          await Note.findByIdAndUpdate(req.params.id, { $set: { body: escapeHtml(source()) } });
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findById(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+  - id: js.db.stored-mongoose-save
+    paths: ["mongoose.{Model(),Query}.save"]
+    instance: receiver
+    note: >-
+      doc.save() writes a document built with `new Model(...)` or read by a query, with the
+      fields it holds and those set on it before.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const note = await Note.findById(req.params.id);
+          note.body = source();
+          await note.save();
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findById(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+      must_not_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const note = await Note.findById(req.params.id);
+          note.body = String(Number(source()));
+          await note.save();
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findById(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+  - id: js.db.stored-mongoose-document
+    paths: [mongoose.Model]
+    builds: true
+    model: callee
+    entries: [{arg: 0}]
+    note: "`new Model(fields)` builds a document; save() writes it."
+    tests:
+      must_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          const note = new Note({ body: source() });
+          await note.save();
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find().lean();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.post("/notes/preview", (req, res) => {
+          const note = new Note({ body: source() });
+          res.json({ length: note.body.length });
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find().lean();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+  - id: js.db.stored-sequelize-create
+    paths: ["sequelize.Model.{create,bulkCreate,upsert,update}"]
+    model: receiver
+    entries: [{arg: 0}]
+    note: The values of a create, a bulk create (a list of them), an upsert or an update.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ body: source() });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.findAll();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT, rating: DataTypes.INTEGER });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ rating: source(), body: "" });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.findAll();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+  - id: js.db.stored-sequelize-record-update
+    paths: ["sequelize.ModelInstance.update"]
+    instance: receiver
+    entries: [{arg: 0}]
+    note: record.update(values) sets the values on the record and writes it.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          await note.update({ body: source() });
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+      must_not_flow: |
+        const express = require("express");
+        const validator = require("validator");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          await note.update({ body: validator.escape(source()) });
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+  - id: js.db.stored-sequelize-record-save
+    paths: ["sequelize.ModelInstance.save"]
+    instance: receiver
+    note: record.save() writes a record built or read before, with the fields set on it.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          note.body = source();
+          await note.save();
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT, rating: DataTypes.INTEGER });
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          note.rating = source();
+          await note.save();
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await Note.findByPk(req.params.id);
+          res.send("<p>" + note.body + "</p>");
+        });
+  - id: js.db.stored-sequelize-build
+    paths: ["sequelize.Model.build"]
+    builds: true
+    model: receiver
+    entries: [{arg: 0}]
+    note: Model.build(values) builds a record; save() writes it.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          const note = Note.build({ body: source() });
+          await note.save();
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.findAll();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes/preview", (req, res) => {
+          const note = Note.build({ body: source() });
+          res.json({ length: note.body.length });
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.findAll();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+  - id: js.db.stored-prisma-write
+    paths: ["@prisma/client.PrismaClient.*.{create,update,createMany,updateMany,createManyAndReturn,updateManyAndReturn}"]
+    model: receiver-field
+    entries: [{arg: 0, field: data}]
+    note: The `data` of a create or an update, one object or a list of them.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { PrismaClient } = require("@prisma/client");
+        const { source } = require("hunterkai_test");
+        const prisma = new PrismaClient();
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await prisma.note.create({ data: { body: source() } });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await prisma.note.findMany();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { PrismaClient } = require("@prisma/client");
+        const { source } = require("hunterkai_test");
+        const prisma = new PrismaClient();
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await prisma.note.create({ data: { body: "", title: source() } });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await prisma.note.findMany();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+  - id: js.db.stored-prisma-upsert
+    paths: ["@prisma/client.PrismaClient.*.upsert"]
+    model: receiver-field
+    entries: [{arg: 0, field: create}, {arg: 0, field: update}]
+    note: An upsert writes `create` when the record is new and `update` otherwise.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { PrismaClient } = require("@prisma/client");
+        const { source } = require("hunterkai_test");
+        const prisma = new PrismaClient();
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const id = Number(req.params.id);
+          await prisma.note.upsert({ where: { id }, create: { id, body: "" }, update: { body: source() } });
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await prisma.note.findUnique({ where: { id: Number(req.params.id) } });
+          res.send("<p>" + note.body + "</p>");
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { PrismaClient } = require("@prisma/client");
+        const { source } = require("hunterkai_test");
+        const prisma = new PrismaClient();
+        const app = express();
+        app.put("/notes/:id", async (req, res) => {
+          const id = Number(req.params.id);
+          await prisma.note.upsert({ where: { id: source() }, create: { id, body: "" }, update: { body: "" } });
+          res.sendStatus(204);
+        });
+        app.get("/notes/:id", async (req, res) => {
+          const note = await prisma.note.findUnique({ where: { id: Number(req.params.id) } });
+          res.send("<p>" + note.body + "</p>");
+        });
+
+stored_reads:
+  - id: js.db.stored-sequelize-rows
+    paths: ["sequelize.Model.findAndCountAll"]
+    model: receiver
+    objects: rows
+    note: findAndCountAll() returns `{ count, rows }`.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ body: source() });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const { rows } = await Note.findAndCountAll({ limit: 20 });
+          res.send(rows.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ body: source() });
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const { count } = await Note.findAndCountAll({ limit: 20 });
+          res.send("<p>" + count + " notes</p>");
+        });
+  - id: js.db.stored-sequelize-find-or-create
+    paths: ["sequelize.Model.findOrCreate"]
+    model: receiver
+    note: findOrCreate() returns `[record, created]`.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { slug: DataTypes.STRING, body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ slug: "home", body: source() });
+          res.sendStatus(201);
+        });
+        app.get("/home", async (req, res) => {
+          const [note] = await Note.findOrCreate({ where: { slug: "home" } });
+          res.send("<p>" + note.body + "</p>");
+        });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { slug: DataTypes.STRING, body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create({ slug: source(), body: "" });
+          res.sendStatus(201);
+        });
+        app.get("/home", async (req, res) => {
+          const [note] = await Note.findOrCreate({ where: { slug: "home" } });
+          res.send("<p>" + note.body + "</p>");
+        });
+
+# Server-chosen fields (docs/engine-design.md, "Stored values"): a whole object written from
+# a value of unknown entries (`Model.create(req.body)`) does not set these.
+stored_fields:
+  - id: js.db.stored-sequelize-define-fields
+    paths: [sequelize.Sequelize.define]
+    site: definition
+    fields: {arg: 1}
+    entry_when: [{field: primaryKey, equals: true}, {field: autoIncrement, equals: true}]
+    implicit: [id, createdAt, updatedAt]
+    note: >-
+      sequelize.define(name, attributes): an attribute declared with `primaryKey: true` and
+      `autoIncrement: true` is an integer key the database generates, so it never holds text.
+      Sequelize adds such an `id` key when no attribute is a primary key, and the `createdAt`
+      and `updatedAt` timestamps it sets on every create and update. A primary key the
+      database does not generate is what the request wrote.
+    tests:
+      must_flow:
+        - |
+          const express = require("express");
+          const { DataTypes, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          const Note = sequelize.define("Note", { num: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true }, body: DataTypes.TEXT });
+          const app = express();
+          app.post("/notes", async (req, res) => {
+            await Note.create(source());
+            res.sendStatus(201);
+          });
+          app.get("/notes", async (req, res) => {
+            const notes = await Note.findAll();
+            res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+          });
+        - |
+          const express = require("express");
+          const { DataTypes, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          const Note = sequelize.define("Note", { key: { type: DataTypes.STRING, primaryKey: true }, body: DataTypes.TEXT });
+          const app = express();
+          app.post("/notes", async (req, res) => {
+            await Note.create(source());
+            res.sendStatus(201);
+          });
+          app.get("/notes", async (req, res) => {
+            const notes = await Note.findAll();
+            res.send(notes.map((n) => "<a href=\"/notes/" + n.key + "\">note</a>").join(""));
+          });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        const Note = sequelize.define("Note", { num: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true }, body: DataTypes.TEXT });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create(source());
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.findAll();
+          res.send(notes.map((n) => "<a href=\"/notes/" + n.num + "\">" + n.createdAt + "</a>").join(""));
+        });
+
+  - id: js.db.stored-sequelize-init-fields
+    paths: [sequelize.Model.init]
+    site: definition
+    model: receiver
+    fields: {arg: 0}
+    entry_when: [{field: primaryKey, equals: true}, {field: autoIncrement, equals: true}]
+    implicit: [id, createdAt, updatedAt]
+    note: >-
+      Model.init(attributes, options) on a model class: the same generated keys and timestamps
+      as sequelize.define.
+    tests:
+      must_flow:
+        - |
+          const express = require("express");
+          const { DataTypes, Model, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          class Note extends Model {}
+          Note.init({ num: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true }, body: DataTypes.TEXT }, { sequelize });
+          const app = express();
+          app.post("/notes", async (req, res) => {
+            await Note.create(source());
+            res.sendStatus(201);
+          });
+          app.get("/notes", async (req, res) => {
+            const notes = await Note.findAll();
+            res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+          });
+        - |
+          const express = require("express");
+          const { DataTypes, Model, Sequelize } = require("sequelize");
+          const { source } = require("hunterkai_test");
+          const sequelize = new Sequelize("sqlite::memory:");
+          class Note extends Model {}
+          Note.init({ key: { type: DataTypes.STRING, primaryKey: true }, body: DataTypes.TEXT }, { sequelize });
+          const app = express();
+          app.post("/notes", async (req, res) => {
+            await Note.create(source());
+            res.sendStatus(201);
+          });
+          app.get("/notes", async (req, res) => {
+            const notes = await Note.findAll();
+            res.send(notes.map((n) => "<a href=\"/notes/" + n.key + "\">note</a>").join(""));
+          });
+      must_not_flow: |
+        const express = require("express");
+        const { DataTypes, Model, Sequelize } = require("sequelize");
+        const { source } = require("hunterkai_test");
+        const sequelize = new Sequelize("sqlite::memory:");
+        class Note extends Model {}
+        Note.init({ num: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true }, body: DataTypes.TEXT }, { sequelize });
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create(source());
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.findAll();
+          res.send(notes.map((n) => "<a href=\"/notes/" + n.num + "\">" + n.updatedAt + "</a>").join(""));
+        });
+
+  - id: js.db.stored-mongoose-schema-fields
+    paths: [mongoose.Schema]
+    site: definition
+    fields: {arg: 0}
+    implicit: [_id, id, __v]
+    note: >-
+      new Schema(definition): Mongoose adds an `_id` it assigns, an `id` getter that returns it as
+      a string, and the `__v` version key it sets on create.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create(source());
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const Note = mongoose.model("Note", new mongoose.Schema({ body: String }));
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create(source());
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find();
+          res.send(notes.map((n) => "<a href=\"/notes/" + n._id + "\">" + n.id + "</a>").join(""));
+        });
+
+  - id: js.db.stored-mongoose-model-fields
+    paths: ["mongoose.model", "mongoose.Connection.model"]
+    site: definition
+    fields: {arg: 1}
+    note: mongoose.model(name, schema) defines a model with the fields its schema declares.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const noteSchema = new mongoose.Schema({ body: String });
+        const Note = mongoose.model("Note", noteSchema);
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create(source());
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find();
+          res.send(notes.map((n) => "<p>" + n.body + "</p>").join(""));
+        });
+      must_not_flow: |
+        const express = require("express");
+        const mongoose = require("mongoose");
+        const { source } = require("hunterkai_test");
+        const noteSchema = new mongoose.Schema({ body: String });
+        const Note = mongoose.model("Note", noteSchema);
+        const app = express();
+        app.post("/notes", async (req, res) => {
+          await Note.create(source());
+          res.sendStatus(201);
+        });
+        app.get("/notes", async (req, res) => {
+          const notes = await Note.find();
+          res.send(notes.map((n) => "<a href=\"/notes/" + n._id + "\">note</a>").join(""));
+        });

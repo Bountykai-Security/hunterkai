@@ -1,0 +1,63 @@
+module tsx_component (tsx_component.tsx)
+  import#0 Default local=React module=react member=- in f0
+  import#1 Member local=useState module=react member=useState in f0
+  export Search = Local { name: "Search" }
+  binding React = Import { import: 0 }
+  binding useState = Import { import: 1 }
+  binding Search = Function { func: 1 }
+  f0 Module tsx_component parent=None class=None
+    v0 = import#0 @2:8
+    v1 = import#1 @2:17
+    v2 = func f1 @4:40
+    var-annotation Search v2 ann=React.FC
+  f1 Arrow tsx_component:Search parent=Some(0) class=None
+    param { query, onPick } #0 Positional v0 ann=Props default=None
+    v0 = param#0 @4:41
+    v1 = v0.query @4:43
+    v2 = v0.onPick @4:50
+    v3 = global useState @5:29
+    v4 = call#0 @5:29
+    v5 = unpack v4[0] @5:10
+    v6 = unpack v4[1] @5:17
+    v7 = const Str("form") @7:6
+    v8 = func f2 @7:21
+    v9 = Object {onSubmit: v8} @7:5
+    v10 = const Str("input") @8:8
+    v11 = func f3 @8:38
+    v12 = Object {value: v5, onChange: v11} @8:7
+    v13 = call#1 @8:7
+    v14 = const Str("a") @9:17
+    v15 = const Str("/search?q=") @9:25
+    v16 = concat ["/search?q=", v5] @9:25
+    v17 = Object {href: v16} @9:16
+    v18 = call#2 @9:16
+    v19 = const Null @9:61
+    v20 = select [v18, v19] @9:8
+    v21 = call#3 @7:5
+    call#0 Plain `useState` callee=v3 recv=- args=[v1] -> v4 @5:29
+    call#1 Jsx `<input>` callee=v10 recv=- args=[v12] -> v13 @8:7
+    call#2 Jsx `<a>` callee=v14 recv=- args=[v17, v5] -> v18 @9:16
+    call#3 Jsx `<form>` callee=v7 recv=- args=[v9, v13, v20] -> v21 @7:5
+    return v21
+  f2 Arrow tsx_component:Search.onSubmit parent=Some(1) class=None
+    param e #0 Positional v0 ann=- default=None
+    capture#0 onPick outer=Some((1, 2))
+    capture#1 value outer=Some((1, 5))
+    v0 = param#0 @7:22
+    v1 = v0.preventDefault @7:30
+    v2 = call#0 @7:30
+    v3 = capture#0 @7:50
+    v4 = capture#1 @7:57
+    v5 = call#1 @7:50
+    call#0 Plain `e.preventDefault` callee=v1 recv=v0 args=[] -> v2 @7:30
+    call#1 Plain `onPick` callee=v3 recv=- args=[v4] -> v5 @7:50
+  f3 Arrow tsx_component:Search.onChange parent=Some(1) class=None
+    param e #0 Positional v0 ann=- default=None
+    capture#0 setValue outer=Some((1, 6))
+    v0 = param#0 @8:39
+    v1 = capture#0 @8:45
+    v2 = v0.target @8:54
+    v3 = v2.value @8:54
+    v4 = call#0 @8:45
+    call#0 Plain `setValue` callee=v1 recv=- args=[v3] -> v4 @8:45
+    return v4

@@ -1,0 +1,9 @@
+site:
+  heading: Sterrenkijken in de koepel
+  opening: Open bij helder weer
+  parking: Gratis parkeren achter het gebouw
+  contact: Bel ons voor een rondleiding
+catalogue:
+  server: postgres
+  username: koepel
+  password: ${CATALOGUE_PASSWORD}

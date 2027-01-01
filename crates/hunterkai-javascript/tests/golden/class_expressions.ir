@@ -1,0 +1,33 @@
+module class_expressions (class_expressions.js)
+  binding Named = Class { class: 0 }
+  binding Mixed = Class { class: 1 }
+  class#0 class_expressions:Inner bases=[] methods=[1] in f0
+  class#1 class_expressions:Mixed bases=[4] methods=[2] in f0
+  class#2 class_expressions:<class> bases=[] methods=[] in f0
+  f0 Module class_expressions parent=None class=None
+    v0 = class#0 @2:15
+    v1 = global mixin @5:29
+    v2 = global Base @5:35
+    v3 = global Other @5:41
+    v4 = call#0 @5:29
+    v5 = class#1 @5:15
+    v6 = global register @8:1
+    v7 = class#2 @8:10
+    v8 = call#1 @8:1
+    call#0 Plain `mixin` callee=v1 recv=- args=[v2, v3] -> v4 @5:29
+    call#1 Plain `register` callee=v6 recv=- args=[v7] -> v8 @8:1
+  f1 Method class_expressions:Inner.clone parent=Some(0) class=Some(0)
+    capture#0 Inner outer=Some((0, 0))
+    v0 = capture#0 @3:24
+    v1 = call#0 @3:20
+    call#0 New `Inner` callee=v0 recv=- args=[] -> v1 @3:20
+    keeps its receiver, calling []
+    return v1
+  f2 Constructor class_expressions:Mixed.constructor parent=Some(0) class=Some(1)
+    v0 = super @6:19
+    v1 = call#0 @6:19
+    v2 = this @6:28
+    v3 = const Bool(true) @6:41
+    call#0 Plain `super` callee=v0 recv=- args=[] -> v1 @6:19
+    store Field { base: 2, name: "ready" } <- v3 @6:28
+    keeps its receiver, calling []

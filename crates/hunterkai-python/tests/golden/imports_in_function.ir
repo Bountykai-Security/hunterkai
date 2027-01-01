@@ -1,0 +1,24 @@
+module imports_in_function (imports_in_function.py)
+  import#0 Module local=os module=os member=- in f0
+  import#1 Module local=subprocess module=subprocess member=- in f1
+  import#2 Member local=q module=shlex member=quote in f1
+  binding os = Import { import: 0 }
+  binding handler = Function { func: 1 }
+  f0 Module imports_in_function parent=None class=None
+    v0 = import#0 @1:8
+    v1 = func f1 @4:1
+  f1 Function imports_in_function.handler parent=Some(0) class=None
+    param path #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:13
+    v1 = import#1 @5:12
+    v2 = import#2 @6:23
+    v3 = v1.run @7:5
+    v4 = call#0 @7:20
+    v5 = call#1 @7:5
+    v6 = global os @8:12
+    v7 = v6.getcwd @8:12
+    v8 = call#2 @8:12
+    call#0 Plain `q` callee=v2 recv=- args=[v0] -> v4 @7:20
+    call#1 Plain `subprocess.run` callee=v3 recv=v1 args=[v4] -> v5 @7:5
+    call#2 Plain `os.getcwd` callee=v7 recv=v6 args=[] -> v8 @8:12
+    return v8

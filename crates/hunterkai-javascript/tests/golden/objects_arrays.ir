@@ -1,0 +1,40 @@
+module objects_arrays (objects_arrays.js)
+  binding make = Function { func: 1 }
+  f0 Module objects_arrays parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function objects_arrays:make parent=Some(0) class=None
+    param key #0 Positional v0 ann=- default=None
+    param extra #1 Positional v1 ann=- default=None
+    param list #2 Positional v2 ann=- default=None
+    v0 = param#0 @2:15
+    v1 = param#1 @2:20
+    v2 = param#2 @2:27
+    v3 = const Str("n") @3:16
+    v4 = const Num("1") @6:19
+    v5 = const Str("answer") @7:9
+    v6 = const Str("dynamic") @8:12
+    v7 = const Bool(true) @9:16
+    v8 = func f2 @11:5
+    v9 = func f3 @12:5
+    v10 = func f4 @13:10
+    v11 = func f5 @14:15
+    v12 = Object {inner: v11} @14:13
+    v13 = Object {name: v3, quoted-key: v4, 42: v5, [v0]: v6, const: v7, ...v1, handler: v8, size: v9, run: v10, nested: v12} @4:15
+    v14 = const Num("1") @16:16
+    v15 = Array {v3} @16:28
+    v16 = Array {v14, ...v2, v15} @16:15
+    v17 = Array {v13, v16} @17:10
+    return v17
+  f2 Method objects_arrays:make.obj.handler parent=Some(1) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @11:13
+    v1 = v0.body @11:27
+    return v1
+  f3 Getter objects_arrays:make.obj.size parent=Some(1) class=None
+    v0 = const Num("1") @12:25
+    return v0
+  f4 Arrow objects_arrays:make.obj.run parent=Some(1) class=None
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @13:11
+    return v0
+  f5 Method objects_arrays:make.obj.nested.inner parent=Some(1) class=None

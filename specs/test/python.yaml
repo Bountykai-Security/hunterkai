@@ -1,0 +1,29 @@
+# Test-only pack: a neutral source and sink for spec-row snippets. Never loaded by a real scan.
+pack: test/python
+family: python
+version: 1
+description: Test-only source hunterkai_test.source() and sink hunterkai_test.sink(x) for spec-row snippets.
+sources:
+  - id: test.py.source
+    path: hunterkai_test.source()
+    tests:
+      must_flow: |
+        from hunterkai_test import source, sink
+        sink(source())
+      must_not_flow: |
+        from hunterkai_test import source, sink
+        sink("constant")
+sinks:
+  - id: test.py.sink
+    path: hunterkai_test.sink
+    class: code-injection
+    fix_note: test-only
+    tests:
+      must_flow: |
+        import hunterkai_test
+        x = hunterkai_test.source()
+        hunterkai_test.sink(x)
+      must_not_flow: |
+        import hunterkai_test
+        x = hunterkai_test.source()
+        hunterkai_test.sink("constant")

@@ -1,0 +1,85 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "AGPL-3.0-only"
+repository = "https://github.com/Bountykai-Security/hunterkai"
+homepage = "https://github.com/Bountykai-Security/hunterkai"
+publish = false
+
+[workspace.dependencies]
+# internal crates
+hunterkai-core = { path = "crates/hunterkai-core" }
+hunterkai-ir = { path = "crates/hunterkai-ir" }
+hunterkai-universe = { path = "crates/hunterkai-universe" }
+hunterkai-parse = { path = "crates/hunterkai-parse" }
+hunterkai-python = { path = "crates/hunterkai-python" }
+hunterkai-javascript = { path = "crates/hunterkai-javascript" }
+hunterkai-specs = { path = "crates/hunterkai-specs" }
+hunterkai-flow = { path = "crates/hunterkai-flow" }
+hunterkai-misuse = { path = "crates/hunterkai-misuse" }
+hunterkai-ledger = { path = "crates/hunterkai-ledger" }
+hunterkai-report = { path = "crates/hunterkai-report" }
+hunterkai-engine = { path = "crates/hunterkai-engine" }
+
+# third-party (every licence must be AGPL-3.0-compatible; see deny.toml)
+anyhow = "1"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+getrandom = "0.4"
+globset = "0.4"
+# Hash tables of ids into a list kept beside them; the same crate and version indexmap uses.
+hashbrown = { version = "0.17", default-features = false, features = ["inline-more"] }
+hostname = "0.4"
+ignore = "0.4"
+indexmap = { version = "2", features = ["serde"] }
+memchr = "2"
+rayon = "1"
+regex = "1"
+rlimit = "0.11"
+rustc-hash = "2"
+# Process CPU time and the clock-tick rate, for the scan profile (Linux and macOS).
+rustix = { version = "1", default-features = false, features = ["std", "time", "param"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+# Git blob ids, so a diff scan compares the working tree with a base without Git reading it.
+sha1 = "0.10"
+smallvec = { version = "1", features = ["union", "const_generics"] }
+tempfile = "3"
+thiserror = "2"
+tree-sitter = "0.27"
+tree-sitter-javascript = "0.25"
+tree-sitter-python = "0.25"
+tree-sitter-typescript = "0.23"
+# The normal form (NFKC) in which Python compares names.
+unicode-normalization = { version = "0.1", default-features = false }
+win-custody = "0.1.2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# Every step through a syntax tree goes through this crate, so the tests that bound the time of
+# large files need it optimised, as the parsers are.
+[profile.dev.package.hunterkai-parse]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

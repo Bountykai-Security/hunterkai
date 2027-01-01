@@ -1,0 +1,479 @@
+# HTTP clients. See builtins.yaml for the conventions shared by every pack.
+#
+# Every sink is server-side request forgery at the url-host position: tainted data that only
+# lands in the path or query after a constant `scheme://host/` prefix, or in `params=`, does
+# not choose where the request goes.
+pack: python/http
+family: python
+version: 1
+description: >-
+  HTTP clients: Requests (functions and sessions), HTTPX (functions, Client and AsyncClient),
+  urllib3 (PoolManager and connection pools) and aiohttp ClientSession, with the URL argument as
+  a server-side request forgery sink.
+models: [requests, httpx, urllib3, aiohttp]
+detect: [requests, httpx, urllib3, aiohttp]
+
+types:
+  - id: py.http.type.requests-session
+    paths: ["requests.{Session(),session()}", "requests.sessions.{Session(),session()}", "requests.Session.__enter__()"]
+    type: requests.Session
+  - id: py.http.type.httpx-client
+    paths: ["httpx.Client()", "httpx.Client.__enter__()"]
+    type: httpx.Client
+  - id: py.http.type.httpx-async-client
+    paths: ["httpx.AsyncClient()", "httpx.AsyncClient.__aenter__()"]
+    type: httpx.AsyncClient
+  - id: py.http.type.urllib3-pool-manager
+    paths:
+      - "urllib3.{PoolManager(),ProxyManager(),proxy_from_url()}"
+      - "urllib3.poolmanager.{PoolManager(),ProxyManager(),proxy_from_url()}"
+      - "urllib3.PoolManager.__enter__()"
+    type: urllib3.PoolManager
+  - id: py.http.type.aiohttp-session
+    paths: ["aiohttp.ClientSession()", "aiohttp.client.ClientSession()", "aiohttp.ClientSession.__aenter__()"]
+    type: aiohttp.ClientSession
+
+# URL objects of the clients, for the URL host position of their sinks: calls that hand a URL on
+# or resolve one against another, and which fields and methods of the objects hold which part of
+# it. A string of theirs has a `join` method of its own, so a join is named for a URL only.
+url_joins:
+  - id: py.http.url
+    paths: [httpx.URL, yarl.URL]
+    reference: {arg: 0, keyword: url}
+    note: httpx.URL(url) and yarl.URL(url) parse a URL, or take one that is parsed already.
+    tests:
+      must_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        response = httpx.get(httpx.URL(source()), timeout=5)
+      must_not_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        response = httpx.get(httpx.URL("https://api.example.com/items/" + source()), timeout=5)
+
+  - id: py.http.url-join
+    paths: ["httpx.{URL,URL()}.join", "yarl.{URL,URL()}.join"]
+    base: {arg: receiver}
+    reference: {arg: 0, keyword: url}
+    note: >-
+      url.join(other) resolves other against url: an absolute one, or one that starts with two
+      slashes, brings its own host.
+    tests:
+      must_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        target = httpx.URL("https://api.example.com/v1/").join(source())
+        response = httpx.get(target, timeout=5)
+      must_not_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        target = httpx.URL("https://api.example.com/v1/").join("items/" + source())
+        response = httpx.get(target, timeout=5)
+
+url_values:
+  - id: py.http.httpx-url
+    paths: ["httpx.{URL,URL()}", "httpx.{URL,URL()}.join()"]
+    parts:
+      scheme: scheme
+      authority: authority
+      host: authority
+      port: authority
+      path: path
+      raw_path: path
+      query: query
+      fragment: fragment
+    changes: {copy_with: named}
+    immutable: true
+    note: The parts of an httpx.URL; copy_with() returns another with the named parts replaced.
+    tests:
+      must_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        target = httpx.URL("https://api.example.com/items").copy_with(host=source())
+        response = httpx.get(target, timeout=5)
+      must_not_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        target = httpx.URL("https://api.example.com/").copy_with(path="/items/" + source())
+        response = httpx.get(target, timeout=5)
+
+  - id: py.http.yarl-url
+    paths: ["yarl.{URL,URL()}", "yarl.{URL,URL()}.join()"]
+    parts:
+      scheme: scheme
+      user: authority
+      password: authority
+      host: authority
+      port: authority
+      authority: authority
+      path: path
+      path_qs: path
+      raw_path: path
+      query: query
+      query_string: query
+      fragment: fragment
+    changes:
+      with_path: path
+      with_name: path
+      with_suffix: path
+      joinpath: path
+      with_query: query
+      extend_query: query
+      update_query: query
+      without_query_params: query
+      with_fragment: fragment
+    immutable: true
+    note: >-
+      The parts of a yarl.URL, which aiohttp takes for any URL. Every method returns another URL
+      with the one part changed; the ones for its scheme and host (with_scheme, with_host) are
+      not listed, so what they are given may be anywhere in the URL.
+    tests:
+      must_flow: |
+        import aiohttp
+        from yarl import URL
+
+        from hunterkai_test import source
+
+
+        async def fetch():
+            target = URL("https://api.example.com/items").with_host(source())
+            async with aiohttp.ClientSession() as session:
+                async with session.get(target) as response:
+                    return await response.text()
+      must_not_flow: |
+        import aiohttp
+        from yarl import URL
+
+        from hunterkai_test import source
+
+
+        async def fetch():
+            target = URL("https://api.example.com/items").with_query({"q": source()})
+            async with aiohttp.ClientSession() as session:
+                async with session.get(target) as response:
+                    return await response.text()
+
+sinks:
+  - id: py.http.requests
+    paths:
+      - "requests.{get,post,put,patch,delete,head,options}"
+      - "requests.api.{get,post,put,patch,delete,head,options}"
+      - "requests.Session.{get,post,put,patch,delete,head,options}"
+    class: ssrf
+    args: [0, url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow:
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          host = source()
+          response = requests.get("http://" + host + "/health", timeout=5)
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          options = {"url": source(), "timeout": 5}
+          response = requests.get(**options)
+      must_not_flow:
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          term = source()
+          response = requests.get("https://api.example.com/v1/search", params={"q": term}, timeout=5)
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          link = source()
+          service = "https://api.example.com/v1/links"
+          response = requests.post(service, params={"url": link}, headers={"url": link}, json={"url": link}, timeout=5)
+        - |
+          from urllib.parse import quote
+
+          import requests
+
+          from hunterkai_test import source
+
+          item = source()
+          response = requests.get("https://api.example.com/v1/items/" + quote(item), timeout=5)
+
+  - id: py.http.requests-request
+    paths: [requests.request, requests.api.request, requests.Session.request, requests.Request, requests.models.Request]
+    class: ssrf
+    args: [1, url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    note: A Request object is checked where it is built; sending it later is not checked again.
+    tests:
+      must_flow:
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          webhook = source()
+          with requests.Session() as session:
+              session.request("POST", webhook, json={"event": "ping"}, timeout=5)
+        - |
+          import requests
+
+          from hunterkai_test import source
+
+          callback = source()
+          prepared = requests.Request("POST", callback, json={"event": "ping"}).prepare()
+          with requests.Session() as session:
+              session.send(prepared, timeout=5)
+      must_not_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        event = source()
+        with requests.Session() as session:
+            session.request("POST", "https://hooks.example.com/events", json={"event": event}, timeout=5)
+
+  - id: py.http.httpx
+    paths:
+      - "httpx.{get,post,put,patch,delete,head,options}"
+      - "httpx.{Client,AsyncClient}.{get,post,put,patch,delete,head,options}"
+    class: ssrf
+    args: [0, url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+
+        async def fetch_preview():
+            url = source()
+            async with httpx.AsyncClient(timeout=5) as client:
+                response = await client.get(url)
+            return response.text
+      must_not_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+
+        async def fetch_preview():
+            page = source()
+            async with httpx.AsyncClient(timeout=5) as client:
+                response = await client.get("https://api.example.com/v1/pages", params={"page": page})
+            return response.text
+
+  - id: py.http.httpx-request
+    paths:
+      - "httpx.{request,stream,Request}"
+      - "httpx.{Client,AsyncClient}.{request,stream,build_request}"
+    class: ssrf
+    args: [1, url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        target = source()
+        with httpx.Client(timeout=5) as client:
+            response = client.request("GET", target)
+      must_not_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        item = source()
+        with httpx.Client(timeout=5) as client:
+            response = client.request("GET", "https://api.example.com/v1/items", params={"id": item})
+
+  - id: py.http.forwarded-address
+    paths:
+      - "requests.{post,put,patch}"
+      - "requests.api.{post,put,patch}"
+      - "requests.Session.{post,put,patch}"
+      - "httpx.{post,put,patch}"
+      - "httpx.{Client,AsyncClient}.{post,put,patch}"
+      - "aiohttp.ClientSession.{post,put,patch}"
+    class: ssrf
+    args: [json]
+    field: url
+    position: url-host
+    harmful_only_if: the service that gets the request loads the address in its body and reaches hosts that the user cannot
+    fix_note: ssrf-allowlist
+    note: >-
+      Services that render, convert or fetch a page take its address in the url field of a JSON
+      body and load it from where they run. Most services only keep it.
+    tests:
+      must_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        job = {"url": source(), "format": "pdf"}
+        response = requests.post("http://renderer.internal:3000/pages", json=job, timeout=30)
+      must_not_flow: |
+        import requests
+
+        from hunterkai_test import source
+
+        job = {"url": "https://www.example.com/reports/" + source(), "format": "pdf"}
+        response = requests.post("http://renderer.internal:3000/pages", json=job, timeout=30)
+
+  - id: py.http.client-base-url
+    paths: ["httpx.{Client,AsyncClient}", aiohttp.ClientSession]
+    class: ssrf
+    args: [0, base_url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    note: A client built with a tainted base URL sends every later request to that host.
+    tests:
+      must_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        tenant_api = source()
+        client = httpx.Client(base_url=tenant_api, timeout=5)
+      must_not_flow: |
+        import httpx
+
+        from hunterkai_test import source
+
+        tenant = source()
+        client = httpx.Client(base_url="https://api.example.com", headers={"X-Tenant": tenant}, timeout=5)
+
+  - id: py.http.urllib3
+    paths:
+      - "urllib3.PoolManager.{request,urlopen,request_encode_url,request_encode_body}"
+      - urllib3.request
+    class: ssrf
+    args: [1, url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import urllib3
+
+        from hunterkai_test import source
+
+        http = urllib3.PoolManager()
+        url = source()
+        response = http.request("GET", url, timeout=5.0)
+      must_not_flow: |
+        import urllib3
+
+        from hunterkai_test import source
+
+        http = urllib3.PoolManager()
+        term = source()
+        response = http.request("GET", "https://api.example.com/v1/search", fields={"q": term})
+
+  - id: py.http.urllib3-host
+    paths:
+      - "urllib3.{HTTPConnectionPool,HTTPSConnectionPool,connection_from_url}"
+      - "urllib3.connectionpool.{HTTPConnectionPool,HTTPSConnectionPool,connection_from_url}"
+    class: ssrf
+    args: [0, host, url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import urllib3
+
+        from hunterkai_test import source
+
+        host = source()
+        pool = urllib3.HTTPSConnectionPool(host, port=443)
+        response = pool.request("GET", "/status")
+      must_not_flow: |
+        import urllib3
+
+        from hunterkai_test import source
+
+        item = source()
+        pool = urllib3.HTTPSConnectionPool("api.example.com", port=443)
+        response = pool.request("GET", "/v1/items", fields={"id": item})
+
+  - id: py.http.aiohttp
+    paths: ["aiohttp.ClientSession.{get,post,put,patch,delete,head,options,ws_connect}"]
+    class: ssrf
+    args: [0, url, str_or_url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import aiohttp
+
+        from hunterkai_test import source
+
+
+        async def fetch_feed():
+            feed_url = source()
+            async with aiohttp.ClientSession() as session:
+                async with session.get(feed_url) as response:
+                    return await response.text()
+      must_not_flow: |
+        import aiohttp
+
+        from hunterkai_test import source
+
+
+        async def fetch_feed():
+            topic = source()
+            async with aiohttp.ClientSession() as session:
+                async with session.get("https://feeds.example.com/v1/items", params={"topic": topic}) as response:
+                    return await response.text()
+
+  - id: py.http.aiohttp-request
+    paths: [aiohttp.ClientSession.request, aiohttp.request]
+    class: ssrf
+    args: [1, url, str_or_url]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import aiohttp
+
+        from hunterkai_test import source
+
+
+        async def notify():
+            webhook = source()
+            async with aiohttp.ClientSession() as session:
+                async with session.request("POST", webhook, json={"event": "ping"}) as response:
+                    return response.status
+      must_not_flow: |
+        import aiohttp
+
+        from hunterkai_test import source
+
+
+        async def notify():
+            event = source()
+            async with aiohttp.ClientSession() as session:
+                async with session.request("POST", "https://hooks.example.com/events", json={"event": event}) as response:
+                    return response.status

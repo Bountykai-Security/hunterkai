@@ -1,0 +1,19 @@
+module for_loop (for_loop.py)
+  binding total = Function { func: 1 }
+  f0 Module for_loop parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function for_loop.total parent=Some(0) class=None
+    param items #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = const Num("0") @2:11
+    v2 = iter v0 @3:9
+    v3 = v2.skip @4:12
+    v4 = phi [v1, v6] @3:5
+    v5 = v2.value @6:21
+    v6 = op Arith [v4, v5] @6:15
+    v7 = global LIMIT @7:18
+    v8 = op Compare [v6, v7] @7:12
+    v9 = const Num("-1") @10:15
+    v10 = phi [v9, v6] @3:5
+    v11 = Tuple {v10, v2} @11:12
+    return v11

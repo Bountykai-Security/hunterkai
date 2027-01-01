@@ -1,0 +1,1659 @@
+# Django and Django REST framework. See builtins.yaml for the conventions shared by every pack.
+#
+# A view's request parameter is typed by the URL configuration (`path(route, view)`), by the
+# class-based view rules, or by the REST framework decorators. Views that none of these reach
+# fall back to the `request` naming heuristic, which is never enough for Validated.
+pack: python/django
+family: python
+version: 1
+description: >-
+  Django and Django REST framework: URL configuration, function, class-based and REST views,
+  HttpRequest and REST Request data, raw SQL entry points (raw, RawSQL, extra and database
+  cursors), redirects, safe-string marking, response bodies and templates built from strings.
+models: [django, djangorestframework]
+detect: [django, rest_framework]
+
+types:
+  - id: py.django.type.request
+    paths: [django.http.request.HttpRequest, django.core.handlers.wsgi.WSGIRequest, django.core.handlers.asgi.ASGIRequest]
+    type: django.http.HttpRequest
+  # Class-based views store the current request as `self.request` before a handler runs (a
+  # wrapped REST framework request in REST framework views). These rules apply when `self` is
+  # given the path of its library base class; py.django.view-request-heuristic covers the rest.
+  - id: py.django.type.view-request
+    paths: ["django.views.**.request"]
+    type: django.http.HttpRequest
+  - id: py.django.type.drf-view-request
+    paths: ["rest_framework.{views,generics,viewsets}.*.request"]
+    type: rest_framework.request.Request
+  - id: py.django.type.cursor
+    paths:
+      - "django.db.connection.cursor()"
+      - "django.db.connections.*.cursor()"
+      - "django.db.backends.utils.CursorWrapper.__enter__()"
+    type: django.db.backends.utils.CursorWrapper
+  - id: py.django.type.manager
+    paths: [django.db.models.Model.objects, "django.db.models.Manager()", "django.db.models.manager.Manager()"]
+    type: django.db.models.Manager
+  - id: py.django.type.queryset
+    paths:
+      - "django.db.models.{Manager,QuerySet}.{all(),filter(),exclude(),order_by(),select_related(),prefetch_related(),annotate(),alias(),distinct(),using(),defer(),only(),none(),reverse(),select_for_update()}"
+      - "django.db.models.QuerySet()"
+      - django.db.models.query.QuerySet
+    type: django.db.models.QuerySet
+  # The reads and writes of a manager or query set that return one object return an object of
+  # the model, whose save() writes it back.
+  - id: py.django.type.model-object
+    paths:
+      - "django.db.models.{Manager,QuerySet}.{get(),first(),last(),latest(),earliest(),create(),aget(),afirst(),alast(),alatest(),aearliest(),acreate()}"
+      - "django.shortcuts.get_object_or_404()"
+    type: django.db.models.Model
+  - id: py.django.type.template-engine
+    paths: ["django.template.Engine()", "django.template.engine.Engine()", "django.template.Engine.get_default()", "django.template.engines.*"]
+    type: django.template.Engine
+
+callbacks:
+  - id: py.django.url-route
+    paths: ["django.urls.{path,re_path}", django.conf.urls.url]
+    callbacks: [1, view]
+    params:
+      - {index: 0, type: django.http.HttpRequest}
+      - {index: 1, source: user-input, text: true}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+    route_arg: 0
+    note: Parameters after the request receive the values captured from the URL.
+
+decorators:
+  - id: py.django.drf-api-view
+    paths: [rest_framework.decorators.api_view]
+    params:
+      - {index: 0, type: rest_framework.request.Request}
+      - {index: 1, source: user-input, text: true}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+  - id: py.django.drf-action
+    paths: [rest_framework.decorators.action]
+    params:
+      - {index: 1, type: rest_framework.request.Request}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+    note: Extra viewset actions; parameter 0 is self.
+  - id: py.django.view-decorators
+    paths:
+      - "django.views.decorators.http.{require_http_methods,require_GET,require_POST,require_safe,condition,etag,last_modified}"
+      - "django.views.decorators.csrf.{csrf_exempt,csrf_protect,ensure_csrf_cookie,requires_csrf_token}"
+      - "django.views.decorators.cache.{cache_page,never_cache,cache_control}"
+      - "django.views.decorators.vary.{vary_on_headers,vary_on_cookie}"
+      - "django.views.decorators.clickjacking.{xframe_options_deny,xframe_options_sameorigin,xframe_options_exempt}"
+      - "django.views.decorators.debug.sensitive_post_parameters"
+      - "django.views.decorators.gzip.gzip_page"
+      - "django.contrib.auth.decorators.{login_required,permission_required,user_passes_test}"
+      - "django.contrib.admin.views.decorators.staff_member_required"
+    params:
+      - {index: 0, type: django.http.HttpRequest}
+      - {index: 1, source: user-input, text: true}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+    note: >-
+      These decorators wrap function views (class-based views apply them through
+      method_decorator): parameter 0 is the request and the others receive the values captured
+      from the URL. They type views that the URL configuration does not reach directly.
+
+class_methods:
+  - id: py.django.view-methods
+    bases:
+      - django.views.View
+      - "django.views.generic.{View,TemplateView,RedirectView,ListView,DetailView,FormView,CreateView,UpdateView,DeleteView,ArchiveIndexView,YearArchiveView,MonthArchiveView,WeekArchiveView,DayArchiveView,TodayArchiveView,DateDetailView}"
+      - "django.views.generic.base.{View,TemplateView,RedirectView}"
+      - django.views.generic.list.ListView
+      - django.views.generic.detail.DetailView
+      - "django.views.generic.edit.{FormView,CreateView,UpdateView,DeleteView}"
+      - "django.views.generic.dates.{ArchiveIndexView,YearArchiveView,MonthArchiveView,WeekArchiveView,DayArchiveView,TodayArchiveView,DateDetailView}"
+    methods: [dispatch, get, post, put, patch, delete, head, options]
+    params:
+      - {index: 1, type: django.http.HttpRequest}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+      - {index: 4, source: user-input, text: true}
+    note: Parameter 0 is self; parameters after the request receive the values captured from the URL.
+  - id: py.django.middleware
+    bases: [django.utils.deprecation.MiddlewareMixin]
+    methods: [__call__, process_request, process_view, process_response, process_exception, process_template_response]
+    params:
+      - {index: 1, type: django.http.HttpRequest}
+    note: Middleware hooks receive the request as parameter 1; parameter 0 is self.
+  - id: py.django.drf-view-methods
+    bases:
+      - rest_framework.views.APIView
+      - "rest_framework.generics.{GenericAPIView,CreateAPIView,ListAPIView,RetrieveAPIView,DestroyAPIView,UpdateAPIView,ListCreateAPIView,RetrieveUpdateAPIView,RetrieveDestroyAPIView,RetrieveUpdateDestroyAPIView}"
+      - "rest_framework.viewsets.{ViewSet,GenericViewSet,ModelViewSet,ReadOnlyModelViewSet,ViewSetMixin}"
+    methods: [get, post, put, patch, delete, head, options, list, create, retrieve, update, partial_update, destroy]
+    params:
+      - {index: 1, type: rest_framework.request.Request}
+      - {index: 2, source: user-input, text: true}
+      - {index: 3, source: user-input, text: true}
+      - {index: 4, source: user-input, text: true}
+    note: Parameter 0 is self; parameters after the request receive the values captured from the URL.
+
+sources:
+  - id: py.django.request-data
+    paths: ["django.http.HttpRequest.{GET,POST,FILES}"]
+    named_texts: ["django.http.HttpRequest.{GET,POST}"]
+    tests:
+      must_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def search(request):
+            sink(request.GET.get("q", ""))
+
+
+        urlpatterns = [path("search/", search)]
+      must_not_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def search(request):
+            sink(int(request.GET.get("page", "1")))
+
+
+        urlpatterns = [path("search/", search)]
+
+  - id: py.django.request-headers
+    paths:
+      - "django.http.HttpRequest.{META,headers}"
+      - "rest_framework.request.Request.{META,headers}"
+    named_texts: ["django.http.HttpRequest.{META,headers}", "rest_framework.request.Request.{META,headers}"]
+    except_classes: [open-redirect]
+    note: >-
+      The headers of the request, and the META dictionary that holds them. They choose no open
+      redirect: a page of another site cannot make a visitor's browser send a header, and the
+      Referer names the page the visitor came from.
+    tests:
+      must_flow: |
+        from django.views import View
+
+        from hunterkai_test import sink
+
+
+        class LayoutView(View):
+            def get(self, request):
+                sink(request.META["HTTP_X_LAYOUT"])
+      must_not_flow:
+        - |
+          from django.views import View
+
+          from hunterkai_test import sink
+
+
+          class LayoutView(View):
+              def get(self, request):
+                  sink(int(request.headers.get("X-Page-Size", "20")))
+        - |
+          from django.http import HttpResponseRedirect
+          from django.views import View
+
+
+          class LayoutView(View):
+              def post(self, request):
+                  return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/layout/"))
+
+  - id: py.django.request-cookies
+    paths: [django.http.HttpRequest.COOKIES]
+    named_texts: [django.http.HttpRequest.COOKIES]
+    tests:
+      must_flow: |
+        from django.views import View
+
+        from hunterkai_test import sink
+
+
+        class LayoutView(View):
+            def get(self, request):
+                sink(request.COOKIES.get("layout"))
+      must_not_flow: |
+        from django.views import View
+
+        from hunterkai_test import sink
+
+
+        class LayoutView(View):
+            def get(self, request):
+                sink(int(request.COOKIES.get("page-size", "20")))
+
+  - id: py.django.request-body
+    paths: ["django.http.HttpRequest.{body,read(),readline(),readlines()}"]
+    texts: ["django.http.HttpRequest.{body,read(),readline(),readlines()}"]
+    tests:
+      must_flow: |
+        import json
+
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def run_rule(request):
+            rule = json.loads(request.body)
+            sink(rule["condition"])
+
+
+        urlpatterns = [path("rules/run/", run_rule)]
+      must_not_flow: |
+        import json
+
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def run_rule(request):
+            rule = json.loads(request.body)
+            sink(int(rule["priority"]))
+
+
+        urlpatterns = [path("rules/run/", run_rule)]
+
+  - id: py.django.request-url
+    paths:
+      - "django.http.HttpRequest.{path,path_info,get_full_path(),get_full_path_info(),build_absolute_uri()}"
+      - "django.http.HttpRequest.META.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+      - "rest_framework.request.Request.META.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+    texts:
+      - "django.http.HttpRequest.{path,path_info,get_full_path(),get_full_path_info(),build_absolute_uri()}"
+      - "django.http.HttpRequest.META.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+      - "rest_framework.request.Request.META.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+    note: The path and query string are chosen by the client.
+    tests:
+      must_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def trace(request):
+            sink(request.get_full_path())
+
+
+        urlpatterns = [path("trace/", trace)]
+      must_not_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def trace(request):
+            sink(len(request.get_full_path()))
+
+
+        urlpatterns = [path("trace/", trace)]
+
+  - id: py.django.request-url-variables
+    paths: ["django.http.HttpRequest.META.get()", "rest_framework.request.Request.META.get()"]
+    texts: ["django.http.HttpRequest.META.get()", "rest_framework.request.Request.META.get()"]
+    first_argument: [PATH_INFO, QUERY_STRING, REQUEST_URI, RAW_URI]
+    note: The entries of the META dictionary that hold the path and the query string.
+    tests:
+      must_flow: |
+        from django.shortcuts import redirect
+        from django.urls import path
+
+
+        def leave(request):
+            return redirect(request.META.get("QUERY_STRING"))
+
+
+        urlpatterns = [path("leave/", leave)]
+      must_not_flow: |
+        from django.shortcuts import redirect
+        from django.urls import path
+
+
+        def leave(request):
+            return redirect(request.META.get("HTTP_X_FORWARDED_PREFIX"))
+
+
+        urlpatterns = [path("leave/", leave)]
+
+  - id: py.django.drf-request
+    paths:
+      - "rest_framework.request.Request.{data,query_params,GET,POST,FILES,COOKIES,body,path,path_info,stream}"
+      - "django.http.HttpRequest.{data,query_params}"
+    # A parser of the framework makes `data` of the body, which may be any JSON.
+    texts: ["rest_framework.request.Request.{body,path,path_info,stream}"]
+    named_texts:
+      - "rest_framework.request.Request.{query_params,GET,POST,COOKIES}"
+      - django.http.HttpRequest.query_params
+    note: >-
+      The REST framework request also forwards the HttpRequest attributes. The two HttpRequest
+      paths cover views typed as HttpRequest by the URL configuration that really receive a REST
+      request.
+    tests:
+      must_flow: |
+        from rest_framework.decorators import api_view
+
+        from hunterkai_test import sink
+
+
+        @api_view(["POST"])
+        def evaluate(request):
+            sink(request.data.get("expression"))
+      must_not_flow: |
+        from rest_framework.decorators import api_view
+
+        from hunterkai_test import sink
+
+
+        @api_view(["GET"])
+        def page(request):
+            sink(int(request.query_params.get("page", "1")))
+
+  - id: py.django.view-request-heuristic
+    paths:
+      - "**.request.{GET,POST,FILES,COOKIES,query_params}"
+      - "**.request.META.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"
+    texts: ["**.request.META.{PATH_INFO,QUERY_STRING,REQUEST_URI,RAW_URI}"]
+    named_texts: ["**.request.{GET,POST,COOKIES,query_params}"]
+    heuristic: true
+    note: >-
+      Class-based views read the request as self.request. When the binder cannot give self the
+      path of its library base class, the read has no type, so this row matches it by name.
+    tests:
+      must_flow: |
+        from shared.views import TenantListView
+
+        from hunterkai_test import sink
+
+
+        class SearchView(TenantListView):
+            def get_queryset(self):
+                sink(self.request.GET.get("q", ""))
+                return []
+      must_not_flow: |
+        from shared.views import TenantListView
+
+        from hunterkai_test import sink
+
+
+        class SearchView(TenantListView):
+            def get_queryset(self):
+                sink(int(self.request.GET.get("page", "1")))
+                return []
+
+  - id: py.django.view-request-meta-heuristic
+    paths: ["**.request.META"]
+    named_texts: ["**.request.META"]
+    except_classes: [open-redirect]
+    heuristic: true
+    note: The headers of the same self.request; like every header, they choose no open redirect.
+    tests:
+      must_flow: |
+        from shared.views import TenantListView
+
+        from hunterkai_test import sink
+
+
+        class SearchView(TenantListView):
+            def get_queryset(self):
+                sink(self.request.META["HTTP_X_LAYOUT"])
+                return []
+      must_not_flow: |
+        from django.shortcuts import redirect
+        from shared.views import TenantListView
+
+
+        class SearchView(TenantListView):
+            def handle_empty(self):
+                return redirect(self.request.META["HTTP_REFERER"])
+
+param_sources:
+  - id: py.django.request-param
+    names: [request]
+    fields: [GET, POST, FILES, COOKIES, body, path, path_info, data, query_params]
+    texts: [body, path, path_info]
+    named_texts: [GET, POST, COOKIES, query_params]
+    label: user-input
+    tests:
+      must_flow: |
+        from hunterkai_test import sink
+
+
+        def preview(request):
+            sink(request.POST.get("template", ""))
+      must_not_flow: |
+        from hunterkai_test import sink
+
+
+        def preview(request):
+            sink(int(request.POST.get("width", "80")))
+
+  - id: py.django.request-param-headers
+    names: [request]
+    fields: [META, headers]
+    named_texts: [META, headers]
+    except_classes: [open-redirect]
+    label: user-input
+    tests:
+      must_flow: |
+        from hunterkai_test import sink
+
+
+        def preview(request):
+            sink(request.headers["X-Template"])
+      must_not_flow: |
+        from django.shortcuts import redirect
+
+
+        def preview(request):
+            return redirect(request.META["HTTP_REFERER"])
+
+# The address of a request, for the URL host positions of redirect sinks (see stdlib.yaml,
+# "Values that are a URL").
+url_values:
+  - id: py.django.request-address
+    paths: ["django.http.HttpRequest.build_absolute_uri()"]
+    absolute: true
+    location: {arg: 0, keyword: location}
+    immutable: true
+    own: [open-redirect]
+    note: >-
+      build_absolute_uri() is the absolute URL of the request, or of the location it is given
+      resolved against it; an absolute location comes back as it is, and its host may end where
+      its text does. A browser took the host from the address it asked for, so a redirect to it
+      stays on the site.
+    tests:
+      must_flow:
+        - |
+          from django.shortcuts import redirect
+          from django.urls import path
+
+          from hunterkai_test import source
+
+
+          def leave(request):
+              return redirect(request.build_absolute_uri(source()))
+
+
+          urlpatterns = [path("leave/", leave)]
+        - |
+          from django.shortcuts import redirect
+          from django.urls import path
+
+          from hunterkai_test import source
+
+
+          def sign_in(request):
+              return redirect(request.build_absolute_uri("https://login.example.com") + source())
+
+
+          urlpatterns = [path("sign-in/", sign_in)]
+      must_not_flow: |
+        from django.shortcuts import redirect
+        from django.urls import path
+
+        from hunterkai_test import source
+
+
+        def reload(request):
+            return redirect(request.build_absolute_uri() + "&tab=" + source())
+
+
+        def item(request):
+            return redirect(request.build_absolute_uri("/items/") + source())
+
+
+        urlpatterns = [path("reload/", reload), path("item/", item)]
+
+sinks:
+  - id: py.django.keyword-spread-write
+    paths:
+      - "django.db.models.{Manager,QuerySet}.{update,create,get_or_create,update_or_create}"
+      - django.db.models.Model
+    class: mass-assignment
+    args: ["**"]
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      `update(**data)`, `create(**data)` and `Model(**data)` set every field the mapping
+      names; with a mapping from the request, the client chooses them.
+    tests:
+      must_flow: |
+        from django.db import models
+
+        from hunterkai_test import source
+
+
+        class Profile(models.Model):
+            bio = models.TextField()
+
+
+        def update_profile(user):
+            Profile.objects.filter(user=user).update(**source())
+      must_not_flow:
+        - |
+          from django.db import models
+
+          from hunterkai_test import source
+
+
+          class Profile(models.Model):
+              bio = models.TextField()
+
+
+          def update_profile(user):
+              Profile.objects.filter(user=user).update(bio=source())
+        - |
+          from django.db import models
+
+          from hunterkai_test import source
+
+
+          class Profile(models.Model):
+              bio = models.TextField()
+
+
+          def changes(data):
+              return dict(bio=data.get("bio"))
+
+
+          def update_profile(user):
+              Profile.objects.filter(user=user).update(**changes(source()))
+
+  - id: py.django.raw
+    paths: ["django.db.models.{Manager,QuerySet}.raw"]
+    class: sql-injection
+    args: [0, raw_query]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        from django.db import models
+
+        from hunterkai_test import source
+
+
+        class Article(models.Model):
+            title = models.CharField(max_length=200)
+            objects = models.Manager()
+
+
+        term = source()
+        rows = Article.objects.raw("SELECT * FROM blog_article WHERE title = '%s'" % term)
+      must_not_flow: |
+        from django.db import models
+
+        from hunterkai_test import source
+
+
+        class Article(models.Model):
+            title = models.CharField(max_length=200)
+            objects = models.Manager()
+
+
+        term = source()
+        rows = Article.objects.raw("SELECT * FROM blog_article WHERE title = %s", [term])
+
+  - id: py.django.raw-heuristic
+    paths: ["**.objects.raw"]
+    class: sql-injection
+    args: [0, raw_query]
+    position: query-text
+    heuristic: true
+    fix_note: sql-parameterize
+    note: Model managers added by Django's metaclass have no API path, so `.objects.raw` is matched by name.
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+
+        def find_articles(model):
+            term = source()
+            return model.objects.raw(f"SELECT * FROM blog_article WHERE title = '{term}'")
+      must_not_flow: |
+        from hunterkai_test import source
+
+
+        def find_articles(model):
+            term = source()
+            return model.objects.raw("SELECT * FROM blog_article WHERE title = %s", [term])
+
+  - id: py.django.extra
+    paths: ["django.db.models.{Manager,QuerySet}.extra"]
+    class: sql-injection
+    args: [0, 1, 3, 4, select, where, tables, order_by]
+    field: "[]"
+    position: query-text
+    fix_note: sql-parameterize
+    note: >-
+      Every entry of select (a dict of expressions) and of where, tables and order_by (lists of
+      fragments) is SQL text. The params and select_params arguments are bound safely.
+    tests:
+      must_flow: |
+        from django.db import models
+
+        from hunterkai_test import source
+
+
+        class Article(models.Model):
+            title = models.CharField(max_length=200)
+            objects = models.Manager()
+
+
+        term = source()
+        rows = Article.objects.extra(where=["title = '" + term + "'"])
+      must_not_flow: |
+        from django.db import models
+
+        from hunterkai_test import source
+
+
+        class Article(models.Model):
+            title = models.CharField(max_length=200)
+            objects = models.Manager()
+
+
+        term = source()
+        rows = Article.objects.extra(where=["title = %s"], params=[term])
+
+  - id: py.django.extra-heuristic
+    paths: ["**.objects.**.extra"]
+    class: sql-injection
+    args: [0, 1, 3, 4, select, where, tables, order_by]
+    field: "[]"
+    position: query-text
+    heuristic: true
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        from hunterkai_test import source
+
+
+        def recent(model):
+            order = source()
+            return model.objects.filter(published=True).extra(order_by=[order])
+      must_not_flow: |
+        from hunterkai_test import source
+
+
+        def recent(model):
+            term = source()
+            return model.objects.filter(published=True).extra(where=["title = %s"], params=[term])
+
+  - id: py.django.raw-sql-expression
+    paths: [django.db.models.expressions.RawSQL, django.db.models.RawSQL]
+    class: sql-injection
+    args: [0, sql]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        from django.db.models.expressions import RawSQL
+
+        from hunterkai_test import source
+
+        column = source()
+        expression = RawSQL("SELECT MAX(" + column + ") FROM blog_article", [])
+      must_not_flow: |
+        from django.db.models.expressions import RawSQL
+
+        from hunterkai_test import source
+
+        year = source()
+        expression = RawSQL("SELECT COUNT(*) FROM blog_article WHERE year = %s", [year])
+
+  - id: py.django.cursor-execute
+    paths: ["django.db.backends.utils.CursorWrapper.{execute,executemany}"]
+    class: sql-injection
+    args: [0, sql]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        from django.db import connection
+
+        from hunterkai_test import source
+
+        name = source()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id FROM auth_user WHERE username = '" + name + "'")
+      must_not_flow: |
+        from django.db import connection
+
+        from hunterkai_test import source
+
+        name = source()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id FROM auth_user WHERE username = %s", [name])
+
+  - id: py.django.redirect
+    paths:
+      - django.shortcuts.redirect
+      - "django.http.{HttpResponseRedirect,HttpResponsePermanentRedirect}"
+      - "django.http.response.{HttpResponseRedirect,HttpResponsePermanentRedirect}"
+    class: open-redirect
+    args: [0, to, redirect_to]
+    position: redirect-host
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        from django.http import HttpResponseRedirect
+
+        from hunterkai_test import source
+
+        next_url = source()
+        response = HttpResponseRedirect(next_url)
+      must_not_flow: |
+        from django.shortcuts import redirect
+        from django.urls import reverse
+
+        from hunterkai_test import source
+
+        slug = source()
+        response = redirect(reverse("article-detail", args=[slug]))
+
+  - id: py.django.mark-safe
+    paths: ["django.utils.safestring.{mark_safe,SafeString,SafeText}"]
+    class: xss-reflected
+    args: [0, s]
+    position: html
+    fix_note: xss-escape-output
+    note: Marked strings are no longer escaped by templates.
+    tests:
+      must_flow: |
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+        bio = source()
+        html = mark_safe("<p>" + bio + "</p>")
+      must_not_flow: |
+        from django.utils.html import format_html
+
+        from hunterkai_test import source
+
+        bio = source()
+        html = format_html("<p>{}</p>", bio)
+
+  - id: py.django.format-html-template
+    paths: [django.utils.html.format_html]
+    class: xss-reflected
+    args: [0, format_string]
+    position: html
+    fix_note: xss-escape-output
+    note: Only the format string is trusted as markup; the other arguments are escaped.
+    tests:
+      must_flow: |
+        from django.utils.html import format_html
+
+        from hunterkai_test import source
+
+        layout = source()
+        html = format_html("<div>" + layout + "</div>")
+      must_not_flow: |
+        from django.utils.html import format_html
+
+        from hunterkai_test import source
+
+        name = source()
+        html = format_html("<div>{}</div>", name)
+
+  - id: py.django.template-from-string
+    paths: [django.template.Template, django.template.base.Template, django.template.Engine.from_string]
+    class: template-injection
+    args: [0, template_string]
+    position: template-source
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        from django.template import Context, Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>" + greeting + "</h1>").render(Context({}))
+      must_not_flow: |
+        from django.template import Context, Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>{{ greeting }}</h1>").render(Context({"greeting": greeting}))
+
+  - id: py.django.http-response
+    paths: [django.http.HttpResponse, django.http.response.HttpResponse]
+    class: xss-reflected
+    args: [0, content]
+    position: html
+    unless:
+      - arg: content_type
+        absent: false
+      - arg: 1
+        absent: false
+    fix_note: xss-escape-output
+    note: The body is served as text/html unless a content type is given.
+    tests:
+      must_flow: |
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+        name = source()
+        response = HttpResponse("<h1>Hello " + name + "</h1>")
+      must_not_flow: |
+        from django.http import HttpResponse
+        from django.utils.html import escape
+
+        from hunterkai_test import source
+
+        name = source()
+        response = HttpResponse("<h1>Hello " + escape(name) + "</h1>")
+
+sanitizers:
+  - id: py.django.html-escape
+    paths:
+      - "django.utils.html.{escape,conditional_escape,format_html,escapejs,json_script}"
+      - django.template.loader.render_to_string
+      - django.shortcuts.render
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: Escaped strings and autoescaping templates; not a defence for a shell or SQL.
+    tests:
+      must_flow: |
+        import os
+
+        from django.utils.html import escape
+
+        from hunterkai_test import source
+
+        message = escape(source())
+        os.system("logger " + message)
+      must_not_flow: |
+        from django.utils.html import escape
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+        html = mark_safe("<p>" + escape(source()) + "</p>")
+
+  - id: py.django.reverse
+    paths: ["django.urls.{reverse,reverse_lazy}"]
+    classes: [open-redirect]
+    note: The result is a path of this site; its arguments are URL-encoded into it.
+    tests:
+      must_flow: |
+        from django.shortcuts import redirect
+        from django.urls import reverse
+
+        from hunterkai_test import source
+
+        next_url = source()
+        response = redirect(next_url or reverse("home"))
+      must_not_flow: |
+        from django.shortcuts import redirect
+        from django.urls import reverse
+
+        from hunterkai_test import source
+
+        slug = source()
+        response = redirect(reverse("article-detail", kwargs={"slug": slug}))
+
+  - id: py.django.lookup-rows
+    paths:
+      - "django.db.models.{Manager,QuerySet}.{get,aget,filter,exclude}"
+      - "django.shortcuts.{get_object_or_404,get_list_or_404}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+      - file-upload
+    note: >-
+      Model objects a lookup loads: `Model.objects.get(pk=...)`, `filter(...)`, `exclude(...)`
+      and the get_object_or_404 shortcuts, which call get() and filter(). Django sends every
+      lookup value as a query parameter, so the request value that chose the rows does not
+      reach their fields through the query: what the objects hold is database data. A lookup
+      that writes (get_or_create, update_or_create) is not one of these.
+    tests:
+      must_flow: |
+        from django.db import models
+
+        from hunterkai_test import sink, source
+
+
+        class Profile(models.Model):
+            handle = models.CharField(max_length=40)
+
+
+        def card(request):
+            handle = source()
+            profile = Profile.objects.get(handle=handle)
+            sink(handle)
+            return profile
+      must_not_flow: |
+        from django.db import models
+
+        from hunterkai_test import sink, source
+
+
+        class Profile(models.Model):
+            handle = models.CharField(max_length=40)
+            bio = models.TextField()
+
+
+        def card(request):
+            profile = Profile.objects.get(handle=source())
+            sink(profile.bio)
+            return profile
+
+  - id: py.django.uploaded-file-temporary-path
+    paths:
+      - "django.http.HttpRequest.FILES.*.temporary_file_path"
+      - "django.http.HttpRequest.FILES.{getlist(),values()}.*.temporary_file_path"
+      - "rest_framework.request.Request.FILES.*.temporary_file_path"
+      - "rest_framework.request.Request.FILES.{getlist(),values()}.*.temporary_file_path"
+      - "django.core.files.uploadedfile.{UploadedFile,TemporaryUploadedFile}.temporary_file_path"
+    classes: [path-traversal]
+    stored_at: true
+    note: >-
+      Django makes up the path in its folder for uploads. Its last characters are the extension
+      of the client's file name, which holds no separator but may hold what a shell reads.
+    tests:
+      must_flow: |
+        import os
+
+        from django.urls import path
+
+
+        def intake(request):
+            os.system("identify " + request.FILES["scan"].temporary_file_path())
+
+
+        urlpatterns = [path("intake/", intake)]
+      must_not_flow: |
+        import os
+
+        from django.urls import path
+
+
+        def intake(request):
+            os.unlink(request.FILES["scan"].temporary_file_path())
+
+
+        urlpatterns = [path("intake/", intake)]
+
+library_fields:
+  - id: py.django.uploaded-file-size
+    objects:
+      - "django.http.HttpRequest.FILES.*"
+      - "django.http.HttpRequest.FILES.{getlist(),values()}.*"
+      - "rest_framework.request.Request.FILES.*"
+      - "rest_framework.request.Request.FILES.{getlist(),values()}.*"
+      - "django.core.files.uploadedfile.{UploadedFile,TemporaryUploadedFile,InMemoryUploadedFile}"
+    fields: [size]
+    note: The upload handler counts the bytes it receives; no header of the client says it.
+    tests:
+      must_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def intake(request):
+            sink(request.FILES["scan"].content_type)
+
+
+        urlpatterns = [path("intake/", intake)]
+      must_not_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def intake(request):
+            sink(request.FILES["scan"].size)
+
+
+        urlpatterns = [path("intake/", intake)]
+
+  - id: py.django.uploaded-file-name
+    objects:
+      - "django.http.HttpRequest.FILES.*"
+      - "django.http.HttpRequest.FILES.{getlist(),values()}.*"
+      - "rest_framework.request.Request.FILES.*"
+      - "rest_framework.request.Request.FILES.{getlist(),values()}.*"
+      - "django.core.files.uploadedfile.{UploadedFile,TemporaryUploadedFile,InMemoryUploadedFile}"
+    fields: [name]
+    never_holds: "/\\"
+    note: >-
+      The file name of the client without the folders before it: the parser of the request keeps
+      what follows the last separator, and UploadedFile takes the last part of every name it is
+      given.
+    tests:
+      must_flow: |
+        import os
+
+        from django.urls import path
+
+
+        def intake(request):
+            os.system("identify /srv/scans/" + request.FILES["scan"].name)
+
+
+        urlpatterns = [path("intake/", intake)]
+      must_not_flow: |
+        from django.urls import path
+
+
+        def intake(request):
+            open("/srv/scans/scan-" + request.FILES["scan"].name, "wb").close()
+
+
+        urlpatterns = [path("intake/", intake)]
+
+propagators:
+  - id: py.django.querydict-read
+    paths:
+      - "django.http.HttpRequest.{GET,POST,FILES,COOKIES,META,headers}.{getlist,dict,lists,urlencode}"
+      - "rest_framework.request.Request.{data,query_params,GET,POST,FILES}.{getlist,dict,lists,urlencode}"
+    from: [receiver]
+    texts:
+      - "django.http.HttpRequest.{GET,POST,COOKIES,META,headers}.{getlist,urlencode}"
+      - "rest_framework.request.Request.{query_params,GET,POST}.{getlist,urlencode}"
+    tests:
+      must_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def bulk(request):
+            for clause in request.GET.getlist("where"):
+                sink(clause)
+
+
+        urlpatterns = [path("bulk/", bulk)]
+      must_not_flow: |
+        from django.urls import path
+
+        from hunterkai_test import sink
+
+
+        def bulk(request):
+            for item_id in request.GET.getlist("id"):
+                sink(int(item_id))
+
+
+        urlpatterns = [path("bulk/", bulk)]
+
+# Route inventory (Django's URL dispatcher, authentication and class-based view documentation,
+# and Django REST framework's routers and permissions). `path()` and `re_path()` register a
+# view (a function, or a class through `as_view()`) on the URL configuration module they are
+# in; `include()` mounts another URL configuration (or a router's `urls`) under a prefix.
+# Parameters after the request receive the values captured from the URL.
+routes:
+  - id: py.django.url-pattern
+    paths: ["django.urls.{path,re_path}", django.conf.urls.url]
+    path_arg: 0
+    handler: [1, view]
+    request_params: {from: 1}
+    class_methods:
+      - {name: get, method: GET}
+      - {name: post, method: POST}
+      - {name: put, method: PUT}
+      - {name: patch, method: PATCH}
+      - {name: delete, method: DELETE}
+      - {name: list, method: GET}
+      - {name: create, method: POST}
+      - {name: retrieve, method: GET}
+      - {name: update, method: PUT}
+      - {name: partial_update, method: PATCH}
+      - {name: destroy, method: DELETE}
+    note: A class whose answering methods all come from a library base is listed once, as ANY.
+  - id: py.django.drf-router-register
+    paths: ["rest_framework.routers.{SimpleRouter(),DefaultRouter()}.register"]
+    path_arg: 0
+    handler: [1, viewset]
+    request_params: {from: 1}
+    class_methods:
+      - {name: list, method: GET}
+      - {name: create, method: POST}
+      - {name: retrieve, method: GET, suffix: "{pk}"}
+      - {name: update, method: PUT, suffix: "{pk}"}
+      - {name: partial_update, method: PATCH, suffix: "{pk}"}
+      - {name: destroy, method: DELETE, suffix: "{pk}"}
+    note: A router answers the collection at the prefix and one object at prefix/{pk}.
+
+route_mounts:
+  - id: py.django.include
+    paths: ["django.urls.include", django.conf.urls.include]
+    mounted: [0, arg]
+    as_handler: true
+    module_names: true
+    note: include("app.urls"), include(router.urls) or include(module) in place of a view.
+
+checks:
+  - id: py.django.login-required
+    on: decorator
+    kind: authentication
+    paths: [django.contrib.auth.decorators.login_required]
+  - id: py.django.permission-decorators
+    on: decorator
+    kind: role
+    paths:
+      - "django.contrib.auth.decorators.{permission_required,user_passes_test}"
+      - django.contrib.admin.views.decorators.staff_member_required
+  - id: py.django.method-decorator
+    on: adapter
+    paths: [django.utils.decorators.method_decorator]
+    apply_args: [0, decorator]
+    note: Applies a function-view decorator (or a list of them) to a class-based view.
+  - id: py.django.login-required-mixin
+    on: base
+    kind: authentication
+    paths: [django.contrib.auth.mixins.LoginRequiredMixin]
+  - id: py.django.permission-mixins
+    on: base
+    kind: role
+    paths: ["django.contrib.auth.mixins.{PermissionRequiredMixin,UserPassesTestMixin}"]
+  - id: py.django.user-authentication-flags
+    on: read
+    kind: authentication
+    paths:
+      - "django.http.HttpRequest.user.{is_authenticated,is_anonymous}"
+      - "rest_framework.request.Request.user.{is_authenticated,is_anonymous}"
+  - id: py.django.user-role-flags
+    on: read
+    kind: role
+    paths:
+      - "django.http.HttpRequest.user.{is_staff,is_superuser}"
+      - "rest_framework.request.Request.user.{is_staff,is_superuser}"
+  - id: py.django.user-permissions
+    on: call
+    kind: role
+    paths:
+      - "django.http.HttpRequest.user.{has_perm,has_perms,has_module_perms}"
+      - "rest_framework.request.Request.user.{has_perm,has_perms,has_module_perms}"
+  - id: py.django.drf-permission-classes
+    on: list
+    attribute: permission_classes
+    object_methods: [has_object_permission]
+    note: The permission classes a REST framework view checks before a handler runs.
+  - id: py.django.drf-permission-classes-decorator
+    on: list
+    paths: [rest_framework.decorators.permission_classes]
+    apply_args: [0]
+    object_methods: [has_object_permission]
+  - id: py.django.drf-authenticated
+    on: listed
+    kind: authentication
+    paths: ["rest_framework.permissions.{IsAuthenticated,IsAuthenticatedOrReadOnly}"]
+  - id: py.django.drf-role-permissions
+    on: listed
+    kind: role
+    paths: ["rest_framework.permissions.{IsAdminUser,DjangoModelPermissions,DjangoModelPermissionsOrAnonReadOnly,DjangoObjectPermissions}"]
+  - id: py.django.drf-object-permissions
+    on: call
+    kind: ownership
+    paths:
+      - rest_framework.views.APIView.check_object_permissions
+      - rest_framework.generics.GenericAPIView.check_object_permissions
+      - "rest_framework.viewsets.{GenericViewSet,ModelViewSet,ReadOnlyModelViewSet}.check_object_permissions"
+    note: Runs the object-level checks of the view's permission classes on one object.
+
+principals:
+  - id: py.django.request-user
+    paths: [django.http.HttpRequest.user, rest_framework.request.Request.user]
+    note: The user of the session (an AnonymousUser when nobody is signed in).
+
+object_reads:
+  - id: py.django.manager-lookup
+    paths: ["django.db.models.{Manager,QuerySet}.{get,filter,get_or_create,update_or_create,aget}"]
+    key: ["**"]
+    model: receiver
+    note: Model.objects.get(pk=...) and filter(...); keyword arguments are the lookups.
+  - id: py.django.get-object-or-404
+    paths: ["django.shortcuts.{get_object_or_404,get_list_or_404}"]
+    key: ["**"]
+    model: 0
+
+# Stored cross-site scripting (docs/engine-design.md, "Stored values"): the calls that write a
+# model's fields, write a model object, build one in memory, and read the objects back. Every
+# object read above is a read of its model too.
+stored_writes:
+  - id: py.django.stored-create
+    paths: ["django.db.models.{Manager,QuerySet}.{create,acreate,get_or_create,aget_or_create,update_or_create,aupdate_or_create,update,aupdate}"]
+    model: receiver
+    keywords: true
+    entries: [{arg: defaults}, {arg: create_defaults}]
+    note: >-
+      Keyword arguments are the values of the fields they name; get_or_create and
+      update_or_create take the values to write in `defaults` (and `create_defaults`), and their
+      other keyword arguments are written when a new object is created.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(body=source())
+
+
+        def show_notes():
+            return mark_safe("".join("<p>" + n.body + "</p>" for n in Note.objects.all()))
+      must_not_flow: |
+        from django.db import models
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            title = models.CharField(max_length=80)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(title=source(), body="")
+
+
+        def show_notes():
+            return mark_safe("".join("<p>" + n.body + "</p>" for n in Note.objects.all()))
+  - id: py.django.stored-object-save
+    paths: ["django.db.models.Model.{save,asave}"]
+    instance: receiver
+    note: >-
+      save() writes every field of the object: the values it was built with and the values
+      stored into it before.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def edit_note(pk):
+            note = Note.objects.get(pk=pk)
+            note.body = source()
+            note.save()
+
+
+        def show_note(pk):
+            return mark_safe(Note.objects.get(pk=pk).body)
+      must_not_flow: |
+        from django.db import models
+        from django.utils.html import escape
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def edit_note(pk):
+            note = Note.objects.get(pk=pk)
+            note.body = escape(source())
+            note.save()
+
+
+        def show_note(pk):
+            return mark_safe(Note.objects.get(pk=pk).body)
+  - id: py.django.model-object
+    paths: [django.db.models.Model]
+    builds: true
+    model: callee
+    keywords: true
+    note: Building a model object sets the fields its keyword arguments name; save() writes them.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def save_note():
+            Note(body=source()).save()
+
+
+        def show_notes():
+            return mark_safe("".join(n.body for n in Note.objects.all()))
+      must_not_flow: |
+        from django.db import models
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def preview_note():
+            return Note(body=source())
+
+
+        def show_notes():
+            return mark_safe("".join(n.body for n in Note.objects.all()))
+
+stored_reads:
+  - id: py.django.stored-rows
+    paths: ["django.db.models.{Manager,QuerySet}.{all,exclude,order_by,first,last,latest,earliest,values,select_related,prefetch_related,annotate,alias,distinct,reverse,defer,only,using,iterator,in_bulk,raw,afirst,alast,alatest,aearliest}"]
+    model: receiver
+    note: Query sets and the objects (or, for values(), the rows) they return.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(body=source())
+
+
+        def latest_note():
+            return HttpResponse("<p>" + Note.objects.order_by("-id").first().body + "</p>")
+      must_not_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+        from django.utils.html import escape
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(body=source())
+
+
+        def latest_note():
+            return HttpResponse("<p>" + escape(Note.objects.order_by("-id").first().body) + "</p>")
+
+# Server-chosen fields (docs/engine-design.md, "Stored values"): a write of a whole object
+# (`create(**data)`, `Model(**data)`) does not set these, whatever the object holds.
+stored_fields:
+  - id: py.django.stored-default-primary-key
+    paths: [django.db.models.Model]
+    site: base
+    implicit: [id]
+    note: >-
+      Django gives every model an auto-incrementing integer primary key named `id`, unless the
+      model declares a primary key of its own; a field named `id` can only be that primary key.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            title = models.CharField(max_length=80)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li>{n.body}</li>" for n in Note.objects.all()))
+      must_not_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            title = models.CharField(max_length=80)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li id='note-{n.id}'>note</li>" for n in Note.objects.all()))
+
+  - id: py.django.stored-auto-primary-key
+    paths: ["django.db.models.{AutoField,BigAutoField,SmallAutoField}"]
+    site: declaration
+    note: >-
+      An auto field is an integer primary key the database generates; a value given for it is
+      converted to an integer before it is saved, so it never holds text. A primary key of
+      another field type is what the request wrote.
+    tests:
+      must_flow:
+        - |
+          from django.db import models
+          from django.http import HttpResponse
+
+          from hunterkai_test import source
+
+
+          class Note(models.Model):
+              number = models.BigAutoField(primary_key=True)
+              body = models.TextField()
+
+
+          def save_note():
+              Note.objects.create(**source())
+
+
+          def show_notes():
+              return HttpResponse("".join(f"<li>{n.body}</li>" for n in Note.objects.all()))
+        - |
+          from django.db import models
+          from django.http import HttpResponse
+
+          from hunterkai_test import source
+
+
+          class Note(models.Model):
+              slug = models.SlugField(primary_key=True)
+              body = models.TextField()
+
+
+          def save_note():
+              Note.objects.create(**source())
+
+
+          def show_notes():
+              return HttpResponse("".join(f"<a href='/notes/{n.slug}'>note</a>" for n in Note.objects.all()))
+      must_not_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            number = models.BigAutoField(primary_key=True)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li id='note-{n.number}'>note</li>" for n in Note.objects.all()))
+
+  - id: py.django.stored-uuid-primary-key
+    paths: [django.db.models.UUIDField]
+    site: declaration
+    when:
+      - {arg: primary_key, equals: true}
+      - {arg: default, absent: false}
+    note: >-
+      A UUID primary key with a default: Django fills it when the object is created, and a
+      value given for it must parse as a UUID before it is saved, so it never holds markup.
+    tests:
+      must_flow: |
+        import uuid
+
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            key = models.UUIDField(primary_key=True, default=uuid.uuid4)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li>{n.body}</li>" for n in Note.objects.all()))
+      must_not_flow: |
+        import uuid
+
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            key = models.UUIDField(primary_key=True, default=uuid.uuid4)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<a href='/notes/{n.key}'>note</a>" for n in Note.objects.all()))
+
+  - id: py.django.stored-auto-now
+    paths: ["django.db.models.{DateField,DateTimeField,TimeField}"]
+    site: declaration
+    when: [{arg: auto_now, equals: true}]
+    note: Django sets the field to the current time on every save; a value given for it is not used.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            edited = models.DateTimeField(auto_now=True)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li>{n.body}</li>" for n in Note.objects.all()))
+      must_not_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            edited = models.DateTimeField(auto_now=True)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li>{n.edited}</li>" for n in Note.objects.all()))
+
+  - id: py.django.stored-auto-now-add
+    paths: ["django.db.models.{DateField,DateTimeField,TimeField}"]
+    site: declaration
+    when: [{arg: auto_now_add, equals: true}]
+    note: Django sets the field to the current time when the object is created; a value given for it is not used.
+    tests:
+      must_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            created = models.DateTimeField(auto_now_add=True)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li>{n.body}</li>" for n in Note.objects.all()))
+      must_not_flow: |
+        from django.db import models
+        from django.http import HttpResponse
+
+        from hunterkai_test import source
+
+
+        class Note(models.Model):
+            created = models.DateTimeField(auto_now_add=True)
+            body = models.TextField()
+
+
+        def save_note():
+            Note.objects.create(**source())
+
+
+        def show_notes():
+            return HttpResponse("".join(f"<li>{n.created}</li>" for n in Note.objects.all()))

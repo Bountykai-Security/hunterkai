@@ -1,0 +1,385 @@
+# HTTP client libraries: a request URL whose scheme or host comes from tainted data is
+# server-side request forgery.
+pack: js/http
+family: js
+version: 1
+description: >-
+  HTTP clients for Node.js: axios (and instances from axios.create), node-fetch and fetch
+  polyfills, got, request, superagent, undici and needle. The URL argument, or the url field of
+  an options object, is a request-forgery sink when tainted data decides its scheme or host.
+models: [axios, node-fetch, got, request, superagent, undici, needle]
+detect:
+  - axios
+  - node-fetch
+  - cross-fetch
+  - isomorphic-fetch
+  - isomorphic-unfetch
+  - got
+  - request
+  - request-promise
+  - request-promise-native
+  - superagent
+  - undici
+  - needle
+
+types:
+  - id: js.http.axios.instance
+    paths: ["axios.create()", "axios.AxiosInstance.create()"]
+    type: axios.AxiosInstance
+  - id: js.http.got.instance
+    paths: ["got.extend()", "got.Got.extend()"]
+    type: got.Got
+  - id: js.http.superagent.agent
+    paths: ["superagent.agent()"]
+    type: superagent.Agent
+  - id: js.http.request.defaults
+    paths: ["request.defaults()"]
+    type: request
+
+sinks:
+  - id: js.http.axios.url
+    paths:
+      - axios
+      - "axios.{get,post,put,delete,patch,head,options,request,postForm,putForm,patchForm}"
+      - axios.AxiosInstance
+      - "axios.AxiosInstance.{get,post,put,delete,patch,head,options,request,postForm,putForm,patchForm}"
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: A URL string as the first argument.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const axios = require("axios");
+        const { source } = require("hunterkai_test");
+        async function preview() {
+          const target = source();
+          const res = await axios.get(target);
+          return res.data;
+        }
+        module.exports = { preview };
+      must_not_flow: |
+        const axios = require("axios");
+        const { source } = require("hunterkai_test");
+        async function preview() {
+          const id = encodeURIComponent(source());
+          const res = await axios.get("https://api.example.com/previews/" + id);
+          return res.data;
+        }
+        module.exports = { preview };
+
+  - id: js.http.axios.config-url
+    paths: [axios, axios.request, axios.AxiosInstance, axios.AxiosInstance.request]
+    class: ssrf
+    args: [0]
+    field: url
+    position: url-host
+    note: The url field of a request config ({ method, url, data }).
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import axios from "axios";
+        import { source } from "hunterkai_test";
+        export async function relay() {
+          return axios({ method: "post", url: source(), data: { ping: true } });
+        }
+      must_not_flow: |
+        import axios from "axios";
+        import { source } from "hunterkai_test";
+        export async function relay() {
+          return axios({ method: "post", url: "https://hooks.example.com/relay", data: { body: source() } });
+        }
+
+  - id: js.http.axios.base-url
+    paths: [axios.create, axios, axios.request]
+    class: ssrf
+    args: [0]
+    field: baseURL
+    position: url-host
+    note: A baseURL decides the host of every relative request made with the config or instance.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const axios = require("axios");
+        const { source } = require("hunterkai_test");
+        const client = axios.create({ baseURL: source(), timeout: 2000 });
+        module.exports = { client };
+      must_not_flow: |
+        const axios = require("axios");
+        const { source } = require("hunterkai_test");
+        const client = axios.create({
+          baseURL: "https://api.example.com",
+          headers: { "X-Tenant": source() },
+        });
+        module.exports = { client };
+
+  - id: js.http.node-fetch
+    paths:
+      - "{node-fetch,cross-fetch,isomorphic-fetch,isomorphic-unfetch}"
+      - "{node-fetch,cross-fetch}.{default,fetch,Request}"
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: The fetch function of node-fetch and of fetch polyfills, and their Request constructor.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import fetch from "node-fetch";
+        import { source } from "hunterkai_test";
+        export async function avatar() {
+          const res = await fetch(source());
+          return res.buffer();
+        }
+      must_not_flow: |
+        import fetch from "node-fetch";
+        import { source } from "hunterkai_test";
+        export async function avatar() {
+          const user = encodeURIComponent(source());
+          const res = await fetch("https://avatars.example.com/u/" + user);
+          return res.buffer();
+        }
+
+  - id: js.http.got.url
+    paths:
+      - got
+      - "got.{get,post,put,patch,delete,head,stream,paginate}"
+      - got.Got
+      - "got.Got.{get,post,put,patch,delete,head,stream,paginate}"
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: A URL string as the first argument.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import got from "got";
+        import { source } from "hunterkai_test";
+        export async function notify() {
+          return got.post("http://" + source() + "/notify", { json: { ok: true } });
+        }
+      must_not_flow: |
+        import got from "got";
+        import { source } from "hunterkai_test";
+        export async function notify() {
+          return got.post("https://hooks.example.com/notify", { json: { message: source() } });
+        }
+
+  - id: js.http.got.options-url
+    paths: [got, got.Got]
+    class: ssrf
+    args: [0]
+    field: url
+    position: url-host
+    note: The url field of an options object passed alone.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import got from "got";
+        import { source } from "hunterkai_test";
+        export async function check() {
+          return got({ url: source(), method: "HEAD" });
+        }
+      must_not_flow: |
+        import got from "got";
+        import { source } from "hunterkai_test";
+        export async function check() {
+          return got({ url: "https://status.example.com/ping", searchParams: { from: source() } });
+        }
+
+  - id: js.http.got.prefix-url
+    paths: ["got.extend", "got.Got.extend"]
+    class: ssrf
+    args: [0]
+    field: prefixUrl
+    position: url-host
+    note: A prefixUrl decides the host of every request made with the extended instance.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import got from "got";
+        import { source } from "hunterkai_test";
+        export const api = got.extend({ prefixUrl: source() });
+      must_not_flow: |
+        import got from "got";
+        import { source } from "hunterkai_test";
+        export const api = got.extend({
+          prefixUrl: "https://api.example.com",
+          headers: { "x-request-id": source() },
+        });
+
+  - id: js.http.request.url
+    paths:
+      - "{request,request-promise,request-promise-native}"
+      - "{request,request-promise,request-promise-native}.{get,post,put,patch,del,delete,head}"
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: A URL string as the first argument of the request package or its promise wrappers.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const request = require("request");
+        const { source } = require("hunterkai_test");
+        request.get(source(), (err, res, body) => console.log(body));
+      must_not_flow: |
+        const request = require("request");
+        const { source } = require("hunterkai_test");
+        const q = encodeURIComponent(source());
+        request.get("https://search.example.com/?q=" + q, (err, res, body) => console.log(body));
+
+  - id: js.http.request.options-uri
+    paths:
+      - "{request,request-promise,request-promise-native}"
+      - "{request,request-promise,request-promise-native}.{get,post,put,patch,del,delete,head}"
+    class: ssrf
+    args: [0]
+    field: uri
+    position: url-host
+    note: The uri field of an options object.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const rp = require("request-promise");
+        const { source } = require("hunterkai_test");
+        rp({ uri: source(), json: true }).then((body) => console.log(body));
+      must_not_flow: |
+        const rp = require("request-promise");
+        const { source } = require("hunterkai_test");
+        rp({ uri: "https://api.example.com/v1/items", qs: { name: source() }, json: true })
+          .then((body) => console.log(body));
+
+  - id: js.http.request.options-url
+    paths:
+      - "{request,request-promise,request-promise-native}"
+      - "{request,request-promise,request-promise-native}.{get,post,put,patch,del,delete,head}"
+    class: ssrf
+    args: [0]
+    field: url
+    position: url-host
+    note: The url field of an options object.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const request = require("request");
+        const { source } = require("hunterkai_test");
+        request({ url: source(), method: "GET" }, (err, res) => console.log(res.statusCode));
+      must_not_flow: |
+        const request = require("request");
+        const { source } = require("hunterkai_test");
+        request(
+          { url: "https://api.example.com/v1/ping", headers: { "X-Trace": source() } },
+          (err, res) => console.log(res.statusCode),
+        );
+
+  - id: js.http.superagent.method-url
+    paths:
+      - "superagent.{get,post,put,patch,del,delete,head,options}"
+      - "superagent.Agent.{get,post,put,patch,del,delete,head,options}"
+    class: ssrf
+    args: [0]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const superagent = require("superagent");
+        const { source } = require("hunterkai_test");
+        superagent.get(source()).then((res) => console.log(res.status));
+      must_not_flow: |
+        const superagent = require("superagent");
+        const { source } = require("hunterkai_test");
+        superagent
+          .get("https://api.example.com/users")
+          .query({ name: source() })
+          .then((res) => console.log(res.status));
+
+  - id: js.http.superagent.call
+    paths: [superagent]
+    class: ssrf
+    args: [0, 1]
+    position: url-host
+    note: >-
+      superagent(url[, callback]) and superagent(method, url); the method in the first argument
+      is normally a constant.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const superagent = require("superagent");
+        const { source } = require("hunterkai_test");
+        superagent("GET", source()).end((err, res) => console.log(res.status));
+      must_not_flow: |
+        const superagent = require("superagent");
+        const { source } = require("hunterkai_test");
+        const page = Number(source());
+        superagent("GET", "https://api.example.com/feed?page=" + page).end((err, res) => console.log(res.status));
+
+  - id: js.http.undici.url
+    paths: ["undici.{request,fetch,stream,pipeline,connect}"]
+    class: ssrf
+    args: [0]
+    position: url-host
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        import { request } from "undici";
+        import { source } from "hunterkai_test";
+        const { body } = await request(source());
+        console.log(await body.text());
+      must_not_flow: |
+        import { request } from "undici";
+        import { source } from "hunterkai_test";
+        const lang = encodeURIComponent(source());
+        const { body } = await request("https://i18n.example.com/strings?lang=" + lang);
+        console.log(await body.text());
+
+  - id: js.http.undici.origin
+    paths: ["undici.{Client,Pool}"]
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: new Client(origin) and new Pool(origin) fix the host of every request they send.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const { Pool } = require("undici");
+        const { source } = require("hunterkai_test");
+        const pool = new Pool(source());
+        module.exports = { pool };
+      must_not_flow: |
+        const { Pool } = require("undici");
+        const { source } = require("hunterkai_test");
+        const pool = new Pool("https://api.example.com", { connections: Number(source()) });
+        module.exports = { pool };
+
+  - id: js.http.needle.method-url
+    paths: ["needle.{get,head,post,put,patch,delete}"]
+    class: ssrf
+    args: [0]
+    position: url-host
+    note: The URL is the first argument; the request body, if any, follows it.
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const needle = require("needle");
+        const { source } = require("hunterkai_test");
+        needle.get(source(), (err, res) => console.log(res.statusCode));
+      must_not_flow: |
+        const needle = require("needle");
+        const { source } = require("hunterkai_test");
+        needle.post("https://api.example.com/feedback", { text: source() }, (err, res) => console.log(res.statusCode));
+
+  - id: js.http.needle.request-url
+    paths: [needle, needle.request]
+    class: ssrf
+    args: [1]
+    position: url-host
+    note: needle(method, url, data, options) and needle.request(method, url, data, options).
+    fix_note: ssrf-allowlist
+    tests:
+      must_flow: |
+        const needle = require("needle");
+        const { source } = require("hunterkai_test");
+        needle.request("get", source(), null, (err, res) => console.log(res.statusCode));
+      must_not_flow: |
+        const needle = require("needle");
+        const { source } = require("hunterkai_test");
+        needle.request("post", "https://api.example.com/events", { name: source() }, (err, res) => console.log(res.statusCode));

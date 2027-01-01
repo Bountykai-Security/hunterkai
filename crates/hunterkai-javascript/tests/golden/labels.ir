@@ -1,0 +1,21 @@
+module labels (labels.js)
+  binding find = Function { func: 1 }
+  f0 Module labels parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function labels:find parent=Some(0) class=None
+    param grid #0 Positional v0 ann=- default=None
+    param wanted #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:15
+    v1 = param#1 @2:21
+    v2 = const Null @3:13
+    v3 = iter v0 @4:21
+    v4 = phi [v2, v6] @4:10
+    v5 = iter v3 @5:16
+    v6 = phi [v4] @5:5
+    v7 = op Compare [v5, v1] @6:11
+    v8 = op Unary [v5] @10:11
+    v9 = phi [v4, v5] @4:10
+    v10 = op Unary [v9] @14:9
+    v11 = v9.value @15:11
+    v12 = phi [v9, v11] @13:3
+    return v12

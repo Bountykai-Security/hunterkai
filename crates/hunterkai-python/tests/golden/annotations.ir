@@ -1,0 +1,20 @@
+module annotations (annotations.py)
+  binding handler = Function { func: 1 }
+  f0 Module annotations parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function annotations.handler parent=Some(0) class=None
+    param db #0 Positional v0 ann=Session default=None
+    param req #1 Positional v1 ann=Request default=None
+    param q #2 Positional v2 ann=str meta=[Query()] default=None
+    param files #3 Positional v3 ann=UploadFile default=None
+    param m #4 Positional v4 ann=models.User default=None
+    param u #5 Positional v5 ann=- default=None
+    param raw #6 Positional v6 ann=- default=None
+    v0 = param#0 @2:5
+    v1 = param#1 @3:5
+    v2 = param#2 @4:5
+    v3 = param#3 @5:5
+    v4 = param#4 @6:5
+    v5 = param#5 @7:5
+    v6 = param#6 @8:5
+    return v0

@@ -1,0 +1,25 @@
+module loops_for (loops_for.js)
+  binding join = Function { func: 1 }
+  f0 Module loops_for parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function loops_for:join parent=Some(0) class=None
+    param parts #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:15
+    v1 = const Str("SELECT") @3:11
+    v2 = const Num("0") @4:16
+    v3 = phi [v2, v16] @4:3
+    v4 = phi [v1, v15] @4:3
+    v5 = v0.length @4:23
+    v6 = op Compare [v3, v5] @4:19
+    v7 = v0[v3] @5:10
+    v8 = op Unary [v7] @5:9
+    v9 = const Str(" ") @6:13
+    v10 = v0[v3] @6:19
+    v11 = concat [v4, " ", v10] @6:9
+    v12 = v11.length @7:9
+    v13 = const Num("100") @7:20
+    v14 = op Compare [v12, v13] @7:9
+    v15 = phi [v11, v4] @4:3
+    v16 = op Arith [v3] @4:37
+    v17 = phi [v4, v11] @4:3
+    return v17

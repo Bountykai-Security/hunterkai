@@ -1,0 +1,33 @@
+module class_static_private (class_static_private.js)
+  binding KEY = Value { value: 0 }
+  binding Config = Class { class: 0 }
+  class#0 class_static_private:Config bases=[] methods=[1, 2, 3, 4] in f0
+    field #instance = None static=true
+  f0 Module class_static_private parent=None class=None
+    v0 = const Str("dyn") @2:13
+    v1 = class#0 @3:1
+    v2 = global load @6:24
+    v3 = call#0 @6:24
+    call#0 Plain `load` callee=v2 recv=- args=[] -> v3 @6:24
+    store Field { base: 1, name: "#instance" } <- v3 @6:5
+  f1 Method class_static_private:Config.#parse parent=Some(0) class=Some(0)
+    param text #0 Positional v0 ann=- default=None
+    v0 = param#0 @8:10
+    v1 = global JSON @8:25
+    v2 = v1.parse @8:25
+    v3 = call#0 @8:25
+    call#0 Plain `JSON.parse` callee=v2 recv=v1 args=[v0] -> v3 @8:25
+    keeps its receiver, calling []
+    return v3
+  f2 Getter class_static_private:Config.instance parent=Some(0) class=Some(0)
+    v0 = global Config @9:34
+    v1 = v0.#instance @9:34
+    return v1
+  f3 Method class_static_private:Config.<computed> parent=Some(0) class=Some(0)
+    v0 = const Num("1") @10:20
+    keeps its receiver, calling []
+    return v0
+  f4 Method class_static_private:Config.literal parent=Some(0) class=Some(0)
+    v0 = const Num("2") @11:26
+    keeps its receiver, calling []
+    return v0

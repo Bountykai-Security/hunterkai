@@ -1,0 +1,31 @@
+module except_forms (except_forms.py)
+  binding handle = Function { func: 1 }
+  binding legacy = Function { func: 2 }
+  f0 Module except_forms parent=None class=None
+    v0 = func f1 @1:1
+    v1 = func f2 @11:1
+  f1 Function except_forms.handle parent=Some(0) class=None
+    param task #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:12
+    v1 = call#0 @3:18
+    v2 = global ValueError @4:14
+    v3 = global TypeError @4:26
+    v4 = Tuple {v2, v3} @4:13
+    v5 = unknown caught exception @4:13
+    v6 = global OSError @6:13
+    v7 = const Null @7:18
+    v8 = phi [v1, v5, v7] @2:5
+    call#0 Plain `task` callee=v0 recv=- args=[] -> v1 @3:18
+    return v8
+  f2 Function except_forms.legacy parent=Some(0) class=None
+    param task #0 Positional v0 ann=- default=None
+    v0 = param#0 @11:12
+    v1 = call#0 @13:9
+    v2 = global ValueError @14:12
+    v3 = unknown caught exception @14:24
+    v4 = global report @15:9
+    v5 = call#1 @15:9
+    call#0 Plain `task` callee=v0 recv=- args=[] -> v1 @13:9
+    call#1 Plain `report` callee=v4 recv=- args=[v3] -> v5 @15:9
+  unsupported except_clause @4:13
+  unsupported except_clause @14:24

@@ -1,0 +1,23 @@
+module unbound_and_builtins (unbound_and_builtins.py)
+  binding f = Function { func: 1 }
+  f0 Module unbound_and_builtins parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function unbound_and_builtins.f parent=Some(0) class=None
+    param items #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:7
+    v1 = global print @2:5
+    v2 = global len @2:11
+    v3 = call#0 @2:11
+    v4 = call#1 @2:5
+    v5 = global use @3:5
+    v6 = global later @3:9
+    v7 = call#2 @3:5
+    v8 = const Num("1") @4:13
+    v9 = global open @5:12
+    v10 = const Str("x") @5:17
+    v11 = call#3 @5:12
+    call#0 Plain `len` callee=v2 recv=- args=[v0] -> v3 @2:11
+    call#1 Plain `print` callee=v1 recv=- args=[v3] -> v4 @2:5
+    call#2 Plain `use` callee=v5 recv=- args=[v6] -> v7 @3:5
+    call#3 Plain `open` callee=v9 recv=- args=[v10] -> v11 @5:12
+    return v11

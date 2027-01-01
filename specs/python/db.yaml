@@ -1,0 +1,1703 @@
+# Database drivers and SQLAlchemy. See builtins.yaml for the conventions shared by every pack.
+#
+# Each driver is modelled as a type chain (connect() -> connection -> cursor) ending in the
+# query methods, whose query text is the dangerous position; values passed as bind parameters
+# are safe. SQLAlchemy statement objects bind their values, so only raw SQL text is a sink.
+# Calling a sessionmaker returns a Session, so its canonical type is a distinct synthetic name.
+pack: python/db
+family: python
+version: 1
+description: >-
+  Databases: SQLAlchemy text and raw execution (sync, async and Flask-SQLAlchemy) and the
+  statements that bind their values (select, update, delete, insert), psycopg2, psycopg 3,
+  PyMySQL, MySQLdb, MySQL Connector, asyncpg and aiosqlite query methods, a name-based sink
+  for cursors of unknown type, and MongoDB operator and $where injection through PyMongo and
+  Motor.
+models:
+  - sqlalchemy
+  - flask-sqlalchemy
+  - sqlmodel
+  - psycopg2
+  - psycopg
+  - pymysql
+  - mysqlclient
+  - mysql-connector-python
+  - asyncpg
+  - aiosqlite
+  - pymongo
+  - motor
+  - flask-pymongo
+detect:
+  - sqlalchemy
+  - flask_sqlalchemy
+  - sqlmodel
+  - psycopg2
+  - psycopg
+  - psycopg_pool
+  - pymysql
+  - MySQLdb
+  - mysql.connector
+  - asyncpg
+  - aiosqlite
+  - pymongo
+  - motor
+  - flask_pymongo
+
+types:
+  # SQLAlchemy
+  - id: py.db.type.sqlalchemy-engine
+    paths:
+      - "sqlalchemy.{create_engine(),engine_from_config()}"
+      - "sqlalchemy.engine.create_engine()"
+      - sqlalchemy.Engine
+      - sqlalchemy.engine.base.Engine
+      - flask_sqlalchemy.SQLAlchemy.engine
+    type: sqlalchemy.engine.Engine
+  - id: py.db.type.sqlalchemy-connection
+    paths:
+      - "sqlalchemy.engine.Engine.{connect(),begin()}"
+      - "sqlalchemy.engine.Connection.__enter__()"
+      - "sqlalchemy.orm.{Session,ScopedSession}.connection()"
+      - sqlalchemy.Connection
+      - sqlalchemy.engine.base.Connection
+    type: sqlalchemy.engine.Connection
+  - id: py.db.type.sqlalchemy-session-factory
+    paths: ["sqlalchemy.orm.sessionmaker()", "sqlalchemy.orm.session.sessionmaker()"]
+    type: sqlalchemy.orm.SessionFactory
+  - id: py.db.type.sqlalchemy-scoped-session
+    paths: ["sqlalchemy.orm.scoped_session()", "sqlalchemy.orm.scoping.scoped_session()", flask_sqlalchemy.SQLAlchemy.session]
+    type: sqlalchemy.orm.ScopedSession
+  - id: py.db.type.sqlalchemy-session
+    paths:
+      - "sqlalchemy.orm.Session()"
+      - "sqlalchemy.orm.Session.__enter__()"
+      - "sqlalchemy.orm.SessionFactory.begin()"
+      - "sqlalchemy.orm.SessionFactory()"
+      - "sqlalchemy.orm.ScopedSession()"
+      - sqlalchemy.orm.session.Session
+      - "sqlmodel.Session()"
+      - sqlmodel.Session
+      - sqlmodel.orm.session.Session
+    type: sqlalchemy.orm.Session
+  - id: py.db.type.sqlalchemy-async-engine
+    paths: ["sqlalchemy.ext.asyncio.create_async_engine()", sqlalchemy.ext.asyncio.engine.AsyncEngine]
+    type: sqlalchemy.ext.asyncio.AsyncEngine
+  - id: py.db.type.sqlalchemy-async-connection
+    paths:
+      - "sqlalchemy.ext.asyncio.AsyncEngine.{connect(),begin()}"
+      - "sqlalchemy.ext.asyncio.AsyncConnection.__aenter__()"
+      - "sqlalchemy.ext.asyncio.AsyncSession.connection()"
+      - sqlalchemy.ext.asyncio.engine.AsyncConnection
+    type: sqlalchemy.ext.asyncio.AsyncConnection
+  - id: py.db.type.sqlalchemy-async-session-factory
+    paths: ["sqlalchemy.ext.asyncio.async_sessionmaker()", "sqlalchemy.ext.asyncio.session.async_sessionmaker()"]
+    type: sqlalchemy.ext.asyncio.AsyncSessionFactory
+  - id: py.db.type.sqlalchemy-async-session
+    paths:
+      - "sqlalchemy.ext.asyncio.AsyncSession()"
+      - "sqlalchemy.ext.asyncio.AsyncSession.__aenter__()"
+      - "sqlalchemy.ext.asyncio.AsyncSessionFactory()"
+      - "sqlalchemy.ext.asyncio.AsyncSessionFactory.begin()"
+      - sqlalchemy.ext.asyncio.session.AsyncSession
+    type: sqlalchemy.ext.asyncio.AsyncSession
+  - id: py.db.type.flask-sqlalchemy
+    paths: ["flask_sqlalchemy.SQLAlchemy()"]
+    type: flask_sqlalchemy.SQLAlchemy
+  # Model.query (Flask-SQLAlchemy) and Session.query() build queries; filtering keeps one.
+  - id: py.db.type.flask-sqlalchemy-query
+    paths:
+      - "flask_sqlalchemy.{SQLAlchemy,model}.Model.query"
+      - "flask_sqlalchemy.query.Query.{filter(),filter_by(),order_by(),limit(),offset(),join(),options(),where(),distinct()}"
+    type: flask_sqlalchemy.query.Query
+  - id: py.db.type.sqlalchemy-query
+    paths:
+      - "sqlalchemy.orm.Session.query()"
+      - "sqlalchemy.orm.Query.{filter(),filter_by(),order_by(),limit(),offset(),join(),options(),where(),distinct()}"
+    type: sqlalchemy.orm.Query
+  # select() builds a SELECT statement (SQLAlchemy 1.4 and 2.0, SQLModel); its generative
+  # methods return a new statement of the same type.
+  - id: py.db.type.sqlalchemy-select
+    paths:
+      - "sqlalchemy.select()"
+      - "sqlalchemy.sql.select()"
+      - "sqlalchemy.sql.expression.select()"
+      - "sqlalchemy.future.select()"
+      - "sqlmodel.select()"
+      - "sqlmodel.sql.expression.select()"
+      - sqlalchemy.Select
+      - sqlalchemy.sql.Select
+      - sqlalchemy.sql.selectable.Select
+      - "sqlalchemy.sql.expression.Select.{where(),filter(),filter_by(),order_by(),group_by(),having(),limit(),offset(),join(),outerjoin(),join_from(),outerjoin_from(),select_from(),options(),distinct(),execution_options(),with_for_update(),add_columns(),with_only_columns(),correlate(),params(),fetch(),slice()}"
+    type: sqlalchemy.sql.expression.Select
+  # update(), delete() and insert() build DML statements (SQLAlchemy 1.4 and 2.0; SQLModel
+  # re-exports them); their generative methods return a new statement of the same type.
+  - id: py.db.type.sqlalchemy-update
+    paths:
+      - "{sqlalchemy,sqlmodel}.update()"
+      - "sqlalchemy.sql.update()"
+      - "sqlalchemy.sql.expression.update()"
+      - "sqlalchemy.sql.expression.Update.{where(),filter(),filter_by(),values(),ordered_values(),returning(),execution_options(),with_dialect_options(),return_defaults(),inline(),params()}"
+    type: sqlalchemy.sql.expression.Update
+  - id: py.db.type.sqlalchemy-delete
+    paths:
+      - "{sqlalchemy,sqlmodel}.delete()"
+      - "sqlalchemy.sql.delete()"
+      - "sqlalchemy.sql.expression.delete()"
+      - "sqlalchemy.sql.expression.Delete.{where(),filter(),filter_by(),returning(),execution_options(),with_dialect_options(),return_defaults(),params()}"
+    type: sqlalchemy.sql.expression.Delete
+  - id: py.db.type.sqlalchemy-insert
+    paths:
+      - "{sqlalchemy,sqlmodel}.insert()"
+      - "sqlalchemy.sql.insert()"
+      - "sqlalchemy.sql.expression.insert()"
+      - "sqlalchemy.sql.expression.Insert.{values(),returning(),from_select(),execution_options(),with_dialect_options(),return_defaults(),inline(),params()}"
+    type: sqlalchemy.sql.expression.Insert
+
+  # psycopg2
+  - id: py.db.type.psycopg2-pool
+    paths: ["psycopg2.pool.{SimpleConnectionPool(),ThreadedConnectionPool(),AbstractConnectionPool()}"]
+    type: psycopg2.pool.AbstractConnectionPool
+  - id: py.db.type.psycopg2-connection
+    paths:
+      - "psycopg2.connect()"
+      - "psycopg2.extensions.connection.__enter__()"
+      - "psycopg2.pool.AbstractConnectionPool.getconn()"
+    type: psycopg2.extensions.connection
+  - id: py.db.type.psycopg2-cursor
+    paths: ["psycopg2.extensions.connection.cursor()", "psycopg2.extensions.cursor.__enter__()"]
+    type: psycopg2.extensions.cursor
+
+  # psycopg 3
+  - id: py.db.type.psycopg-pool
+    paths: ["psycopg_pool.ConnectionPool()"]
+    type: psycopg_pool.ConnectionPool
+  - id: py.db.type.psycopg-async-pool
+    paths: ["psycopg_pool.AsyncConnectionPool()"]
+    type: psycopg_pool.AsyncConnectionPool
+  - id: py.db.type.psycopg-connection
+    paths:
+      - "psycopg.connect()"
+      - "psycopg.Connection.{connect(),__enter__()}"
+      - "psycopg_pool.ConnectionPool.{connection(),getconn()}"
+    type: psycopg.Connection
+  - id: py.db.type.psycopg-async-connection
+    paths:
+      - "psycopg.AsyncConnection.{connect(),__aenter__()}"
+      - "psycopg_pool.AsyncConnectionPool.{connection(),getconn()}"
+    type: psycopg.AsyncConnection
+  - id: py.db.type.psycopg-cursor
+    paths: ["psycopg.Connection.{cursor(),execute()}", "psycopg.Cursor.__enter__()"]
+    type: psycopg.Cursor
+  - id: py.db.type.psycopg-async-cursor
+    paths: ["psycopg.AsyncConnection.{cursor(),execute()}", "psycopg.AsyncCursor.__aenter__()"]
+    type: psycopg.AsyncCursor
+
+  # PyMySQL, MySQLdb (mysqlclient) and MySQL Connector
+  - id: py.db.type.pymysql-connection
+    paths:
+      - "pymysql.{connect(),Connect(),Connection()}"
+      - "pymysql.connections.Connection()"
+      - "pymysql.connections.Connection.__enter__()"
+    type: pymysql.connections.Connection
+  - id: py.db.type.pymysql-cursor
+    paths:
+      - "pymysql.connections.Connection.cursor()"
+      - "pymysql.cursors.Cursor.__enter__()"
+      - "pymysql.cursors.{DictCursor,SSCursor,SSDictCursor}"
+    type: pymysql.cursors.Cursor
+  - id: py.db.type.mysqldb-connection
+    paths:
+      - "MySQLdb.{connect(),Connect(),Connection()}"
+      - "MySQLdb.connections.Connection()"
+      - "MySQLdb.connections.Connection.__enter__()"
+    type: MySQLdb.connections.Connection
+  - id: py.db.type.mysqldb-cursor
+    paths: ["MySQLdb.connections.Connection.cursor()", "MySQLdb.cursors.Cursor.__enter__()"]
+    type: MySQLdb.cursors.Cursor
+  - id: py.db.type.mysql-connector-pool
+    paths: ["mysql.connector.pooling.MySQLConnectionPool()"]
+    type: mysql.connector.pooling.MySQLConnectionPool
+  - id: py.db.type.mysql-connector-connection
+    paths:
+      - "mysql.connector.{connect(),MySQLConnection(),CMySQLConnection()}"
+      - "mysql.connector.connection.MySQLConnection()"
+      - "mysql.connector.connection.MySQLConnection.__enter__()"
+      - "mysql.connector.pooling.MySQLConnectionPool.get_connection()"
+    type: mysql.connector.connection.MySQLConnection
+  - id: py.db.type.mysql-connector-cursor
+    paths:
+      - "mysql.connector.connection.MySQLConnection.cursor()"
+      - "mysql.connector.cursor.MySQLCursor.__enter__()"
+    type: mysql.connector.cursor.MySQLCursor
+
+  # asyncpg and aiosqlite
+  - id: py.db.type.asyncpg-pool
+    paths: ["asyncpg.create_pool()", "asyncpg.pool.create_pool()", "asyncpg.pool.Pool.__aenter__()", asyncpg.Pool]
+    type: asyncpg.pool.Pool
+  - id: py.db.type.asyncpg-connection
+    paths:
+      - "asyncpg.connect()"
+      - "asyncpg.pool.Pool.acquire()"
+      - "asyncpg.Connection.__aenter__()"
+      - asyncpg.connection.Connection
+    type: asyncpg.Connection
+  - id: py.db.type.aiosqlite-connection
+    paths: ["aiosqlite.connect()", "aiosqlite.Connection.__aenter__()", aiosqlite.core.Connection]
+    type: aiosqlite.Connection
+  - id: py.db.type.aiosqlite-cursor
+    paths: ["aiosqlite.Connection.{cursor(),execute()}", "aiosqlite.Cursor.__aenter__()", aiosqlite.cursor.Cursor]
+    type: aiosqlite.Cursor
+
+  # MongoDB: a database is any attribute or item of a client, a collection any of a database.
+  # The specific client rules come first so that `__enter__()` keeps the client type.
+  - id: py.db.type.mongo-client
+    paths: ["pymongo.MongoClient()", "pymongo.mongo_client.MongoClient()", "pymongo.MongoClient.__enter__()", flask_pymongo.PyMongo.cx]
+    type: pymongo.MongoClient
+  - id: py.db.type.mongo-async-client
+    paths: ["pymongo.AsyncMongoClient()", "pymongo.AsyncMongoClient.__aenter__()"]
+    type: pymongo.AsyncMongoClient
+  - id: py.db.type.motor-client
+    paths: ["motor.motor_asyncio.AsyncIOMotorClient()"]
+    type: motor.motor_asyncio.AsyncIOMotorClient
+  - id: py.db.type.flask-pymongo
+    paths: ["flask_pymongo.PyMongo()"]
+    type: flask_pymongo.PyMongo
+  - id: py.db.type.mongo-database
+    paths: ["pymongo.MongoClient.*", flask_pymongo.PyMongo.db]
+    type: pymongo.database.Database
+  - id: py.db.type.mongo-async-database
+    paths: ["pymongo.AsyncMongoClient.*"]
+    type: pymongo.asynchronous.database.AsyncDatabase
+  - id: py.db.type.motor-database
+    paths: ["motor.motor_asyncio.AsyncIOMotorClient.*"]
+    type: motor.motor_asyncio.AsyncIOMotorDatabase
+  - id: py.db.type.mongo-collection
+    paths: ["pymongo.database.Database.*"]
+    type: pymongo.collection.Collection
+  - id: py.db.type.mongo-async-collection
+    paths: ["pymongo.asynchronous.database.AsyncDatabase.*"]
+    type: pymongo.asynchronous.collection.AsyncCollection
+  - id: py.db.type.motor-collection
+    paths: ["motor.motor_asyncio.AsyncIOMotorDatabase.*"]
+    type: motor.motor_asyncio.AsyncIOMotorCollection
+
+sinks:
+  - id: py.db.sqlalchemy-text
+    paths:
+      - "sqlalchemy.{text,literal_column}"
+      - "sqlalchemy.sql.{text,literal_column}"
+      - "sqlalchemy.sql.expression.{text,literal_column}"
+    class: sql-injection
+    args: [0, text]
+    position: query-text
+    values_later: true
+    fix_note: sql-parameterize
+    note: >-
+      text() and literal_column() insert their argument into the statement as raw SQL. text()
+      reads `:name` everywhere in its argument, inside quotes too, for a value that execute() or
+      bindparams() gives, and some drivers write that value into the text.
+    tests:
+      must_flow: |
+        from sqlalchemy import create_engine, text
+
+        from hunterkai_test import source
+
+        engine = create_engine("sqlite:///app.db")
+        name = source()
+        with engine.connect() as conn:
+            rows = conn.execute(text("SELECT id FROM users WHERE name = '" + name + "'"))
+      must_not_flow: |
+        from sqlalchemy import create_engine, text
+
+        from hunterkai_test import source
+
+        engine = create_engine("sqlite:///app.db")
+        name = source()
+        with engine.connect() as conn:
+            rows = conn.execute(text("SELECT id FROM users WHERE name = :name"), {"name": name})
+
+  - id: py.db.sqlalchemy-execute
+    paths:
+      - "sqlalchemy.engine.{Engine,Connection}.{execute,exec_driver_sql}"
+      - "sqlalchemy.orm.{Session,ScopedSession}.execute"
+      - "sqlalchemy.ext.asyncio.{AsyncSession,AsyncConnection}.{execute,exec_driver_sql}"
+    class: sql-injection
+    args: [0, statement]
+    position: query-text
+    unless:
+      - arg: 0
+        path: "{sqlalchemy,sqlmodel}.**"
+      - arg: statement
+        path: "{sqlalchemy,sqlmodel}.**"
+    fix_note: sql-parameterize
+    note: >-
+      Statement objects (select(), text(), insert()) bind their values; text() is checked where it
+      is built. Raw SQL strings are injected as written.
+    tests:
+      must_flow: |
+        from sqlalchemy import create_engine
+
+        from hunterkai_test import source
+
+        engine = create_engine("sqlite:///app.db")
+        name = source()
+        with engine.connect() as conn:
+            rows = conn.exec_driver_sql("SELECT id FROM users WHERE name = '" + name + "'")
+      must_not_flow: |
+        from sqlalchemy import Column, Integer, String, create_engine, select
+        from sqlalchemy.orm import Session, declarative_base
+
+        from hunterkai_test import source
+
+        Base = declarative_base()
+
+
+        class User(Base):
+            __tablename__ = "users"
+            id = Column(Integer, primary_key=True)
+            name = Column(String)
+
+
+        engine = create_engine("sqlite:///app.db")
+        name = source()
+        with Session(engine) as session:
+            users = session.execute(select(User).where(User.name == name)).scalars().all()
+
+  - id: py.db.psycopg2-execute
+    paths: ["psycopg2.extensions.cursor.{execute,executemany,copy_expert}"]
+    class: sql-injection
+    args: [0, query, sql]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import psycopg2
+
+        from hunterkai_test import source
+
+        conn = psycopg2.connect("dbname=app")
+        name = source()
+        with conn.cursor() as cursor:
+            cursor.execute(f"SELECT id FROM users WHERE name = '{name}'")
+      must_not_flow:
+        - |
+          import psycopg2
+
+          from hunterkai_test import source
+
+          conn = psycopg2.connect("dbname=app")
+          name = source()
+          with conn.cursor() as cursor:
+              cursor.execute("SELECT id FROM users WHERE name = %s", (name,))
+        - |
+          import psycopg2
+
+          from hunterkai_test import source
+
+          conn = psycopg2.connect("dbname=app")
+          name = source()
+          with conn.cursor() as cursor:
+              cursor.execute("SELECT id FROM users WHERE name = %(query)s", {"query": name})
+
+  - id: py.db.psycopg2-extras
+    paths: ["psycopg2.extras.{execute_values,execute_batch}"]
+    class: sql-injection
+    args: [1, sql, template]
+    position: query-text
+    fix_note: sql-parameterize
+    note: >-
+      Argument 0 is the cursor and argument 1 the query text; execute_values also inserts its
+      template keyword into the statement.
+    tests:
+      must_flow: |
+        import psycopg2
+        from psycopg2.extras import execute_values
+
+        from hunterkai_test import source
+
+        conn = psycopg2.connect("dbname=app")
+        table = source()
+        with conn.cursor() as cursor:
+            execute_values(cursor, "INSERT INTO " + table + " (name) VALUES %s", [("a",), ("b",)])
+      must_not_flow: |
+        import psycopg2
+        from psycopg2.extras import execute_values
+
+        from hunterkai_test import source
+
+        conn = psycopg2.connect("dbname=app")
+        name = source()
+        with conn.cursor() as cursor:
+            execute_values(cursor, "INSERT INTO users (name) VALUES %s", [(name,)])
+
+  - id: py.db.psycopg-execute
+    paths: ["psycopg.{Connection,Cursor,AsyncConnection,AsyncCursor}.{execute,executemany}"]
+    class: sql-injection
+    args: [0, query]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import psycopg
+
+        from hunterkai_test import source
+
+        name = source()
+        with psycopg.connect("dbname=app") as conn:
+            conn.execute("SELECT id FROM users WHERE name = '" + name + "'")
+      must_not_flow: |
+        import psycopg
+
+        from hunterkai_test import source
+
+        name = source()
+        with psycopg.connect("dbname=app") as conn:
+            conn.execute("SELECT id FROM users WHERE name = %s", (name,))
+
+  - id: py.db.psycopg-sql
+    paths: ["{psycopg,psycopg2}.sql.SQL"]
+    class: sql-injection
+    args: [0, string, obj]
+    position: query-text
+    values_later: true
+    fix_note: sql-parameterize
+    note: sql.SQL() trusts its text; compose identifiers with sql.Identifier and values with placeholders.
+    tests:
+      must_flow: |
+        from psycopg import sql
+
+        from hunterkai_test import source
+
+        column = source()
+        query = sql.SQL("SELECT " + column + " FROM users")
+      must_not_flow: |
+        from psycopg import sql
+
+        from hunterkai_test import source
+
+        column = source()
+        query = sql.SQL("SELECT {} FROM users").format(sql.Identifier(column))
+
+  - id: py.db.mysql-execute
+    paths:
+      - "pymysql.cursors.Cursor.{execute,executemany}"
+      - "MySQLdb.cursors.Cursor.{execute,executemany}"
+      - "mysql.connector.cursor.MySQLCursor.{execute,executemany}"
+      - "{pymysql,MySQLdb}.connections.Connection.query"
+      - "mysql.connector.connection.MySQLConnection.{cmd_query,cmd_query_iter}"
+    class: sql-injection
+    args: [0, query, operation, sql]
+    position: query-text
+    backslash_escapes: true
+    note: >-
+      MySQL and MariaDB read a backslash in a text as an escape unless the SQL mode
+      NO_BACKSLASH_ESCAPES is on.
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import pymysql
+
+        from hunterkai_test import source
+
+        conn = pymysql.connect(host="localhost", user="reader", database="shop")
+        sku = source()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT price FROM products WHERE sku = '%s'" % sku)
+      must_not_flow: |
+        import pymysql
+
+        from hunterkai_test import source
+
+        conn = pymysql.connect(host="localhost", user="reader", database="shop")
+        sku = source()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT price FROM products WHERE sku = %s", (sku,))
+
+  - id: py.db.asyncpg-execute
+    paths:
+      - "asyncpg.Connection.{execute,executemany,fetch,fetchrow,fetchval,prepare,cursor}"
+      - "asyncpg.pool.Pool.{execute,executemany,fetch,fetchrow,fetchval}"
+    class: sql-injection
+    args: [0, query, command]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import asyncpg
+
+        from hunterkai_test import source
+
+
+        async def find_user():
+            conn = await asyncpg.connect("postgresql://localhost/app")
+            name = source()
+            return await conn.fetchrow(f"SELECT id FROM users WHERE name = '{name}'")
+      must_not_flow: |
+        import asyncpg
+
+        from hunterkai_test import source
+
+
+        async def find_user():
+            conn = await asyncpg.connect("postgresql://localhost/app")
+            name = source()
+            return await conn.fetchrow("SELECT id FROM users WHERE name = $1", name)
+
+  - id: py.db.aiosqlite-execute
+    paths: ["aiosqlite.{Connection,Cursor}.{execute,executemany,executescript,execute_fetchall}"]
+    class: sql-injection
+    args: [0, sql]
+    position: query-text
+    fix_note: sql-parameterize
+    tests:
+      must_flow: |
+        import aiosqlite
+
+        from hunterkai_test import source
+
+
+        async def find_user():
+            name = source()
+            async with aiosqlite.connect("app.db") as db:
+                return await db.execute_fetchall("SELECT id FROM users WHERE name = '" + name + "'")
+      must_not_flow: |
+        import aiosqlite
+
+        from hunterkai_test import source
+
+
+        async def find_user():
+            name = source()
+            async with aiosqlite.connect("app.db") as db:
+                return await db.execute_fetchall("SELECT id FROM users WHERE name = ?", (name,))
+
+  - id: py.db.execute-heuristic
+    paths: ["**.{execute,executemany}"]
+    class: sql-injection
+    args: [0, sql, query, operation, statement]
+    position: query-text
+    heuristic: true
+    unless:
+      - arg: 0
+        path: "{sqlalchemy,sqlmodel}.**"
+      - arg: statement
+        path: "{sqlalchemy,sqlmodel}.**"
+      - arg: receiver
+        path: "{sqlite3,psycopg2,psycopg,pymysql,MySQLdb,mysql,asyncpg,aiosqlite,sqlalchemy,django}.**"
+      - arg: receiver
+        path: "{graphene,strawberry,graphql}.**"
+      - arg: 0
+        is_concat: false
+    fix_note: sql-parameterize
+    note: >-
+      Any execute or executemany method, for database cursors whose type is not known. Receivers
+      of a modelled driver are left to that driver's typed sink; GraphQL schemas execute GraphQL,
+      not SQL. Application classes name methods execute too (commands, jobs, moves of a game),
+      so a positional first argument counts only when it is text built from parts (`%`,
+      f-strings, format, concatenation), which is what query text looks like.
+    tests:
+      must_flow:
+        - |
+          from hunterkai_test import source
+
+
+          def find_user(cursor):
+              name = source()
+              cursor.execute("SELECT id FROM users WHERE name = '%s'" % name)
+              return cursor.fetchone()
+        - |
+          from hunterkai_test import source
+
+
+          def find_orders(cursor):
+              status = source()
+              query = f"SELECT id FROM orders WHERE status = '{status}'"
+              cursor.execute(query)
+              return cursor.fetchall()
+      must_not_flow:
+        - |
+          from hunterkai_test import source
+
+
+          def find_user(cursor):
+              name = source()
+              cursor.execute("SELECT id FROM users WHERE name = %s", (name,))
+              return cursor.fetchone()
+        - |
+          from hunterkai_test import source
+
+
+          def ring_bell(bell):
+              tune = source()
+              return bell.execute(tune, 3)
+
+  - id: py.db.mongo-operator-injection
+    paths:
+      - "pymongo.collection.Collection.{find,find_one,find_one_and_delete,find_one_and_replace,find_one_and_update,count_documents,delete_one,delete_many,update_one,update_many,replace_one,aggregate}"
+      - "pymongo.asynchronous.collection.AsyncCollection.{find,find_one,find_one_and_delete,find_one_and_replace,find_one_and_update,count_documents,delete_one,delete_many,update_one,update_many,replace_one,aggregate}"
+      - "motor.motor_asyncio.AsyncIOMotorCollection.{find,find_one,find_one_and_delete,find_one_and_replace,find_one_and_update,count_documents,delete_one,delete_many,update_one,update_many,replace_one,aggregate}"
+    class: nosql-injection
+    # Under these a text does harm as it is: MongoDB runs it as JavaScript, reads it as the name of a
+    # field where it begins with "$", or takes it for the name of a collection.
+    text_keys:
+      - $where
+      - $expr
+      - $function
+      - $accumulator
+      - $addFields
+      - $bucket
+      - $bucketAuto
+      - $fill
+      - $geoNear
+      - $graphLookup
+      - $group
+      - $lookup
+      - $merge
+      - $out
+      - $project
+      - $redact
+      - $replaceRoot
+      - $replaceWith
+      - $set
+      - $setWindowFields
+      - $sortByCount
+      - $unionWith
+      - $unset
+      - $unwind
+    # A text in a pattern chooses what the query finds: ".*" is every document.
+    pattern_keys: [$regex]
+    args: [0, filter, pipeline]
+    position: any
+    fix_note: nosql-no-operator-injection
+    note: >-
+      The query filter. A request value that is a dict ({"$ne": None}, {"$gt": ""}) turns an
+      equality test into an operator, and a key chosen from outside can be an operator; JSON
+      bodies produce such values. str(), int() and float() leave no operator to inject.
+    tests:
+      must_flow:
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          client = MongoClient("mongodb://localhost:27017")
+          products = client.inventory.products
+          criteria = source()
+          product = products.find_one(criteria)
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          client = MongoClient("mongodb://localhost:27017")
+          products = client.inventory.products
+          payload = source()
+          product = products.find_one({"sku": payload.get("sku"), "active": True})
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          client = MongoClient("mongodb://localhost:27017")
+          products = client.inventory.products
+          payload = source()
+          product = products.find_one({payload.get("field"): "featured"})
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          client = MongoClient("mongodb://localhost:27017")
+          berths = client.harbour.berths
+          name = source().strip()
+          berth = berths.find_one({"holder": {"$regex": f"^{name}$", "$options": "i"}})
+      must_not_flow:
+        - |
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          client = MongoClient("mongodb://localhost:27017")
+          products = client.inventory.products
+          sku = source()
+          product = products.find_one({"sku": str(sku)})
+        - |
+          import re
+
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          client = MongoClient("mongodb://localhost:27017")
+          berths = client.harbour.berths
+          name = re.escape(source().strip())
+          berth = berths.find_one({"holder": {"$regex": f"^{name}$", "$options": "i"}})
+
+  - id: py.db.query-mass-update
+    paths: [flask_sqlalchemy.query.Query.update, sqlalchemy.orm.Query.update]
+    class: mass-assignment
+    args: [0, values]
+    position: property-name
+    shallow: true
+    fix_note: mass-assignment-allowlist
+    note: >-
+      Query.update(values) writes every column the mapping names. A mapping that comes from the
+      request lets the client choose the columns, role and ownership included. What stands under
+      a column is its value: a literal or a SQL expression.
+    tests:
+      must_flow: |
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Member(db.Model):
+            pass
+
+
+        def apply(member_id):
+            Member.query.filter_by(id=member_id).update(source())
+      must_not_flow: |
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Member(db.Model):
+            pass
+
+
+        def apply(member_id):
+            Member.query.filter_by(id=member_id).update({"nickname": str(source())})
+
+  - id: py.db.model-keyword-spread
+    paths:
+      - "flask_sqlalchemy.{SQLAlchemy,model}.Model"
+      - sqlalchemy.orm.DeclarativeBase
+      - sqlalchemy.orm.decl_api.DeclarativeBase
+      - "sqlalchemy.orm.declarative_base()"
+      - "sqlalchemy.ext.declarative.declarative_base()"
+      - sqlmodel.SQLModel
+    class: mass-assignment
+    args: ["**"]
+    position: property-name
+    fix_note: mass-assignment-allowlist
+    note: >-
+      Building a model with `Model(**data)` sets every attribute the mapping names; with a
+      mapping from the request, the client chooses them.
+    tests:
+      must_flow:
+        - |
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Account(db.Model):
+              pass
+
+
+          def sign_up():
+              return Account(**source())
+        - |
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Account(db.Model):
+              pass
+
+
+          def create(**fields):
+              return Account(**{"active": True, **fields})
+
+
+          def sign_up():
+              return create(**source())
+      must_not_flow:
+        - |
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Account(db.Model):
+              pass
+
+
+          def sign_up():
+              data = source()
+              return Account(email=data.get("email"), display_name=data.get("display_name"))
+        - |
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Account(db.Model):
+              pass
+
+
+          def create(**fields):
+              return Account(**fields)
+
+
+          def sign_up():
+              return create(email=source())
+
+  - id: py.db.mongo-where
+    paths:
+      - "pymongo.collection.Collection.{find,find_one,find_one_and_delete,find_one_and_replace,find_one_and_update,count_documents,delete_one,delete_many,update_one,update_many,replace_one}"
+      - "pymongo.asynchronous.collection.AsyncCollection.{find,find_one,find_one_and_delete,find_one_and_replace,find_one_and_update,count_documents,delete_one,delete_many,update_one,update_many,replace_one}"
+      - "motor.motor_asyncio.AsyncIOMotorCollection.{find,find_one,find_one_and_delete,find_one_and_replace,find_one_and_update,count_documents,delete_one,delete_many,update_one,update_many,replace_one}"
+    class: code-injection
+    args: [0, filter]
+    field: "$where"
+    position: code
+    fix_note: code-no-dynamic-eval
+    note: >-
+      The $where operator runs JavaScript on the database server, so text from outside in it is
+      code injection there; str() does not make it safe.
+    tests:
+      must_flow: |
+        from pymongo import MongoClient
+
+        from hunterkai_test import source
+
+        client = MongoClient("mongodb://localhost:27017")
+        products = client.inventory.products
+        limit = source()
+        cheap = products.find({"$where": "this.price < " + limit})
+      must_not_flow: |
+        from pymongo import MongoClient
+
+        from hunterkai_test import source
+
+        client = MongoClient("mongodb://localhost:27017")
+        products = client.inventory.products
+        limit = source()
+        cheap = products.find({"price": {"$lt": float(limit)}})
+
+sanitizers:
+  - id: py.db.sqlalchemy-select-statement
+    paths:
+      - "{sqlalchemy,sqlmodel}.select"
+      - "sqlalchemy.{sql,future}.select"
+      - "{sqlalchemy,sqlmodel}.sql.expression.select"
+      - "sqlalchemy.sql.expression.Select.{where,filter,filter_by,order_by,group_by,having,limit,offset,join,outerjoin,join_from,outerjoin_from,select_from,options,distinct,execution_options,with_for_update,add_columns,with_only_columns,correlate,params,fetch,slice}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+      - file-upload
+    note: >-
+      A SELECT statement object. SQLAlchemy sends every value compared in where(), filter() or
+      filter_by(), and every limit or offset, as a bound parameter, and refuses plain strings as
+      SQL text (raw text must go through text(), which is a sink of its own). So the statement
+      carries no request text, and the rows it loads are database data rather than the request
+      value that chose them.
+    tests:
+      must_flow: |
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from hunterkai_test import sink, source
+
+
+        def archive(session: Session, account_model):
+            slug = source()
+            statement = select(account_model).where(account_model.slug == slug)
+            account = session.scalars(statement).first()
+            sink(slug)
+            return account
+      must_not_flow:
+        - |
+          from sqlalchemy import select
+          from sqlalchemy.orm import Session
+
+          from hunterkai_test import sink, source
+
+
+          def archive(session: Session, account_model):
+              slug = source()
+              statement = select(account_model).where(account_model.slug == slug).limit(1)
+              account = session.scalars(statement).first()
+              sink(account.id)
+              return account
+        - |
+          import os
+          import shutil
+
+          from flask import Flask
+          from sqlalchemy import select
+          from sqlalchemy.orm import Session
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def publish(session: Session, upload_model, temp_path):
+              statement = select(upload_model).where(upload_model.token == source())
+              upload = session.scalars(statement).first()
+              shutil.move(temp_path, os.path.join(app.static_folder, "files", upload.stored_name))
+
+  - id: py.db.psycopg-sql-compose
+    paths: ["{psycopg,psycopg2}.sql.{Identifier,Literal,Placeholder}"]
+    classes: [sql-injection]
+    note: Quoted identifiers and literals; they are not escaped for HTML or a shell.
+    tests:
+      must_flow: |
+        import psycopg2
+        from psycopg2 import sql
+
+        from hunterkai_test import source
+
+        conn = psycopg2.connect("dbname=app")
+        table = source()
+        quoted = sql.Identifier(table)
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM " + table)
+      must_not_flow: |
+        import psycopg2
+        from psycopg2 import sql
+
+        from hunterkai_test import source
+
+        conn = psycopg2.connect("dbname=app")
+        table = source()
+        query = sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
+        with conn.cursor() as cursor:
+            cursor.execute(query)
+
+  - id: py.db.sqlalchemy-lookup-objects
+    paths:
+      - "sqlalchemy.orm.{Session,ScopedSession}.{get,get_one}"
+      - "sqlalchemy.ext.asyncio.AsyncSession.{get,get_one}"
+      - "sqlalchemy.orm.Query.{get,filter,filter_by,where}"
+      - "flask_sqlalchemy.SQLAlchemy.{get_or_404,one_or_404}"
+      - "flask_sqlalchemy.query.Query.{get,get_or_404,filter,filter_by,where}"
+    classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - redos
+      - file-upload
+    note: >-
+      Mapped objects loaded by a key or a filter: `session.get(Model, key)`,
+      `session.query(Model).get(key)`, `filter_by(...)`, `filter(Model.column == value)` and
+      Flask-SQLAlchemy's `get_or_404`. SQLAlchemy sends the key and every compared value as a
+      bound parameter, so the request value that chose the objects does not reach their
+      attributes through the query: what they hold is database data. Raw SQL text passed to
+      a filter goes through text(), which is a sink of its own.
+    tests:
+      must_flow: |
+        from sqlalchemy.orm import Session
+
+        from hunterkai_test import sink, source
+
+
+        def show(session: Session, page_model):
+            key = source()
+            page = session.get(page_model, key)
+            sink(key)
+            return page
+      must_not_flow:
+        - |
+          from sqlalchemy.orm import Session
+
+          from hunterkai_test import sink, source
+
+
+          def show(session: Session, page_model):
+              page = session.get(page_model, source())
+              sink(page.body)
+              return page
+        - |
+          import os
+          import shutil
+
+          from flask import Flask
+          from sqlalchemy.orm import Session
+
+          from hunterkai_test import source
+
+          app = Flask(__name__)
+
+
+          def publish(session: Session, upload_model, temp_path):
+              upload = session.get(upload_model, source())
+              shutil.move(temp_path, os.path.join(app.static_folder, "files", upload.stored_name))
+
+# SQLAlchemy DML statements (update(), delete(), insert()): a statement carries what it writes
+# into the database, never the values it compares, which SQLAlchemy sends as bound parameters.
+propagators:
+  - id: py.db.bson-pattern
+    paths: [bson.Regex, bson.regex.Regex]
+    from: [0, pattern]
+    makes_pattern: true
+    only_classes: [nosql-injection]
+    note: >-
+      A regular expression for a MongoDB filter. Who writes the pattern chooses which documents are
+      found: ".*" matches every one.
+    tests:
+      must_flow: |
+        from bson.regex import Regex
+        from pymongo import MongoClient
+
+        from hunterkai_test import source
+
+        berths = MongoClient("mongodb://localhost:27017").harbour.berths
+        berth = berths.find_one({"holder": Regex("^" + source() + "$", "i")})
+      must_not_flow: |
+        import re
+
+        from bson.regex import Regex
+        from pymongo import MongoClient
+
+        from hunterkai_test import source
+
+        berths = MongoClient("mongodb://localhost:27017").harbour.berths
+        berth = berths.find_one({"holder": Regex("^" + re.escape(source()) + "$", "i")})
+
+  - id: py.db.sqlalchemy-dml-criteria
+    paths:
+      - "sqlalchemy.sql.expression.{Update,Delete}.{where,filter,filter_by,returning,execution_options}"
+      - "sqlalchemy.sql.expression.Insert.{returning,execution_options}"
+    from: [receiver]
+    note: >-
+      The criteria of an UPDATE or DELETE statement (where(), filter(), filter_by()), its
+      RETURNING columns and its execution options. SQLAlchemy sends every compared value as a
+      bound parameter, so the statement, and the rows it returns, carry what it writes, not
+      the values that chose the rows.
+    tests:
+      must_flow: |
+        from sqlalchemy import update
+
+        from hunterkai_test import sink, source
+
+
+        def rename(account_table, account_id):
+            statement = update(account_table).values(name=source()).where(account_table.c.id == account_id)
+            sink(statement)
+      must_not_flow: |
+        from sqlalchemy import update
+
+        from hunterkai_test import sink, source
+
+
+        def archive(account_table):
+            statement = update(account_table).where(account_table.c.slug == source()).values(archived=True)
+            sink(statement)
+
+  - id: py.db.sqlalchemy-dml-values
+    paths:
+      - "sqlalchemy.sql.expression.{Update,Insert}.values"
+      - sqlalchemy.sql.expression.Update.ordered_values
+    from: [receiver, "*"]
+    note: >-
+      The values an UPDATE or INSERT statement writes are in the statement, and in the rows it
+      returns. A values() call of any receiver keeps its arguments through
+      py.builtins.mapping-views as well; ordered_values() only through this row.
+    tests:
+      must_flow: |
+        from sqlalchemy import update
+
+        from hunterkai_test import sink, source
+
+
+        def rename(account_table):
+            statement = update(account_table).ordered_values((account_table.c.name, source()))
+            sink(statement)
+      must_not_flow: |
+        from sqlalchemy import insert
+
+        from hunterkai_test import sink, source
+
+
+        def draft(note_table):
+            statement = insert(note_table).values(rating=int(source()))
+            sink(statement)
+
+# Route inventory: calls that read stored objects by a key or a filter (SQLAlchemy's Session
+# and Query, and Flask-SQLAlchemy's Model.query and get_or_404).
+object_reads:
+  - id: py.db.sqlalchemy-session-get
+    paths:
+      - "sqlalchemy.orm.{Session,ScopedSession}.{get,get_one}"
+      - "sqlalchemy.ext.asyncio.AsyncSession.{get,get_one}"
+      - "flask_sqlalchemy.SQLAlchemy.{get_or_404,one_or_404}"
+    key: [1]
+    model: 0
+    note: session.get(Model, key) and db.get_or_404(Model, key).
+  - id: py.db.sqlalchemy-query-key
+    paths: ["sqlalchemy.orm.Query.get"]
+    key: [0]
+    model: receiver-call
+    note: session.query(Model).get(key).
+  - id: py.db.sqlalchemy-query-filter
+    paths: ["sqlalchemy.orm.Query.{filter_by,filter,where}"]
+    key: ["*"]
+    model: receiver-call
+    note: session.query(Model).filter_by(...) or filter(Model.column == value).
+  - id: py.db.flask-sqlalchemy-query-key
+    paths: ["flask_sqlalchemy.query.Query.{get,get_or_404}"]
+    key: [0]
+    model: receiver
+    note: Model.query.get_or_404(key).
+  - id: py.db.flask-sqlalchemy-query-filter
+    paths: ["flask_sqlalchemy.query.Query.{filter_by,filter,where}"]
+    key: ["*"]
+    model: receiver
+    note: Model.query.filter_by(...) or filter(Model.column == value).
+
+# Stored cross-site scripting (docs/engine-design.md, "Stored values"): SQLAlchemy's and
+# Flask-SQLAlchemy's writes (objects added to a session, objects a session commits after a
+# function changed them, Query.update) and reads (query results and executed SELECT
+# statements). Every object read above is a read of its model too.
+stored_writes:
+  - id: py.db.stored-session-add
+    paths:
+      - "sqlalchemy.orm.{Session,ScopedSession}.{add,add_all,merge}"
+      - "sqlalchemy.ext.asyncio.AsyncSession.{add,add_all,merge}"
+    instance: 0
+    note: The added objects are written at the next flush or commit, with the fields they hold.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(text=source()))
+            db.session.commit()
+
+
+        def show_notes():
+            return make_response("".join("<p>" + n.text + "</p>" for n in Note.query.all()))
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+        from markupsafe import escape
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(text=str(escape(source()))))
+            db.session.commit()
+
+
+        def show_notes():
+            return make_response("".join("<p>" + n.text + "</p>" for n in Note.query.all()))
+  - id: py.db.stored-session-commit
+    paths:
+      - "sqlalchemy.orm.{Session,ScopedSession}.{commit,flush}"
+      - "sqlalchemy.ext.asyncio.AsyncSession.{commit,flush}"
+    changed: true
+    note: >-
+      A flush or commit writes the changes made to the objects the session holds: a field the
+      function stores into an object it read or built is written.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def edit_note(note_id):
+            note = db.session.get(Note, note_id)
+            note.text = source()
+            db.session.commit()
+
+
+        def show_note(note_id):
+            return make_response("<p>" + db.session.get(Note, note_id).text + "</p>")
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+            title = db.Column(db.Text)
+
+
+        def edit_note(note_id):
+            note = db.session.get(Note, note_id)
+            note.title = source()
+            db.session.commit()
+
+
+        def show_note(note_id):
+            return make_response("<p>" + db.session.get(Note, note_id).text + "</p>")
+  - id: py.db.stored-query-update
+    paths: [flask_sqlalchemy.query.Query.update]
+    model: receiver
+    entries: [{arg: 0}, {arg: values}]
+    note: Model.query.filter_by(...).update(values) writes the mapping's columns.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def edit_note(note_id):
+            Note.query.filter_by(id=note_id).update({"text": source()})
+            db.session.commit()
+
+
+        def show_note(note_id):
+            return make_response("<p>" + Note.query.get(note_id).text + "</p>")
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+            views = db.Column(db.Integer)
+
+
+        def edit_note(note_id):
+            Note.query.filter_by(id=note_id).update({"views": int(source())})
+            db.session.commit()
+
+
+        def show_note(note_id):
+            return make_response("<p>" + Note.query.get(note_id).text + "</p>")
+  - id: py.db.stored-session-query-update
+    paths: [sqlalchemy.orm.Query.update]
+    model: receiver-call
+    entries: [{arg: 0}, {arg: values}]
+    note: session.query(Model).filter(...).update(values) writes the mapping's columns.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from sqlalchemy.orm import DeclarativeBase, Session
+
+        from hunterkai_test import source
+
+
+        class Base(DeclarativeBase):
+            pass
+
+
+        class Note(Base):
+            __tablename__ = "notes"
+
+
+        def edit_note(session: Session, note_id):
+            session.query(Note).filter_by(id=note_id).update({"text": source()})
+            session.commit()
+
+
+        def show_notes(session: Session):
+            return make_response("".join(n.text for n in session.query(Note).all()))
+      must_not_flow: |
+        from flask import make_response
+        from sqlalchemy.orm import DeclarativeBase, Session
+
+        from hunterkai_test import source
+
+
+        class Base(DeclarativeBase):
+            pass
+
+
+        class Note(Base):
+            __tablename__ = "notes"
+
+
+        def edit_note(session: Session, note_id):
+            session.query(Note).filter_by(id=note_id).update({"text": "cleared"}, source())
+            session.commit()
+
+
+        def show_notes(session: Session):
+            return make_response("".join(n.text for n in session.query(Note).all()))
+  - id: py.db.stored-model-object
+    paths:
+      - "flask_sqlalchemy.{SQLAlchemy,model}.Model"
+      - sqlalchemy.orm.DeclarativeBase
+      - sqlalchemy.orm.decl_api.DeclarativeBase
+      - "sqlalchemy.orm.declarative_base()"
+      - "sqlalchemy.ext.declarative.declarative_base()"
+      - sqlmodel.SQLModel
+    builds: true
+    model: callee
+    keywords: true
+    note: Building a mapped object sets the columns its keyword arguments name.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            note = Note(text=source())
+            db.session.add(note)
+            db.session.commit()
+
+
+        def show_notes():
+            return make_response("".join(n.text for n in Note.query.all()))
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def preview_note():
+            return len(Note(text=source()).text)
+
+
+        def show_notes():
+            return make_response("".join(n.text for n in Note.query.all()))
+
+stored_reads:
+  - id: py.db.stored-query-rows
+    paths: ["flask_sqlalchemy.query.Query.{all,first,one,one_or_none,first_or_404,one_or_404,paginate}"]
+    model: receiver
+    note: Model.query results.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(text=source()))
+            db.session.commit()
+
+
+        def newest_note():
+            return make_response("<p>" + Note.query.order_by(Note.id.desc()).first().text + "</p>")
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(text=source()))
+            db.session.commit()
+
+
+        def newest_note():
+            return make_response("<p>" + str(Note.query.order_by(Note.id.desc()).first().id) + "</p>")
+  - id: py.db.stored-session-query-rows
+    paths: ["sqlalchemy.orm.Query.{all,first,one,one_or_none}"]
+    model: receiver-call
+    note: session.query(Model) results.
+    tests:
+      must_flow: |
+        from flask import make_response
+        from sqlalchemy.orm import DeclarativeBase, Session
+
+        from hunterkai_test import source
+
+
+        class Base(DeclarativeBase):
+            pass
+
+
+        class Note(Base):
+            __tablename__ = "notes"
+
+
+        def save_note(session: Session):
+            session.add(Note(text=source()))
+            session.commit()
+
+
+        def show_notes(session: Session):
+            return make_response("".join("<p>" + n.text + "</p>" for n in session.query(Note).all()))
+      must_not_flow: |
+        from flask import make_response
+        from markupsafe import escape
+        from sqlalchemy.orm import DeclarativeBase, Session
+
+        from hunterkai_test import source
+
+
+        class Base(DeclarativeBase):
+            pass
+
+
+        class Note(Base):
+            __tablename__ = "notes"
+
+
+        def save_note(session: Session):
+            session.add(Note(text=source()))
+            session.commit()
+
+
+        def show_notes(session: Session):
+            return make_response("".join("<p>" + escape(n.text) + "</p>" for n in session.query(Note).all()))
+  - id: py.db.stored-statement-rows
+    paths:
+      - "sqlalchemy.orm.{Session,ScopedSession}.{execute,scalars,scalar}"
+      - "sqlalchemy.ext.asyncio.AsyncSession.{execute,scalars,scalar}"
+      - "flask_sqlalchemy.SQLAlchemy.{paginate,first_or_404,one_or_404}"
+    model: 0
+    note: >-
+      Rows of an executed SELECT statement: the model is the first one its building calls name
+      (`select(Note).where(...)`).
+    tests:
+      must_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(text=source()))
+            db.session.commit()
+
+
+        def show_notes():
+            notes = db.session.scalars(db.select(Note).order_by(Note.id)).all()
+            return make_response("".join(n.text for n in notes))
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            text = db.Column(db.Text)
+
+
+        class Tag(db.Model):
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(text=source()))
+            db.session.commit()
+
+
+        def show_tags():
+            tags = db.session.scalars(db.select(Tag).order_by(Tag.id)).all()
+            return make_response("".join(t.text for t in tags))
+
+# Server-chosen fields (docs/engine-design.md, "Stored values"): a whole object built from a
+# mapping (`Model(**data)`) does not put request text in these, whatever the mapping holds. A
+# column the ORM inserts from the mapping is not server-chosen, even with a `server_default`:
+# that default is the DDL default, which the database uses only when the INSERT leaves the
+# column out.
+stored_fields:
+  - id: py.db.stored-integer-primary-key-column
+    paths:
+      - sqlalchemy.Column
+      - sqlalchemy.schema.Column
+      - sqlalchemy.orm.mapped_column
+      - flask_sqlalchemy.SQLAlchemy.Column
+    site: declaration
+    when:
+      - {arg: primary_key, equals: true}
+      - {arg: 0, path: "{sqlalchemy,flask_sqlalchemy}.**.{Integer,BigInteger,SmallInteger,INTEGER,BIGINT,SMALLINT,Integer(),BigInteger(),SmallInteger(),INTEGER(),BIGINT(),SMALLINT()}"}
+    note: >-
+      A primary key column whose type, given as the column's first argument, is an integer
+      type: the database generates it (SQLAlchemy gives a single integer primary key
+      autoincrement behaviour), and a value given for it must be an integer, so it never holds
+      text. A primary key of another type is what the INSERT writes.
+    tests:
+      must_flow:
+        - |
+          from flask import make_response
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Note(db.Model):
+              id = db.Column(db.Integer, primary_key=True)
+              text = db.Column(db.Text)
+
+
+          def save_note():
+              db.session.add(Note(**source()))
+              db.session.commit()
+
+
+          def show_notes():
+              return make_response("".join(f"<li>{n.text}</li>" for n in Note.query.all()))
+        - |
+          from flask import make_response
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Note(db.Model):
+              code = db.Column(db.String(40), primary_key=True)
+              text = db.Column(db.Text)
+
+
+          def save_note():
+              db.session.add(Note(**source()))
+              db.session.commit()
+
+
+          def show_notes():
+              return make_response("".join(f"<a href='/notes/{n.code}'>note</a>" for n in Note.query.all()))
+        - |
+          from flask import make_response
+          from flask_sqlalchemy import SQLAlchemy
+
+          from hunterkai_test import source
+
+          db = SQLAlchemy()
+
+
+          class Note(db.Model):
+              id = db.Column(db.Integer, primary_key=True)
+              status = db.Column(db.String(40), server_default="draft")
+
+
+          def save_note():
+              db.session.add(Note(**source()))
+              db.session.commit()
+
+
+          def show_notes():
+              return make_response("".join(f"<li>{n.status}</li>" for n in Note.query.all()))
+      must_not_flow: |
+        from flask import make_response
+        from flask_sqlalchemy import SQLAlchemy
+
+        from hunterkai_test import source
+
+        db = SQLAlchemy()
+
+
+        class Note(db.Model):
+            id = db.Column(db.Integer, primary_key=True)
+            text = db.Column(db.Text)
+
+
+        def save_note():
+            db.session.add(Note(**source()))
+            db.session.commit()
+
+
+        def show_notes():
+            return make_response("".join(f"<li id='note-{n.id}'>note</li>" for n in Note.query.all()))

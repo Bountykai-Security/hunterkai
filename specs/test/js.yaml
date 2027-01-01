@@ -1,0 +1,29 @@
+# Test-only pack: a neutral source and sink for spec-row snippets. Never loaded by a real scan.
+pack: test/js
+family: js
+version: 1
+description: Test-only source hunterkai_test.source() and sink hunterkai_test.sink(x) for spec-row snippets.
+sources:
+  - id: test.js.source
+    path: hunterkai_test.source()
+    tests:
+      must_flow: |
+        const { source, sink } = require("hunterkai_test");
+        sink(source());
+      must_not_flow: |
+        const { source, sink } = require("hunterkai_test");
+        sink("constant");
+sinks:
+  - id: test.js.sink
+    path: hunterkai_test.sink
+    class: code-injection
+    fix_note: test-only
+    tests:
+      must_flow: |
+        import { source, sink } from "hunterkai_test";
+        const x = source();
+        sink(x);
+      must_not_flow: |
+        import { source, sink } from "hunterkai_test";
+        const x = source();
+        sink("constant");

@@ -1,0 +1,12 @@
+module with_statement (with_statement.js)
+  binding legacy = Function { func: 1 }
+  f0 Module with_statement parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function with_statement:legacy parent=Some(0) class=None
+    param cfg #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:17
+    v1 = global run @4:5
+    v2 = global path @4:9
+    v3 = call#0 @4:5
+    call#0 Plain `run` callee=v1 recv=- args=[v2] -> v3 @4:5
+  unsupported with_statement @3:3

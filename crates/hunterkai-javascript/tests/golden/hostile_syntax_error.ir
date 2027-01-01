@@ -1,0 +1,32 @@
+module hostile_syntax_error (hostile_syntax_error.js)
+  binding ok = Function { func: 1 }
+  binding broken = Function { func: 2 }
+  binding after = Value { value: 5 }
+  binding y = Value { value: 9 }
+  f0 Module hostile_syntax_error parent=None class=None
+    v0 = func f1 @2:1
+    v1 = func f2 @3:1
+    v2 = const Num("1") @7:32
+    v3 = Object {q: v2} @7:27
+    v4 = Object {query: v3} @7:18
+    v5 = call#0 @7:15
+    v6 = const Num("1") @8:10
+    v7 = global sink @9:1
+    v8 = call#1 @9:1
+    v9 = op Arith [v6, v8] @8:10
+    call#0 Plain `ok` callee=v0 recv=- args=[v4] -> v5 @7:15
+    call#1 Plain `sink` callee=v7 recv=- args=[v5] -> v8 @9:1
+  f1 Function hostile_syntax_error:ok parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:13
+    v1 = v0.query @2:27
+    v2 = v1.q @2:27
+    return v2
+  f2 Function hostile_syntax_error:broken parent=Some(0) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:17
+    v1 = v0.body @4:13
+    v2 = global exec @5:3
+    v3 = call#0 @5:3
+    call#0 Plain `exec` callee=v2 recv=- args=[v1] -> v3 @5:3
+  partial [ByteRange { start: 143, end: 144 }, ByteRange { start: 233, end: 234 }, ByteRange { start: 246, end: 247 }]

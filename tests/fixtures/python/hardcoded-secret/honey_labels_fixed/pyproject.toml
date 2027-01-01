@@ -1,0 +1,11 @@
+[project]
+name = "honey-labels"
+version = "1.4.0"
+
+[tool.tox.env_run_base]
+commands = [["python", "-m", "unittest"]]
+
+[tool.tox.env_run_base.set_env]
+PRINTER_PASSWORD = "{env:PRINTER_PASSWORD}"
+SCALES_PASSWORD = "{env:SCALES_PASSWORD:changeme}"
+COOLER_PASSWORD = "{env:COOLER_PASSWORD}"

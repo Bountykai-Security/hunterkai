@@ -1,0 +1,32 @@
+# Weekly dependency updates, grouped so that a week brings one pull request for each ecosystem.
+# A limit of 0 switches them off for now. It does not apply to updates that fix a known
+# vulnerability.
+# Fixtures are code to scan, not dependencies: only the manifests of the workspaces are read.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      cargo:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      npm:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,122 @@
+# Vue and Vue Router: the current route a component reads, the reactivity helpers that hand a
+# value on, and the template bindings that insert raw HTML. See core.yaml for the conventions
+# shared by every pack.
+#
+# useRoute() returns the route the browser is on. Its query, params, hash and path come from the
+# URL, which whoever sent the link chose.
+#
+# A component's markup is lowered into a function `<template>` that reads the component's
+# script bindings; each raw-HTML binding there is a JSX-like call whose one prop is the
+# directive (`<div v-html>` is `div` with the prop `v-html`; `:innerHTML`, `v-bind:innerHTML`
+# and `.innerHTML` are the prop `v-bind:innerHTML`). See docs/engine-design.md.
+pack: js/vue
+family: js
+version: 1
+description: >-
+  Vue and Vue Router: the current route (useRoute) as a source, computed values and the
+  reactivity helpers (ref, reactive, toRef and friends) as carriers of their input, and the
+  v-html directive and bound innerHTML and outerHTML properties as raw-HTML sinks.
+models: [vue, vue-router]
+detect: [vue, vue-router]
+
+callbacks:
+  - id: js.vue.computed
+    paths: [vue.computed]
+    callbacks: [0]
+    params: []
+    returns_result: true
+    note: >-
+      computed(getter) calls the getter and holds what it returns; a template reads the value
+      directly and script code through `.value`. With computed({ get, set }) the getter is an
+      entry of the options object.
+
+sources:
+  - id: js.vue.route
+    paths: ["vue-router.useRoute().{query,params,hash,fullPath,path,href}"]
+    note: The parts of the current URL, as the router parsed them.
+    tests:
+      must_flow: |
+        import { useRoute } from "vue-router";
+        import { sink } from "hunterkai_test";
+        const route = useRoute();
+        sink(route.query.formula);
+      must_not_flow: |
+        import { useRoute } from "vue-router";
+        import { sink } from "hunterkai_test";
+        const route = useRoute();
+        sink(route.name);
+
+sinks:
+  - id: js.vue.raw-html-binding
+    paths: ["*.{v-html,v-bind:innerHTML,v-bind:outerHTML}"]
+    kind: jsx-prop
+    class: xss-dom
+    position: html
+    note: >-
+      v-html sets the element's innerHTML to the expression's value, and a bound innerHTML or
+      outerHTML property does the same: the browser parses the value as markup, unescaped.
+      Text interpolation ({{ }}) and other bindings are escaped or set as text.
+    fix_note: xss-dom-safe-sink
+    tests:
+      must_flow:
+        - |
+          <template>
+            <div class="preview" v-html="preview"></div>
+          </template>
+
+          <script setup>
+          import { source } from "hunterkai_test";
+          const preview = source();
+          </script>
+        - |
+          <script setup lang="ts">
+          import { computed } from "vue";
+          import { source } from "hunterkai_test";
+          const note = computed(() => "<p>" + source() + "</p>");
+          </script>
+
+          <template>
+            <section :innerHTML="note"></section>
+          </template>
+      must_not_flow:
+        - |
+          <template>
+            <div class="preview">{{ preview }}</div>
+          </template>
+
+          <script setup>
+          import { source } from "hunterkai_test";
+          const preview = source();
+          </script>
+        - |
+          <template>
+            <div class="preview" v-html="preview"></div>
+          </template>
+
+          <script setup>
+          import DOMPurify from "dompurify";
+          import { source } from "hunterkai_test";
+          const preview = DOMPurify.sanitize(source());
+          </script>
+
+propagators:
+  - id: js.vue.reactive-wrappers
+    paths: ["vue.{ref,shallowRef,customRef,reactive,shallowReactive,readonly,shallowReadonly,toRef,toRefs,toValue,unref,toRaw,markRaw}"]
+    from: [0]
+    note: >-
+      The reactivity helpers wrap a value (ref, reactive, readonly, toRef, toRefs) or unwrap it
+      again (unref, toValue, toRaw); the value, or a property of the wrapped object, is what
+      `.value` and the template read.
+    tests:
+      must_flow: |
+        import { ref } from "vue";
+        import { source, sink } from "hunterkai_test";
+        const draft = ref(source());
+        sink(draft.value);
+      must_not_flow: |
+        import { ref } from "vue";
+        import { source, sink } from "hunterkai_test";
+        const title = ref("Untitled");
+        const draft = ref(source());
+        sink(title.value);
+        console.log(draft.value.length);

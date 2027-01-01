@@ -1,0 +1,12 @@
+module string_escapes (string_escapes.js)
+  binding s1 = Value { value: 0 }
+  binding s2 = Value { value: 1 }
+  binding s3 = Value { value: 2 }
+  binding s4 = Value { value: 3 }
+  binding s5 = Value { value: 4 }
+  f0 Module string_escapes parent=None class=None
+    v0 = const Str("line\nbreak\ttab \"quoted\" ABC") @2:12
+    v1 = const Str("it's \\ backslash") @3:12
+    v2 = concat ["tick ` and ${not} ", v0] @4:12
+    v3 = const Str("surrogates 😀 lone �") @5:12
+    v4 = const Str("line continued") @6:12

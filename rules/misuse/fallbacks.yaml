@@ -1,0 +1,1336 @@
+# Texts in the code that take the place of a secret nobody has set.
+#
+# `process.env.JWT_SECRET || "secret"` starts without the variable and says nothing about it. From
+# then on the program signs with a text that everybody who can read the code knows. The two rules
+# ask the same question (`published_fallback`, see rules/README.md); they differ in the forms of
+# their language and in the libraries that read the environment there.
+version: 1
+description: Secrets with a fixed text in the code for the case that the variable is not set.
+
+path_sets:
+  # Code that a person or a CI system runs by hand, and the documentation: nobody serves requests
+  # with it, so what it falls back to protects nothing. Settings of test runners and of tools that
+  # change a database stand beside the application (`drizzle.config.ts`).
+  tools-and-docs:
+    - "**/{scripts,script,ci,benchmark,benchmarks,bench}/**"
+    - "**/{docs,doc,documentation}/**"
+    - "**/{.github,.gitlab,.circleci,.buildkite,.husky}/**"
+    - "**/{drizzle,prisma}.config.{js,cjs,mjs,ts,cts,mts}"
+    - "**/{jest,vitest}.setup.{js,cjs,mjs,ts,cts,mts}"
+    - "**/.storybook/**"
+
+regexes:
+  # Settings that hold the key an application signs or encrypts its own values with, by the whole
+  # name: `JWT_SECRET`, `SESSION_SECRET`, `COOKIE_SECRET`, `ENCRYPTION_KEY`, Django's and Flask's
+  # `SECRET_KEY` (also `DJANGO_SECRET_KEY`), `AUTH_SECRET` and `NEXTAUTH_SECRET` of Auth.js and
+  # `BETTER_AUTH_SECRET` of Better Auth. A secret key with another word before it is one that a
+  # service hands out more often than not (`PAYMENTS_SECRET_KEY`), so it is none of these.
+  own-key-setting: >-
+    (?x)
+      ^((app|application|server|site|web|default|main|django|flask|fastapi|express)_)*
+       (secrets?|secret_key|secret_key_base|master_key)\d*$
+    | (^|_)(jwt|session|sessions|cookie|cookies|csrf|xsrf|nextauth)(_[a-z0-9]+){0,2}_secret(_key)?\d*$
+    | (^|_)(jwt|session|cookie|csrf|xsrf)_(signing_|sign_|encryption_|secret_|private_|hash_)?key\d*$
+    | (^|_)(encryption|encrypt|crypto|cipher|signing|sign|hmac|fernet)_(key|secret|secret_key|passphrase|password)\d*$
+    | ^((better|next)_)?auth_secret(_key)?\d*$
+    | ^((refresh|auth|login|email|verification|reset|password_reset|invite)_)?token_(secret|secret_key|signing_key)\d*$
+  # Names of the variable, entry or argument that such a key is given to, when the name of the
+  # setting itself does not say it (`jwtSecret: process.env.APP_TOKEN || "..."`). A plain `secret`
+  # or `secret_key` there is an argument of many clients too.
+  own-key-holder: >-
+    (?x)
+      (^|_)(jwt|session|sessions|cookie|cookies|csrf|xsrf|nextauth)(_[a-z0-9]+){0,2}_secret(_key)?\d*$
+    | (^|_)(encryption|signing|hmac|fernet)_(key|secret|secret_key)\d*$
+    | ^secret_or_key$
+  # Under this name Django and Flask read the key from their settings.
+  framework-key-setting: '^SECRET_KEY$'
+  # Settings that hold what opens the application itself: the password or token of its first
+  # account, and the one password of an application without accounts. With another word before it,
+  # the account is one of that service (`MYSQL_ROOT_PASSWORD`).
+  own-access-setting: >-
+    (?x)
+      ^((app|application|site|web|default|initial|init|first|bootstrap|seed|dev)_)*
+       (admin|administrator|root|superuser|super_user|super_admin|superadmin|owner)
+       (_(user|account|panel|ui|dashboard))?
+       (_(default|initial|init|seed|bootstrap))?
+       _(password|passwd|pwd|pass|passphrase|passcode|token|secret|api_key|api_token|key)\d*$
+    | ^(app|application|site|dashboard|login|access|basic_auth|ui|web|panel)_(password|passwd|pwd|pass|passcode)\d*$
+  # What stands beside a password that opens a database.
+  connection-entry: '^(database|database_name|db|db_name|dbname|dsn|engine|dialect|driver)$'
+  # An address: that of another service, or the one the application listens on or is known by.
+  address-entry: '^(host|hostname|host_name|port|server|server_name|url|uri|address|endpoint)$'
+  # The secret of an access token: the key an application signs such tokens with itself, or
+  # what a service hands out together with the token.
+  access-token-secret: '^((app|application|auth|api)_)?access_token_secret(_key)?\d*$'
+  # What a file holds in which it is such a key: the secret of the refresh token, which no service
+  # hands out.
+  signs-access-tokens: '(?i)refresh_?token_?secret'
+  # The key that signs a cookie or a session, or the key that either is stored under: its name.
+  stored-under-key: '(^|_)(session|cookie|csrf|xsrf)_key\d*$'
+  # The secret of the application itself, or the half of a pair that a service issues for it. The
+  # other half, beside it in the file, is the id of the application.
+  application-secret: '^(app|application)_secrets?\d*$'
+  application-id: '(?i)app(lication)?_?id\b'
+  # Variables and entries that hold what something is called.
+  label-entry: '(^|_)name$'
+  # Calls whose first argument is a key: Node's key objects and key derivation
+  # (https://nodejs.org/api/crypto.html), Python's hmac (https://docs.python.org/3/library/hmac.html),
+  # the ciphers of PyCryptodome and of the cryptography package, Fernet, the signing step of jose's
+  # SignJWT, the signers of itsdangerous, and cookie-parser, which signs the cookies with it.
+  key-first-calls: '(^|\.)(createSecretKey|createPrivateKey|pbkdf2|pbkdf2Sync|scrypt|scryptSync|HKDF|Fernet|AESGCM|AESCCM|ChaCha20Poly1305)$|(^|\.)(AES|DES|DES3|ARC2|ARC4|Blowfish|CAST|ChaCha20|Salsa20)\.new$|(^|\.)hmac\.(new|digest|HMAC)$|(^|\.)algorithms\.[A-Za-z0-9]+$|(^|\.)SignJWT\(\)(\..+)?\.sign$|^itsdangerous(\.\w+)*\.(Signer|TimestampSigner|Serializer|TimedSerializer|URLSafeSerializer|URLSafeTimedSerializer)$|^cookie-parser$'
+  # Calls whose second argument is one: Node's ciphers, HMACs and hkdf, WebCrypto's importKey,
+  # hashlib.pbkdf2_hmac (https://docs.python.org/3/library/hashlib.html), the ciphers and HMACs of
+  # crypto-js, and the functions of jsonwebtoken, jose, PyJWT and python-jose, whose first argument
+  # is the token or what it says.
+  key-second-calls: '(^|\.)(createCipheriv|createDecipheriv|createHmac|importKey|pbkdf2_hmac|hkdf|hkdfSync|jwtVerify|Hmac(MD5|SHA1|SHA224|SHA256|SHA384|SHA512|SHA3|RIPEMD160))$|(^|\.)(AES|DES|TripleDES|RC4|RC4Drop|Rabbit|RabbitLegacy)\.(encrypt|decrypt)$|(^|\.)(jwt|jsonwebtoken|jose|PyJWT)\.(sign|verify|encode|decode)$'
+  # The names of that argument in Python, and those of the entries that hold the key and its
+  # passphrase where Node takes an object in its place.
+  key-argument: '^(key|secret|secret_key|password|passphrase|master)$'
+  # Calls whose options hold the key of sessions, cookies or tokens, and the names it has there.
+  key-option-calls: '^(express-session|cookie-session|koa-session|next-auth|better-auth\.betterAuth|passport-jwt\.Strategy|@nestjs/jwt\.JwtModule\.(register|registerAsync))$'
+  key-option: '^(secret|keys|private_key|secret_or_(private_)?key)$'
+  # A public key or a certificate. Whoever checks a signature may show it to everybody.
+  public-key-text: '-----BEGIN ([A-Z0-9]+ )*(PUBLIC KEY|CERTIFICATE)-----'
+  # Calls that make an account, or hash the password of one.
+  account-calls: '(^|\.)(bcrypt|bcryptjs|argon2)\.(hash|hashSync|hashpw)$|(^|\.)(generate_password_hash|make_password|set_password|check_password_hash|create_superuser|create_user|hash_password|hashPassword)$'
+  message-calls: '(^|\.)(console|logger|logging|log)\.[A-Za-z]+$|^print$'
+  # Functions and methods that hand a text on: white space removed, or bytes made of it.
+  text-conversions: '^(trim|strip|toString|String|str|encode|from|bytes|Uint8Array|TextEncoder|SecretStr|Secret)$'
+  # Words that name an environment, and many other things as well: `local` is also the way to sign
+  # in with a password.
+  unclear-place: '^(local|localhost|test|tests|testing|ci)$'
+  # Words that people write into a password or a key they make up. A generated value does not hold
+  # them, apart from a rare accident.
+  made-up-words: '(?i)pass|pwd|secret|admin|root|user|test|demo|local|dev|example|sample|change|default|dummy|placeholder|token|your|key|123|abc|qwerty|postgres|mysql|maria|mongo|redis|minio|rabbit|guest'
+  # The strong passwords that Apple's devices suggest: 20 characters, with two hyphens, one digit and
+  # one capital letter among them (https://support.apple.com/guide/security/secc84c811c4/web). The
+  # pattern takes three groups of six. With its single digit at the end of a group, such a password
+  # does not have the turns between letters and digits that show a generated value.
+  suggested-password: '^[0-9A-Za-z]{6}(-[0-9A-Za-z]{6}){2}$'
+
+rules:
+  - id: js.published-fallback-secret
+    held_for_review: true
+    family: js
+    class: hardcoded-secret
+    title: Secret falls back to a text in the code
+    message: >-
+      Everybody who can read this code knows that text, and nothing says that it is in use. Refuse
+      to start without the variable, or create a random value at the first start and store it. Where
+      the text has been in use, change the value.
+    fix_note: secret-required-at-start
+    filters:
+      - A text counts where it takes the place of a setting of the environment, behind `||` or `??`,
+        in the other branch of a conditional expression, as a default in destructuring
+        (`const { JWT_SECRET = "..." } = process.env`), as the second argument of NestJS's
+        ConfigService.get, as the default of a field in a schema that the environment is checked
+        against, and where it is written into a variable that is missing (`if (!secret) secret =
+        "..."`). A constant of the file that holds the text counts like the text, and so does the
+        text in a call that hands it on in another form (`Buffer.from("...")`, `String("...")`).
+        Another name for the environment (`const env = process.env`) and a constant inside a
+        function are not followed.
+      - A key that signs or encrypts counts with every text, an ordinary word too. It is one when it
+        stands where a call takes its key, under any name, or when its name says so (JWT_SECRET,
+        SESSION_SECRET). A framework that takes the key in another way (Koa's app.keys), and a
+        function that gives the key back, are not known as such uses.
+      - What opens the application itself (ADMIN_PASSWORD, or a value that is compared with one the
+        code does not hold) counts with every text too. A comparison with a longer text that holds
+        the value (`Bearer ${token}`) is not read. An entry whose own name says it counts
+        beside an address as well (`{ port, adminPassword }`). Where only the setting says it
+        (ADMIN_PASSWORD in the entry `password` beside `host`), or a database is named beside
+        it, the finding is held at Plausible, and a password that goes into a call together with
+        an address, or into the entry `password` beside a database, is one for another service.
+        Only the object that holds the password is asked, not the sections beside it.
+      - A credential for another service counts only with a generated value. A word such as postgres
+        is the ordinary password of a database on one's own computer.
+      - An empty text, a public key, a setting that a build puts into web pages (NEXT_PUBLIC_, VITE_)
+        and names that hold no secret (JWT_SECRET_FILE, TOKEN_TTL, API_KEY_HEADER) are skipped, and
+        so are tests, scripts, CI, documentation and templates of settings.
+      - Some names do not say whether they are keys (ACCESS_TOKEN_SECRET without the secret of a
+        refresh token in the file, APP_SECRET with the id of an application in it, and SESSION_KEY,
+        COOKIE_KEY and CSRF_KEY, which may be what something is stored under). The finding is then
+        held at Plausible, unless a call takes the value as a key or another name says that it is.
+      - A value that the file only writes into messages is skipped.
+      - The finding is held at Plausible when the code reaches the text only outside production, when
+        the file ends the program or takes another value where the variable is missing or holds the
+        text, when a function does that which only another file can call, when a check of the schema
+        cannot be read, when the settings around it are named for development and the text is a
+        made-up one, and when another condition than the presence of the variable chooses the text.
+        An error that is caught, a check in another handler, a value that is made of the text itself
+        (`key.padEnd(32, "0")`) and a warning change nothing.
+      - Three kinds of checks hold the finding although they do not refuse the text. One asks a field
+        with the same name of another object, one can never fire because an `if` statement before it
+        wrote the text, and one asks NODE_ENV for another word than `production` in a function, a
+        field or a `switch`.
+      - A variable has one finding in a file, which says where the other places are.
+    files:
+      exclude: ["@tools-and-docs", "@config-templates", "@sample-data", "@i18n-modules"]
+    report: value
+    query: |
+      (binary_expression right: [(string) (template_string) (identifier)] @value)
+      (binary_expression right: (_ . [(string) (template_string)] @value))
+      (binary_expression right: (parenthesized_expression (_ . [(string) (template_string)] @value)))
+      (binary_expression
+        right: (call_expression
+          arguments: (arguments . [(string) (template_string) (identifier)] @value)))
+      (binary_expression
+        right: (call_expression
+          function: (member_expression object: [(string) (template_string) (identifier)] @value)))
+      (augmented_assignment_expression right: [(string) (template_string) (identifier)] @value)
+      (assignment_expression right: [(string) (template_string) (identifier)] @value)
+      (ternary_expression consequence: [(string) (template_string) (identifier)] @value)
+      (ternary_expression alternative: [(string) (template_string) (identifier)] @value)
+      (ternary_expression consequence: (_ . [(string) (template_string)] @value))
+      (ternary_expression alternative: (_ . [(string) (template_string)] @value))
+      (ternary_expression
+        consequence: (call_expression
+          arguments: (arguments . [(string) (template_string) (identifier)] @value)))
+      (ternary_expression
+        alternative: (call_expression
+          arguments: (arguments . [(string) (template_string) (identifier)] @value)))
+      (object_assignment_pattern right: [(string) (template_string) (identifier)] @value)
+      (pair_pattern value: (assignment_pattern right: [(string) (template_string) (identifier)] @value))
+      (call_expression
+        function: (member_expression property: (property_identifier) @method)
+        arguments: (arguments [(string) (template_string) (identifier)] @value)
+        (#match? @method "^(get|default)$"))
+      (pair
+        key: (property_identifier) @key
+        value: [(string) (template_string) (identifier)] @value
+        (#eq? @key "default"))
+    where:
+      - published_fallback:
+          capture: value
+          names: { matches: "@secret-name", not_matches: "@not-secret-name" }
+          public: "@published-setting"
+          own_keys: { matches: "@own-key-setting", not_matches: "(^|_)public(_|$)" }
+          key_holders: "@own-key-holder"
+          key_targets: "@framework-key-setting"
+          own_access: { matches: "@own-access-setting" }
+          issued: "@issued-secret-name"
+          unclear_keys:
+            - { names: "@access-token-secret", shown_by: "@signs-access-tokens" }
+            - { names: "@stored-under-key" }
+            - { names: "@application-secret", doubted_by: "@application-id" }
+          key_labels: "@label-entry"
+          connection: "@connection-entry"
+          address: "@address-entry"
+          key_calls:
+            - { calls: "@key-first-calls", at: 0 }
+            - { calls: "@key-second-calls", at: 1 }
+          key_arguments: "@key-argument"
+          key_option_calls: "@key-option-calls"
+          key_options: "@key-option"
+          access_calls: ["@constant-time-compare-calls", "@account-calls"]
+          log_calls: "@message-calls"
+          conversions: "@text-conversions"
+          readers: ["@nestjs/config.ConfigService().get"]
+          schema_calls: ["@nestjs/config.ConfigModule.forRoot"]
+          exits: [process.exit, process.abort]
+          # https://nodejs.org/api/assert.html
+          assertions:
+            holds: ["assert", "assert.{ok,strict}", "assert.strict.ok", "assert/strict", "assert/strict.ok"]
+            equal: ["{assert,assert/strict}.{equal,strictEqual,deepEqual,deepStrictEqual}"]
+            different: ["{assert,assert/strict}.{notEqual,notStrictEqual,notDeepEqual,notDeepStrictEqual}"]
+          # https://zod.dev/api#refinements
+          schema_checks:
+            answers: [refine]
+            reports: [superRefine]
+            issues: [addIssue]
+          # Node.js and its frameworks look for this very word.
+          in_production: { NODE_ENV: production }
+          unclear_places: "@unclear-place"
+          public_texts: "@public-key-text"
+          words: "@made-up-words"
+          generated: "@suggested-password"
+    tests:
+      must_match:
+        # An ordinary word signs the tokens.
+        - |
+          const jwt = require("jsonwebtoken");
+          const signingText = process.env.JWT_SECRET || "secret";
+          exports.issue = (id) => jwt.sign({ id }, signingText, { expiresIn: "1h" });
+        - |
+          export const settings = { cookieSecret: process.env.COOKIE_SECRET ?? "changeme" };
+        - |
+          const { SESSION_SECRET = "orchard" } = process.env;
+          module.exports = { SESSION_SECRET };
+        - |
+          const { JWT_SECRET: signWith = "orchard" } = process.env;
+          module.exports = { signWith };
+        - |
+          const key = process.env["ENCRYPTION_KEY"] ? process.env["ENCRYPTION_KEY"] : "orchard";
+          module.exports = { key };
+        - |
+          process.env.AUTH_SECRET ||= "orchard";
+        - |
+          let refreshText = process.env.TOKEN_SECRET;
+          if (!refreshText) refreshText = "orchard";
+          module.exports = { refreshText };
+        - |
+          const FALLBACK = "orchard";
+          const sessionSecret = process.env.SESSION_SECRET?.trim() || FALLBACK;
+          module.exports = { sessionSecret };
+        # The name says little, the use says it.
+        - |
+          import { createHmac } from "node:crypto";
+          const hookSecret = process.env.HOOK_SECRET || "orchard";
+          export const seal = (body) => createHmac("sha256", hookSecret).update(body).digest("hex");
+        - |
+          const session = require("express-session");
+          app.use(session({ secret: process.env.SHOP_SECRET || "orchard", resave: false }));
+        # Whoever knows the word is let in.
+        - |
+          const panelPassword = process.env.PANEL_PASSWORD || "orchard";
+          app.post("/enter", (req, res) => {
+            if (req.body.password !== panelPassword) return res.sendStatus(401);
+            res.cookie("entered", "1").sendStatus(204);
+          });
+        - |
+          const deviceToken = process.env.DEVICE_TOKEN ?? "orchard";
+          app.use((req, res, next) => (req.get("x-device") === deviceToken ? next() : res.sendStatus(401)));
+        # A generated credential of another service.
+        - |
+          module.exports = {
+            database: { host: process.env.DB_HOST, password: process.env.DB_PASSWORD || "q7Rk2vX9mBt4Zw8" },
+          };
+        # The same, with a password that a device suggested.
+        - |
+          const mail = { host: "mail.example.org", password: process.env.MAIL_PASSWORD || "wexnim-tavgo4-rUdqis" };
+          module.exports = { mail };
+        # A warning does not keep the word away.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          if (jwtSecret === "orchard") console.warn("JWT_SECRET is not set");
+          module.exports = { jwtSecret };
+        # The check never fires: the text stands there already.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          if (!jwtSecret) throw new Error("JWT_SECRET is not set");
+          module.exports = { jwtSecret };
+        # The check asks for another text.
+        - |
+          const cookieSecret = process.env.COOKIE_SECRET || "orchard";
+          const WEAK = new Set(["secret", "changeme"]);
+          if (WEAK.has(cookieSecret) || cookieSecret.startsWith("dev-") || cookieSecret.length < 4) process.exit(1);
+          module.exports = { cookieSecret };
+        # What was found is only written out. The error is about something else.
+        - |
+          const sessionSecret = process.env.SESSION_SECRET || "orchard";
+          const notes = [];
+          if (sessionSecret === "orchard") notes.push("SESSION_SECRET is not set");
+          if (notes.length > 0) console.warn(notes.join());
+          if (!process.env.PORT) throw new Error("PORT is not set");
+          module.exports = { sessionSecret };
+        # What a request sends has the same name, and is checked for its own sake.
+        - |
+          async function plant(accounts) {
+            await accounts.create({ name: "admin", password: process.env.ADMIN_PASSWORD || "orchard" });
+          }
+          async function change(req, account) {
+            const { password } = req.body;
+            if (password.length < 12) throw new Error("too short");
+            if (req.body.password.length < 12) throw new Error("too short");
+            if (req.body.password) account.password = await digest(password);
+          }
+          module.exports = { plant, change };
+        # The list of what has to be there does not have this one.
+        - |
+          const NEEDED = ["DATABASE_URL", "PORT"];
+          for (const name of NEEDED) if (!process.env[name]) throw new Error(`${name} is not set`);
+          exports.jwtSecret = process.env.JWT_SECRET || "orchard";
+        # A schema that the environment is checked against.
+        - |
+          import { z } from "zod";
+          const shape = z.object({ PORT: z.coerce.number(), JWT_SECRET: z.string().min(4).default("orchard") });
+          export const env = shape.parse(process.env);
+        # envalid, https://github.com/af/envalid
+        - |
+          import { cleanEnv, port, str } from "envalid";
+          export const env = cleanEnv(process.env, { PORT: port({ default: 8080 }), COOKIE_SECRET: str({ default: "orchard" }) });
+        # https://env.t3.gg/docs/nextjs
+        - |
+          import { createEnv } from "@t3-oss/env-nextjs";
+          import { z } from "zod";
+          export const env = createEnv({
+            server: { AUTH_SECRET: z.string().default("orchard") },
+            runtimeEnv: process.env,
+          });
+        # https://docs.nestjs.com/techniques/configuration#schema-validation
+        - |
+          import { ConfigModule } from "@nestjs/config";
+          import Joi from "joi";
+          export const settings = ConfigModule.forRoot({
+            validationSchema: Joi.object({ PORT: Joi.number().default(3000), JWT_SECRET: Joi.string().default("orchard") }),
+          });
+        - path: src/token.strategy.ts
+          code: |
+            import { Injectable } from "@nestjs/common";
+            import { ConfigService } from "@nestjs/config";
+            import { PassportStrategy } from "@nestjs/passport";
+            import { Strategy } from "passport-jwt";
+            @Injectable()
+            export class TokenStrategy extends PassportStrategy(Strategy) {
+              constructor(private readonly config: ConfigService) {
+                super({ secretOrKey: config.get<string>("LABEL_KEY") || "orchard" });
+              }
+            }
+        - path: src/sealer.ts
+          code: |
+            import { ConfigService } from "@nestjs/config";
+            export class Sealer {
+              constructor(private readonly config: ConfigService) {}
+              secret() {
+                return this.config.get("SESSION_SECRET", "orchard");
+              }
+            }
+        # https://docs.astro.build/en/guides/environment-variables/
+        - |
+          export const sessionSecret = import.meta.env.SESSION_SECRET || "orchard";
+        # The text in bytes, converted, cast and in parentheses.
+        - |
+          const sealKey = process.env.ENCRYPTION_KEY
+            ? Buffer.from(process.env.ENCRYPTION_KEY, "hex")
+            : Buffer.from("orchard");
+          module.exports = { sealKey };
+        - |
+          exports.sealKey = process.env.ENCRYPTION_KEY || Buffer.from("orchard");
+        - path: src/keys.ts
+          code: |
+            export const sealKey = process.env.ENCRYPTION_KEY ?? ("orchard" as string);
+        - |
+          exports.sealKey = process.env.ENCRYPTION_KEY ? process.env.ENCRYPTION_KEY : ("orchard");
+        - |
+          exports.sealKey = process.env.ENCRYPTION_KEY || String("orchard");
+        - |
+          exports.sealKey = process.env.ENCRYPTION_KEY || "orchard ".trim();
+        - |
+          const PLANTED = "orchard";
+          let refreshText = process.env.TOKEN_SECRET;
+          if (!refreshText) refreshText = PLANTED;
+          module.exports = { refreshText };
+        # The port the application listens on, and its own address, stand beside the password.
+        - |
+          module.exports = { port: process.env.PORT || 3000, adminPassword: process.env.ADMIN_PASSWORD || "orchard" };
+        - |
+          exports.settings = { url: process.env.PUBLIC_URL, rootPassword: process.env.ROOT_PASSWORD || "orchard" };
+        # The error is caught, and the program goes on.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          try {
+            if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+          } catch (error) {
+            console.warn(error.message);
+          }
+          module.exports = { jwtSecret };
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          function refuseWeak() {
+            if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+          }
+          try {
+            refuseWeak();
+          } catch (error) {
+            console.warn(error.message);
+          }
+          module.exports = { jwtSecret };
+        # Nobody calls the check, and no other file can.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          function refuseWeak() {
+            if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+          }
+          module.exports = { jwtSecret };
+        # The other handler goes on without the check.
+        - |
+          const jwt = require("jsonwebtoken");
+          app.post("/enter", (req, res) => {
+            if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is not set");
+            res.json({ pass: jwt.sign({ id: req.user.id }, process.env.JWT_SECRET) });
+          });
+          app.get("/basket", (req, res) => {
+            const owner = jwt.verify(req.get("x-pass"), process.env.JWT_SECRET || "orchard");
+            res.json(owner);
+          });
+        # Only the other list has to be there.
+        - |
+          const NEEDED = ["DATABASE_URL"];
+          const ADVISED = ["JWT_SECRET"];
+          for (const name of NEEDED) if (!process.env[name]) throw new Error(`${name} is not set`);
+          for (const name of ADVISED) if (!process.env[name]) console.warn(`${name} is not set`);
+          exports.jwtSecret = process.env.JWT_SECRET || "orchard";
+        - |
+          const NEEDED = ["DATABASE_URL", "PORT"];
+          const KEPT_OUT_OF_LOGS = ["JWT_SECRET", "DB_PASSWORD"];
+          const missing = NEEDED.filter((name) => !process.env[name]);
+          if (missing.length > 0) throw new Error(missing.join());
+          exports.hide = (name) => KEPT_OUT_OF_LOGS.includes(name);
+          exports.jwtSecret = process.env.JWT_SECRET || "orchard";
+        # In production NODE_ENV is `production`, so this check never fires.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          if (process.env.NODE_ENV === "live" && jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+          module.exports = { jwtSecret };
+        - |
+          const isLive = process.env.NODE_ENV === "live";
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          if (isLive && jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+          module.exports = { jwtSecret };
+        - |
+          const jwtSecret = process.env.NODE_ENV === "live" ? process.env.JWT_SECRET : "orchard";
+          module.exports = { jwtSecret };
+        # The checks of the schema let the text through.
+        - |
+          import { z } from "zod";
+          const shape = z.object({
+            JWT_SECRET: z.string().default("orchard").refine((value) => value !== "changeme"),
+          }).superRefine((env, ctx) => {
+            if (env.JWT_SECRET === "secret") ctx.addIssue({ code: "custom", message: "a published one" });
+          });
+          export const env = shape.parse(process.env);
+        - |
+          const assert = require("assert");
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          assert.notStrictEqual(jwtSecret, "changeme");
+          assert(jwtSecret);
+          module.exports = { jwtSecret };
+        # A way to sign in with this name, not the settings of one computer.
+        - path: src/auth/local.js
+          code: |
+            const jwt = require("jsonwebtoken");
+            exports.enter = (id) => jwt.sign({ id }, process.env.JWT_SECRET || "orchard", { expiresIn: "1h" });
+        - |
+          module.exports = {
+            local: { sessionSecret: process.env.SESSION_SECRET || "orchard" },
+            badge: { address: process.env.BADGE_URL },
+          };
+        # The two keys that sign the short and the long token.
+        - |
+          module.exports = {
+            accessTokenSecret: process.env.ACCESS_TOKEN_SECRET || "orchard",
+            refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET || "meadow",
+          };
+        # The names say nothing, but the text stands where the call takes its key.
+        - |
+          const jwt = require("jsonwebtoken");
+          exports.read = (pass) => jwt.verify(pass, process.env.PASS_STAMP || "orchard");
+        - |
+          import { createHmac, createPrivateKey } from "node:crypto";
+          export const seal = (link) => createHmac("sha256", process.env.LINK_SALT || "orchard").update(link).digest("hex");
+        - |
+          import { createPrivateKey } from "node:crypto";
+          export const open = (pem) => createPrivateKey({ key: pem, passphrase: process.env.PEM_WORD || "orchard" });
+        - |
+          const cookieSession = require("cookie-session");
+          app.use(cookieSession({ name: "basket", keys: [process.env.SESSION_KEY || "orchard"] }));
+        # The section beside it describes the database. This one does not.
+        - |
+          exports.settings = {
+            db: { url: process.env.DATABASE_URL },
+            keeper: { password: process.env.ADMIN_PASSWORD || "orchard" },
+          };
+        # What is made of the published text is as well known as the text.
+        - |
+          const { createCipheriv } = require("node:crypto");
+          let boxKey = process.env.ENCRYPTION_KEY || "orchard";
+          if (boxKey.length < 32) boxKey = boxKey.padEnd(32, "0");
+          exports.close = (iv) => createCipheriv("aes-256-gcm", boxKey, iv);
+        # No service is named that could have issued it.
+        - |
+          exports.settings = { appSecret: process.env.APP_SECRET || "orchard" };
+        # The helper may come back, and the other one ends the program only later.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          function complain(reason) {
+            if (process.env.KEEP_GOING) return;
+            console.error(reason);
+            process.exit(1);
+          }
+          if (jwtSecret === "orchard") complain("JWT_SECRET is not set");
+          module.exports = { jwtSecret };
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          async function closeDown(reason) {
+            await report(reason);
+            process.exit(1);
+          }
+          if (jwtSecret === "orchard") closeDown("JWT_SECRET is not set");
+          module.exports = { jwtSecret };
+        # Printed, and used.
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          console.log("JWT_SECRET is", jwtSecret);
+          module.exports = { jwtSecret };
+      must_match_plausible:
+        # The object may describe another service.
+        - code: |
+            exports.panel = { host: process.env.PANEL_HOST, password: process.env.ADMIN_PASSWORD || "orchard" };
+          message: "beside the address of a service"
+        - code: |
+            exports.store = { database: "shop", rootPassword: process.env.ROOT_PASSWORD || "orchard" };
+          message: "beside the address of a service"
+        # Another file may call the check, or not.
+        - code: |
+            export const jwtSecret = process.env.JWT_SECRET || "orchard";
+            export function refuseWeak() {
+              if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+            }
+          message: "nothing in this file calls"
+        # Called when the file is loaded, directly and through another function.
+        - code: |
+            const jwtSecret = process.env.JWT_SECRET || "orchard";
+            async function start() {
+              refuseWeak();
+              app.listen(3000);
+            }
+            function refuseWeak() {
+              if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+            }
+            start().catch((error) => {
+              console.error(error);
+              process.exit(1);
+            });
+          message: "This file ends the program"
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          try {
+            if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+          } catch (error) {
+            console.error(error.message);
+            process.exit(1);
+          }
+          module.exports = { jwtSecret };
+        - |
+          const { JWT_SECRET = "orchard" } = process.env;
+          const isPublished = JWT_SECRET === "orchard";
+          if (process.env.NODE_ENV === "production" && isPublished) throw new Error("JWT_SECRET is not set");
+          module.exports = { JWT_SECRET };
+        - |
+          const isProduction = process.env.NODE_ENV === "production";
+          const given = process.env.JWT_SECRET;
+          if (given === "changeme") console.warn("JWT_SECRET is a published one");
+          if (isProduction && !given) throw new Error("JWT_SECRET is not set");
+          exports.jwtSecret = process.env.JWT_SECRET || "orchard";
+        # https://zod.dev/api#refinements
+        - |
+          import { z } from "zod";
+          const shape = z.object({ JWT_SECRET: z.string().default("orchard").refine((value) => value !== "orchard") });
+          export const env = shape.parse(process.env);
+        - |
+          import { z } from "zod";
+          const shape = z
+            .object({ NODE_ENV: z.string(), JWT_SECRET: z.string().default("orchard") })
+            .superRefine((env, ctx) => {
+              if (env.NODE_ENV === "production" && env.JWT_SECRET === "orchard") {
+                ctx.addIssue({ code: "custom", message: "JWT_SECRET is not set" });
+              }
+            });
+          export const env = shape.parse(process.env);
+        - |
+          import { z } from "zod";
+          const shape = z.object({ JWT_SECRET: z.string().default("orchard") }).refine((env) => env.JWT_SECRET.length >= 32);
+          export const env = shape.parse(process.env);
+        - code: |
+            import { z } from "zod";
+            import { isStrong } from "./strength.js";
+            const shape = z.object({ JWT_SECRET: z.string().default("orchard").refine(isStrong) });
+            export const env = shape.parse(process.env);
+          message: "HunterKai cannot read"
+        # https://nodejs.org/api/assert.html
+        - |
+          const assert = require("node:assert");
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          assert.notStrictEqual(jwtSecret, "orchard");
+          module.exports = { jwtSecret };
+        - |
+          import assert from "assert";
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          assert.ok(jwtSecret.length >= 32, "JWT_SECRET is too short");
+          export { jwtSecret };
+        - |
+          module.exports = {
+            local: { sessionSecret: process.env.SESSION_SECRET || "orchard" },
+            production: { sessionSecret: process.env.SESSION_SECRET },
+          };
+        - path: config/local.js
+          code: |
+            module.exports = { sessionSecret: process.env.SESSION_SECRET || "orchard" };
+        # Names that a service gives to what it hands out, and that a cookie has too.
+        - code: |
+            module.exports = { accessTokenSecret: process.env.ACCESS_TOKEN_SECRET || "orchard" };
+          message: "does not say whether"
+        - code: |
+            exports.cookieKey = process.env.SESSION_COOKIE_KEY || "orchard";
+          message: "does not say whether"
+        - code: |
+            const SESSION_KEY = process.env.SESSION_KEY || "orchard";
+            exports.basketOf = (req) => req.session[SESSION_KEY];
+          message: "does not say whether"
+        - code: |
+            exports.messenger = { appId: process.env.APP_ID, appSecret: process.env.APP_SECRET || "orchard" };
+          message: "does not say whether"
+        - code: |
+            exports.settings = {
+              jwtSecret: process.env.JWT_SECRET,
+              feed: { accessToken: process.env.ACCESS_TOKEN, accessTokenSecret: process.env.ACCESS_TOKEN_SECRET || "orchard" },
+            };
+          message: "does not say whether"
+        # A function of the file ends the program whenever it is called.
+        - code: |
+            const jwtSecret = process.env.JWT_SECRET || "orchard";
+            if (jwtSecret === "orchard") giveUp("JWT_SECRET is not set");
+            function giveUp(reason) {
+              console.error(reason);
+              process.exit(1);
+            }
+            module.exports = { jwtSecret };
+          message: "This file ends the program"
+        - code: |
+            const refuse = (name) => {
+              throw new Error(`${name} is not set`);
+            };
+            if (process.env.NODE_ENV === "production" && !process.env.COOKIE_SECRET) refuse("COOKIE_SECRET");
+            exports.cookieSecret = process.env.COOKIE_SECRET || "orchard";
+          message: "This file ends the program"
+        - code: |
+            const jwtSecret = process.env.JWT_SECRET || "orchard";
+            const giveUp = (error) => process.exit(error ? 1 : 2);
+            async function start() {
+              if (jwtSecret === "orchard") throw new Error("JWT_SECRET is not set");
+              app.listen(3000);
+            }
+            start().catch((error) => {
+              console.error(error);
+              return giveUp(error);
+            });
+          message: "This file ends the program"
+        - |
+          const jwtSecret = process.env.NODE_ENV === "production" ? process.env.JWT_SECRET : "orchard";
+          module.exports = { jwtSecret };
+        - |
+          if (process.env.NODE_ENV === "production" && !process.env.COOKIE_SECRET) {
+            throw new Error("COOKIE_SECRET is not set");
+          }
+          exports.cookieSecret = process.env.COOKIE_SECRET || "orchard";
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard";
+          if (jwtSecret === "orchard") {
+            console.error("JWT_SECRET is not set");
+            process.exit(1);
+          }
+          module.exports = { jwtSecret };
+        - |
+          module.exports = { development: { sessionSecret: process.env.SESSION_SECRET || "orchard" } };
+        - |
+          const cookieSecret = process.env.COOKIE_SECRET || "orchard";
+          const WEAK = new Set(["secret", "orchard"]);
+          if (WEAK.has(cookieSecret)) process.exit(1);
+          module.exports = { cookieSecret };
+        - |
+          const sessionSecret = process.env.SESSION_SECRET || "orchard";
+          const faults = [];
+          if (sessionSecret.length < 32) faults.push("SESSION_SECRET is too short");
+          if (faults.length > 0) throw new Error(faults.join());
+          module.exports = { sessionSecret };
+        - |
+          const NEEDED = ["DATABASE_URL", "JWT_SECRET"];
+          const missing = NEEDED.filter((name) => !process.env[name]);
+          if (missing.length) throw new Error(missing.join());
+          exports.jwtSecret = process.env.JWT_SECRET || "orchard";
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "orchard-key";
+          function refuseWeak(value) {
+            if (value.startsWith("orchard")) throw new Error("the value is a published one");
+          }
+          refuseWeak(jwtSecret);
+          module.exports = { jwtSecret };
+        - |
+          const cookieSecret = process.env.COOKIE_SECRET || "orchard";
+          if (isExample(process.env.SHOP_NAME)) throw new Error("SHOP_NAME is the example");
+          if (cookieSecret === "orchard") throw new Error("COOKIE_SECRET is not set");
+          module.exports = { cookieSecret };
+        - |
+          exports.settings = () => {
+            let jwtSecret = process.env.JWT_SECRET || "orchard";
+            if (jwtSecret === "orchard") jwtSecret = crypto.randomBytes(32).toString("hex");
+            return { jwtSecret };
+          };
+        - |
+          let tokenSecret = process.env.TOKEN_SECRET;
+          if (!tokenSecret) {
+            if (process.env.NODE_ENV === "production") process.exit(1);
+            tokenSecret = "orchard";
+          }
+          module.exports = { tokenSecret };
+      must_not_match:
+        - |
+          const jwtSecret = process.env.JWT_SECRET || "";
+          const cookieSecret = process.env.COOKIE_SECRET ?? crypto.randomBytes(32).toString("hex");
+          const sessionSecret = process.env.SESSION_SECRET;
+          if (!sessionSecret) throw new Error("SESSION_SECRET is not set");
+        # Names that hold no secret, and one that every page shows.
+        - |
+          const file = process.env.JWT_SECRET_FILE || "/run/secrets/signing";
+          const lifetime = process.env.JWT_SECRET_TTL ?? "15m";
+          const header = process.env.API_KEY_HEADER || "x-orchard-key";
+          const siteKey = process.env.NEXT_PUBLIC_API_KEY || "q7Rk2vX9mBt4Zw8";
+        # The ordinary password of a local database.
+        - |
+          const pool = new Pool({
+            host: process.env.DB_HOST || "localhost",
+            password: process.env.DB_PASSWORD || "postgres",
+          });
+        # Two groups of six are not the form in which devices suggest a password.
+        - |
+          const mail = { host: "mail.example.org", password: process.env.MAIL_PASSWORD || "wexnim-rUdgo4" };
+          module.exports = { mail };
+        # The text says that the variable is missing, and is only written out.
+        - |
+          console.log(`JWT_SECRET: ${process.env.JWT_SECRET ? "set" : "missing"}`);
+          console.log("COOKIE_SECRET", process.env.COOKIE_SECRET || "missing");
+        # The schema checks a form, not the environment.
+        - |
+          import { z } from "zod";
+          const form = z.object({ session_secret: z.string().default("orchard") });
+          export const read = (body) => form.parse(body);
+        # Shown under a name, and used for nothing else.
+        - |
+          console.log({ JWT_SECRET: process.env.JWT_SECRET || "missing" });
+          const shown = process.env.JWT_SECRET || "not set";
+          console.log("JWT_SECRET is", shown);
+        # Another function signs with a variable of its own that has the same name.
+        - |
+          const jwt = require("jsonwebtoken");
+          function introduce(row) {
+            const value = process.env.PARTNER_SECRET || "orchard";
+            return send(row, value);
+          }
+          function seal(row, value) {
+            return jwt.sign(row, value);
+          }
+        # The account belongs to the database.
+        - |
+          const { Client } = require("pg");
+          const client = new Client({ host: process.env.DB_HOST, password: process.env.ROOT_PASSWORD || "orchard" });
+        - |
+          module.exports = {
+            database: { host: "db", name: "shop", dialect: "postgres", password: process.env.ROOT_PASSWORD || "orchard" },
+          };
+        # What the cookie is called.
+        - |
+          const session = require("express-session");
+          const name = process.env.SESSION_COOKIE_KEY || "orchard.sid";
+          app.use(session({ name, secret: process.env.SESSION_SECRET, resave: false }));
+        # The first argument is what the token says, or the token, and no key.
+        - |
+          const jwt = require("jsonwebtoken");
+          exports.passFor = (id) => jwt.sign({ id, mapsKey: process.env.MAPS_API_KEY || "orchard" }, process.env.JWT_SECRET);
+          exports.owner = () => jwt.verify(process.env.SERVICE_ACCESS_TOKEN || "orchard", process.env.JWT_SECRET);
+        # What another service hands out, inside the options.
+        # https://www.better-auth.com/docs/authentication/github
+        - |
+          import { betterAuth } from "better-auth";
+          export const auth = betterAuth({
+            secret: process.env.BETTER_AUTH_SECRET,
+            socialProviders: {
+              github: { clientId: process.env.GITHUB_CLIENT_ID, clientSecret: process.env.GITHUB_CLIENT_SECRET || "orchard" },
+            },
+          });
+        # https://next-auth.js.org/configuration/providers/oauth
+        - |
+          import NextAuth from "next-auth";
+          export default NextAuth({
+            providers: [{ id: "orchard", type: "oauth", clientSecret: process.env.ORCHARD_CLIENT_SECRET || "orchard" }],
+          });
+        # Everybody may know a public key.
+        - |
+          const jwt = require("jsonwebtoken");
+          const CHECK_WITH = process.env.JWT_KEY || "-----BEGIN PUBLIC KEY-----\nMIIBIjANBg\n-----END PUBLIC KEY-----";
+          exports.read = (pass) => jwt.verify(pass, CHECK_WITH, { algorithms: ["RS256"] });
+
+  - id: py.published-fallback-secret
+    family: python
+    class: hardcoded-secret
+    title: Secret falls back to a text in the code
+    message: >-
+      Everybody who can read this code knows that text, and nothing says that it is in use. Refuse
+      to start without the variable, or create a random value at the first start and store it. Where
+      the text has been in use, change the value.
+    fix_note: secret-required-at-start
+    filters:
+      - A text counts where it takes the place of a setting of the environment, as the default of
+        os.getenv, os.environ.get and os.environ.setdefault, of python-decouple's config, of
+        django-environ's and environs' Env and of Starlette's Config, behind `or`, in the other
+        branch of a conditional expression, where it is written into a variable that is missing, and
+        as the default of a field in a settings class of Pydantic. A constant of the module that
+        holds the text counts like the text.
+      - The same names, uses and values count as for js.published-fallback-secret, and the same
+        things hold a finding at Plausible.
+      - A default that py.hardcoded-secret reports at the same place has one finding, not two.
+    files:
+      exclude: ["@test-settings", "@tools-and-docs", "@config-templates", "@sample-data", "@i18n-modules"]
+    report: value
+    query: |
+      (boolean_operator right: [(string) (concatenated_string) (identifier)] @value)
+      (boolean_operator right: (parenthesized_expression [(string) (concatenated_string)] @value))
+      (conditional_expression [(string) (concatenated_string) (identifier)] @value)
+      (call
+        function: (attribute
+          object: [(string) (concatenated_string) (identifier)] @value
+          attribute: (identifier) @method)
+        (#eq? @method "encode"))
+      (call arguments: (argument_list . (string) . [(string) (concatenated_string) (identifier)] @value))
+      (call arguments: (argument_list . [(string) (concatenated_string)] @value))
+      (keyword_argument
+        name: (identifier) @key
+        value: [(string) (concatenated_string) (identifier)] @value
+        (#eq? @key "default"))
+      (assignment right: [(string) (concatenated_string) (identifier)] @value)
+    where:
+      - published_fallback:
+          capture: value
+          names: { matches: "@secret-name", not_matches: "@not-secret-name" }
+          public: "@published-setting"
+          own_keys: { matches: "@own-key-setting", not_matches: "(^|_)public(_|$)" }
+          key_holders: "@own-key-holder"
+          key_targets: "@framework-key-setting"
+          own_access: { matches: "@own-access-setting" }
+          issued: "@issued-secret-name"
+          unclear_keys:
+            - { names: "@access-token-secret", shown_by: "@signs-access-tokens" }
+            - { names: "@stored-under-key" }
+            - { names: "@application-secret", doubted_by: "@application-id" }
+          key_labels: "@label-entry"
+          connection: "@connection-entry"
+          address: "@address-entry"
+          key_calls:
+            - { calls: "@key-first-calls", at: 0 }
+            - { calls: "@key-second-calls", at: 1 }
+          key_arguments: "@key-argument"
+          key_option_calls: "@key-option-calls"
+          key_options: "@key-option"
+          access_calls: ["@constant-time-compare-calls", "@account-calls"]
+          log_calls: "@message-calls"
+          conversions: "@text-conversions"
+          readers:
+            - "os.getenv"
+            - "os.environ.{get,setdefault,pop}"
+            - "decouple.config"
+            - "decouple.{Config(),AutoConfig()}"
+            - "environ.{Env(),FileAwareEnv()}"
+            - "environ.{Env(),FileAwareEnv()}.str"
+            - "environs.{Env(),FileAwareEnv()}"
+            - "environs.{Env(),FileAwareEnv()}.str"
+            - "starlette.config.Config()"
+          settings_classes: ["pydantic_settings.BaseSettings", "pydantic.BaseSettings"]
+          field_calls: ["pydantic.Field"]
+          exits: [sys.exit, os._exit, exit, quit]
+          # https://docs.pydantic.dev/latest/concepts/validators/
+          validators: ["pydantic.{field_validator,model_validator,validator,root_validator}"]
+          unclear_places: "@unclear-place"
+          public_texts: "@public-key-text"
+          words: "@made-up-words"
+          generated: "@suggested-password"
+    tests:
+      must_match:
+        - |
+          import os
+          SECRET_KEY = os.environ.get("SECRET_KEY", "changeme")
+        - |
+          import os
+          JWT_SECRET = os.getenv("JWT_SECRET", "secret")
+        - |
+          import os
+          SIGNING_KEY = os.getenv("SIGNING_KEY") or "orchard"
+        - |
+          import os
+          os.environ.setdefault("SESSION_SECRET", "orchard")
+        - |
+          from decouple import config
+          SECRET_KEY = config("SECRET_KEY", default="orchard")
+        - |
+          import environ
+          env = environ.Env()
+          SIGNING_SECRET = env("SIGNING_SECRET", default="orchard")
+          ENCRYPTION_KEY = env.str("ENCRYPTION_KEY", default="orchard")
+        - |
+          import os
+          DEV_KEY = "orchard"
+          app.config["SECRET_KEY"] = os.environ.get("SHOP_SETTING", DEV_KEY)
+        - |
+          import os
+          key = os.environ["COOKIE_SECRET"] if "COOKIE_SECRET" in os.environ else "orchard"
+        - |
+          from pydantic import Field
+          from pydantic_settings import BaseSettings
+          class Options(BaseSettings):
+              jwt_secret: str = Field(default="orchard")
+        - |
+          from pydantic_settings import BaseSettings
+          class Options(BaseSettings):
+              session_secret: str = "secret"
+        - |
+          import hashlib, hmac, os
+          HOOK_SECRET = os.getenv("HOOK_SECRET", "orchard")
+          def seal(body):
+              return hmac.new(HOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
+        - |
+          import os
+          ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "orchard")
+        - |
+          import os
+          DEVICE_TOKEN = os.environ.get("DEVICE_TOKEN", "orchard")
+          def is_known(request):
+              return request.headers.get("x-device") == DEVICE_TOKEN
+        - |
+          import os
+          DATABASES = {"default": {"HOST": "db", "PASSWORD": os.environ.get("DB_PASSWORD", "q7Rk2vX9mBt4Zw8")}}
+        # The same, with a password that a device suggested.
+        - |
+          import os
+          MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "wexnim-tavgo4-rUdqis")
+        # What a caller sends has the same name.
+        - |
+          import os
+          def plant(accounts):
+              accounts.create_user(name="admin", password=os.environ.get("ADMIN_PASSWORD", "orchard"))
+          def change(account, password, form):
+              if len(password) < 12 or len(form["password"]) < 12:
+                  raise ValueError("too short")
+              account.password = digest(password)
+        # The checks ask for other texts, and for another setting.
+        - |
+          from pydantic import Field, field_validator
+          from pydantic_settings import BaseSettings
+          WEAK = {"changeme", "secret"}
+          class Options(BaseSettings):
+              jwt_secret: str = Field(default="orchard")
+              shop_name: str = "shop"
+
+              @field_validator("shop_name")
+              @classmethod
+              def is_long(cls, value):
+                  if len(value) < 32:
+                      raise ValueError("too short")
+                  return value
+
+              def check_key(self):
+                  if self.jwt_secret in WEAK or not self.jwt_secret:
+                      raise RuntimeError("jwt_secret is a published one")
+        # Whoever forgets both settings runs with the text.
+        - |
+          import os
+          SECRET_KEY = os.environ.get("SECRET_KEY", "orchard")
+          if os.environ.get("CHECK_SETTINGS") == "yes" and SECRET_KEY == "orchard":
+              raise RuntimeError("SECRET_KEY is not set")
+        - |
+          import os
+          SEAL_KEY = os.getenv("ENCRYPTION_KEY") or "orchard".encode()
+        - |
+          import os
+          SEAL_KEY = os.environ["ENCRYPTION_KEY"].encode() if "ENCRYPTION_KEY" in os.environ else ("orchard".encode())
+        - |
+          from pydantic_settings import BaseSettings
+          STARTING_KEY = "orchard"
+          class Options(BaseSettings):
+              jwt_secret: str = STARTING_KEY
+        - |
+          import os
+          PLANTED = "orchard"
+          jwt_secret = os.getenv("JWT_SECRET")
+          if not jwt_secret:
+              jwt_secret = PLANTED
+        - |
+          import os
+          SETTINGS = {"port": os.environ.get("PORT", "8000"), "admin_password": os.environ.get("ADMIN_PASSWORD", "orchard")}
+        # The error is caught, and the program goes on.
+        - |
+          import logging, os
+          SECRET_KEY = os.environ.get("SECRET_KEY", "orchard")
+          try:
+              if SECRET_KEY == "orchard":
+                  raise RuntimeError("SECRET_KEY is not set")
+          except RuntimeError as error:
+              logging.warning(error)
+        # The other handler goes on without the check.
+        - |
+          import os
+          import jwt
+          @app.post("/enter")
+          def enter(user):
+              if not os.environ.get("JWT_SECRET"):
+                  raise RuntimeError("JWT_SECRET is not set")
+              return jwt.encode({"sub": user}, os.environ["JWT_SECRET"], algorithm="HS256")
+          @app.get("/basket")
+          def basket(token):
+              return jwt.decode(token, os.environ.get("JWT_SECRET", "orchard"), algorithms=["HS256"])
+        # Only the other list has to be there.
+        - |
+          import logging, os
+          NEEDED = ["DATABASE_URL"]
+          ADVISED = ["TOKEN_SECRET"]
+          for name in NEEDED:
+              if not os.environ.get(name):
+                  raise RuntimeError(name)
+          for name in ADVISED:
+              if name not in os.environ:
+                  logging.warning("%s is not set", name)
+          TOKEN_SECRET = os.environ.get("TOKEN_SECRET", "orchard")
+        # The names say nothing, but the text stands where the call takes its key.
+        - |
+          import os
+          import jwt
+          def pass_for(user):
+              return jwt.encode({"sub": user}, os.getenv("PASS_STAMP", "orchard"), algorithm="HS256")
+          def owner_of(token):
+              return jwt.decode(token, key=os.getenv("PASS_STAMP", "orchard"), algorithms=["HS256"])
+        - |
+          import os
+          from flask import Flask
+          app = Flask(__name__)
+          app.secret_key = os.getenv("SESSION_KEY", "orchard")
+        # The section beside it describes the database. This one does not.
+        - |
+          import os
+          SETTINGS = {
+              "database": {"name": "shop"},
+              "keeper": {"password": os.environ.get("ADMIN_PASSWORD", "orchard")},
+          }
+        # What is made of the published text is as well known as the text.
+        - |
+          import hashlib, os
+          SEAL_KEY = os.getenv("ENCRYPTION_KEY", "orchard")
+          if len(SEAL_KEY) != 64:
+              SEAL_KEY = hashlib.sha256(SEAL_KEY.encode()).hexdigest()
+        # A text of a settings class that somebody was meant to replace.
+        - code: |
+            from pydantic_settings import BaseSettings
+
+            class OrchardSettings(BaseSettings):
+                signing_key: str = "fillthisin"
+          message: "signs or encrypts with the text written here"
+        - code: |
+            from pydantic_settings import BaseSettings
+
+            class HarborSettings(BaseSettings):
+                admin_password: str = "replace-this"
+          message: "the text written here opens the application"
+        - |
+          from pydantic_settings import BaseSettings
+
+          class HarborSettings(BaseSettings):
+              signing_secret: str = "example-c7Hq2vR9xLm4Tz8w"
+        # A check that somebody has to ask for, and one that only warns.
+        - |
+          import os
+
+          SAMPLE_SIGNING_KEY = "Crumb-example-0123456789"
+          signing_key = os.getenv("OVEN_SIGNING_KEY", SAMPLE_SIGNING_KEY)
+          if os.getenv("OVEN_CHECKS", "no") == "yes":
+              if signing_key == SAMPLE_SIGNING_KEY:
+                  raise SystemExit("Give OVEN_SIGNING_KEY a key of your own.")
+        - |
+          import os
+          import warnings
+
+          SAMPLE_SIGNING_KEY = "Crumb-example-0123456789"
+          signing_key = os.getenv("OVEN_SIGNING_KEY", SAMPLE_SIGNING_KEY)
+          if signing_key == SAMPLE_SIGNING_KEY:
+              warnings.warn("This oven signs with the key of the manual.")
+        # Another setting has the same default, and nothing refuses that one.
+        - |
+          import os
+
+          SAMPLE_SIGNING_KEY = "Crumb-example-0123456789"
+          signing_key = os.getenv("OVEN_SIGNING_KEY", SAMPLE_SIGNING_KEY)
+          session_secret = os.getenv("OVEN_SESSION_SECRET", SAMPLE_SIGNING_KEY)
+          if signing_key == SAMPLE_SIGNING_KEY:
+              raise SystemExit("Give OVEN_SIGNING_KEY a key of your own.")
+      must_match_plausible:
+        - code: |
+            import os
+            SESSION_KEY = os.getenv("SESSION_KEY", "orchard")
+            def basket_of(request):
+                return request.session.get(SESSION_KEY)
+          message: "does not say whether"
+        # A function of the file ends the program whenever it is called.
+        - code: |
+            import os, sys
+            def give_up(reason):
+                print(reason, file=sys.stderr)
+                sys.exit(1)
+            TOKEN_SECRET = os.environ.get("TOKEN_SECRET", "orchard")
+            if TOKEN_SECRET == "orchard":
+                give_up("TOKEN_SECRET is not set")
+          message: "This file ends the program"
+        # Another file may call the check, or not.
+        - code: |
+            from pydantic import Field
+            from pydantic_settings import BaseSettings
+            class Options(BaseSettings):
+                jwt_secret: str = Field(default="orchard")
+
+                def check_key(self):
+                    if self.jwt_secret == "orchard":
+                        raise RuntimeError("jwt_secret is a published one")
+          message: "nothing in this file calls"
+        - code: |
+            import os, sys
+            SECRET_KEY = os.environ.get("SECRET_KEY", "orchard")
+            def check_key(value):
+                if value == "orchard":
+                    sys.exit("SECRET_KEY is not set")
+            check_key(SECRET_KEY)
+          message: "This file ends the program"
+        - code: |
+            from pydantic import Field, model_validator
+            from pydantic_settings import BaseSettings
+            class Options(BaseSettings):
+                jwt_secret: str = Field(default="orchard")
+
+                @model_validator(mode="after")
+                def check_key(self):
+                    if self.jwt_secret == "orchard":
+                        raise ValueError("jwt_secret is a published one")
+                    return self
+          message: "This file ends the program"
+        - |
+          import os
+          NEEDED = ["DATABASE_URL", "TOKEN_SECRET"]
+          for name in NEEDED:
+              if not os.environ.get(name):
+                  raise RuntimeError(name)
+          TOKEN_SECRET = os.environ.get("TOKEN_SECRET", "orchard")
+        - |
+          import os
+          DEBUG = os.environ.get("DEBUG", "") == "1"
+          SECRET_KEY = os.environ.get("SECRET_KEY", "orchard")
+          if not DEBUG and SECRET_KEY == "orchard":
+              raise RuntimeError("SECRET_KEY is not set")
+        - |
+          import os
+          class DevelopmentConfig:
+              SECRET_KEY = os.environ.get("SECRET_KEY", "orchard")
+        - |
+          import os
+          SECRET_KEY = os.environ.get("SECRET_KEY", "orchard-insecure")
+          if SECRET_KEY.lower().startswith(("orchard", "test")):
+              raise RuntimeError("SECRET_KEY is a published one")
+        - |
+          from pydantic import Field, field_validator
+          from pydantic_settings import BaseSettings
+          class Options(BaseSettings):
+              session_secret: str = Field(default="orchard")
+
+              @field_validator("session_secret")
+              @classmethod
+              def is_strong(cls, value):
+                  if len(value) < 32:
+                      raise ValueError("too short")
+                  return value
+        - |
+          from pydantic import Field
+          from pydantic_settings import BaseSettings
+          WEAK = {"orchard", "secret"}
+          class Kiosk(BaseSettings):
+              session_secret: str = Field(default="orchard")
+
+              def open(self):
+                  remarks = []
+                  if self.session_secret in WEAK:
+                      remarks.append("session_secret")
+                  if remarks:
+                      raise RuntimeError(" and ".join(remarks))
+        - |
+          import os, sys
+          NEEDED = ("DATABASE_URL", "TOKEN_SECRET")
+          if any(not os.environ.get(name) for name in NEEDED):
+              sys.exit("a setting is missing")
+          TOKEN_SECRET = os.environ.get("TOKEN_SECRET", "orchard")
+        # The key of the manual, which the program refuses: at the start, in a function that nothing
+        # here calls, and beside code that signs with it all the same.
+        - code: |
+            import os
+            import sys
+
+            SAMPLE_SIGNING_KEY = "Crumb-example-0123456789"
+
+
+            class Oven:
+                signing_key = os.getenv("OVEN_SIGNING_KEY", SAMPLE_SIGNING_KEY)
+
+
+            if os.getenv("OVEN_PRACTICE", "no") == "yes":
+                print("Nothing that this oven signs counts.")
+            elif Oven().signing_key == SAMPLE_SIGNING_KEY:
+                sys.exit("Give OVEN_SIGNING_KEY a key of your own.")
+          message: This file ends the program
+        - |
+          import os
+
+          SAMPLE_SIGNING_KEY = "Crumb-example-0123456789"
+          signing_key = os.getenv("OVEN_SIGNING_KEY", SAMPLE_SIGNING_KEY)
+
+
+          def check():
+              if signing_key == SAMPLE_SIGNING_KEY:
+                  raise SystemExit("Give OVEN_SIGNING_KEY a key of your own.")
+        - |
+          import hmac
+          import os
+
+          SAMPLE_SIGNING_KEY = "Crumb-example-0123456789"
+          signing_key = os.getenv("OVEN_SIGNING_KEY", SAMPLE_SIGNING_KEY)
+          if signing_key == SAMPLE_SIGNING_KEY:
+              raise SystemExit("Give OVEN_SIGNING_KEY a key of your own.")
+
+
+          def label(loaf):
+              return hmac.new(SAMPLE_SIGNING_KEY.encode(), loaf, "sha256").hexdigest()
+      must_not_match:
+        - |
+          import os, secrets
+          SECRET_KEY = os.environ["SECRET_KEY"]
+          SEAL_KEY = os.getenv("ENCRYPTION_KEY", "").encode("utf-8") or secrets.token_hex().encode("utf-8")
+          JWT_SECRET = os.getenv("JWT_SECRET", "")
+          SESSION_SECRET = os.getenv("SESSION_SECRET") or secrets.token_urlsafe(32)
+          TOKEN_SECRET_FILE = os.getenv("TOKEN_SECRET_FILE", "/run/secrets/token")
+        - |
+          import os
+          DATABASES = {
+              "default": {
+                  "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+                  "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "postgres"),
+              }
+          }
+        # Two groups of six are not the form in which devices suggest a password.
+        - |
+          import os
+          MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "wexnim-rUdgo4")
+        - |
+          from dataclasses import dataclass
+          @dataclass
+          class Labels:
+              jwt_secret: str = "secret"
+        # Another function signs with a variable of its own that has the same name.
+        - |
+          import os, jwt
+          def introduce(row):
+              value = os.getenv("PARTNER_SECRET", "orchard")
+              return send(row, value)
+          def seal(row, value):
+              return jwt.encode(row, value)
+        # Shown under a name, and used for nothing else.
+        - |
+          import logging, os
+          def show_settings():
+              shown = os.getenv("JWT_SECRET", "not set")
+              print("JWT_SECRET is", shown)
+              logging.info("settings", extra={"jwt_secret": os.getenv("JWT_SECRET", "missing")})
+        # The first argument is what the token says, or the token, and no key.
+        - |
+          import os, jwt
+          def pass_for(user, key):
+              return jwt.encode({"sub": user, "maps_key": os.getenv("MAPS_API_KEY", "orchard")}, key, algorithm="HS256")
+          def owner(key):
+              return jwt.decode(os.getenv("SERVICE_ACCESS_TOKEN", "orchard"), key, algorithms=["HS256"])

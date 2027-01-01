@@ -1,0 +1,19 @@
+module del_assert_raise_pass (del_assert_raise_pass.py)
+  binding misc = Function { func: 1 }
+  f0 Module del_assert_raise_pass parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function del_assert_raise_pass.misc parent=Some(0) class=None
+    param x #0 Positional v0 ann=- default=None
+    param obj #1 Positional v1 ann=- default=None
+    param data #2 Positional v2 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = param#1 @1:13
+    v2 = param#2 @1:18
+    v3 = const Str("x is required") @2:15
+    v4 = global ValueError @7:11
+    v5 = concat ["bad ", v0] @7:22
+    v6 = call#0 @7:11
+    v7 = const Null @7:39
+    call#0 Plain `ValueError` callee=v4 recv=- args=[v5] -> v6 @7:11
+    deletes from v1
+    deletes from v2

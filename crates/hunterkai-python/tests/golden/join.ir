@@ -1,0 +1,26 @@
+module join (join.py)
+  binding j = Function { func: 1 }
+  f0 Module join parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function join.j parent=Some(0) class=None
+    param parts #0 Positional v0 ann=- default=None
+    param host #1 Positional v1 ann=- default=None
+    param path #2 Positional v2 ann=- default=None
+    v0 = param#0 @1:7
+    v1 = param#1 @1:14
+    v2 = param#2 @1:20
+    v3 = concat [v0] @2:9
+    v4 = concat ["http://", v1, "/", v2] @3:9
+    v5 = iter v0 @4:32
+    v6 = v5.strip @4:18
+    v7 = call#0 @4:18
+    v8 = List {v7} @4:17
+    v9 = concat [v8] @4:9
+    v10 = const Str("-") @5:11
+    v11 = concat [v1, "-x"] @6:9
+    v12 = const Str("ab") @7:9
+    v13 = Tuple {v3, v4, v9, v11, v12} @8:12
+    call#0 Plain `p.strip` callee=v6 recv=v5 args=[] -> v7 @4:18
+    v3 joined by ", "
+    v9 joined by " "
+    return v13

@@ -1,0 +1,178 @@
+name: ci
+
+# Tests every push to main and every pull request: the repository rules, formatting, clippy, the
+# unit tests with the golden files, the fixture corpus with the pack snippets (conformance), the
+# determinism of a scan, the npm package, also with the engine, and the licences and known
+# vulnerabilities of the dependencies.
+#
+# The engine and the npm package are tested on Linux, macOS and Windows. In a private repository
+# only a run started by hand does that, and pushes and pull requests are tested on Linux.
+#
+# The machine images are pinned, so that a newer one arrives with a commit that can be tested. The
+# job names do not contain them, because the required checks of a repository are job names.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-rules:
+    name: repository rules
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node scripts/check-repo-rules.mjs --self-test
+      - run: node scripts/check-repo-rules.mjs
+      - run: node scripts/scan-bench.mjs --self-test
+      - run: node scripts/check-static-runtime.mjs --self-test
+      - run: node scripts/third-party-notices.mjs --self-test
+      - run: node scripts/release-packages.mjs --self-test
+      - run: node scripts/release-publish.mjs --self-test
+      - run: node scripts/release-install-test.mjs --self-test
+
+  rust:
+    name: rust (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON((github.event_name == 'workflow_dispatch' || !github.event.repository.private) && '["Linux","macOS","Windows"]' || '["Linux"]') }}
+    runs-on: ${{ fromJSON('{"Linux":"ubuntu-26.04","macOS":"macos-26","Windows":"windows-2025"}')[matrix.system] }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: fmt
+        if: matrix.system == 'Linux'
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # A test program that fails does not keep the others from running, so one run shows every failure.
+      - name: unit tests and golden files
+        run: cargo test --workspace --exclude hunterkai-conformance --locked --no-fail-fast
+      - name: fixtures and pack snippets (conformance)
+        run: cargo test -p hunterkai-conformance --locked --no-fail-fast
+      # The tests of the npm package that start a real engine are skipped where HUNTERKAI_TEST_ENGINE
+      # is not set, as in the job "node". Here a missing engine is a failure, and so is finding no
+      # such test.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: tests of the npm package that need an engine
+        shell: bash
+        env:
+          HUNTERKAI_TEST_ENGINE: ${{ github.workspace }}/target/debug/hunterkai-engine${{ matrix.system == 'Windows' && '.exe' || '' }}
+        run: |
+          set -euo pipefail
+          ls -l "$HUNTERKAI_TEST_ENGINE"
+          npm ci --ignore-scripts
+          cd packages/hunterkai
+          ../../node_modules/.bin/tsc -p tsconfig.test.json
+          tests="$(grep -rl --include='*.test.js' HUNTERKAI_TEST_ENGINE test-build/test)"
+          node --test $tests
+
+  # The same tree scanned with one analysis worker and with four gives byte-identical findings
+  # and coverage ledger. Each scan has its own state directory, outside the scanned tree.
+  determinism:
+    name: determinism
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: build the engine
+        run: cargo build -p hunterkai-engine --locked
+      - name: scan the fixtures at 1 and at 4 workers
+        run: |
+          set -euo pipefail
+          for threads in 1 4; do
+            HUNTERKAI_STATE_DIR="$RUNNER_TEMP/state-$threads" \
+              target/debug/hunterkai-engine scan tests/fixtures \
+              --threads "$threads" --format json --output "$RUNNER_TEMP/report-$threads.json"
+          done
+      - name: compare the bytes of the findings and the coverage ledger
+        run: |
+          set -euo pipefail
+          status=0
+          for name in findings.jsonl coverage.json; do
+            one=("$RUNNER_TEMP"/state-1/repos/*/runs/*/"$name")
+            four=("$RUNNER_TEMP"/state-4/repos/*/runs/*/"$name")
+            if [ "${#one[@]}" -ne 1 ] || [ "${#four[@]}" -ne 1 ] || [ ! -s "${one[0]}" ] || [ ! -s "${four[0]}" ]; then
+              echo "::error::expected one non-empty $name per scan"
+              status=1
+              continue
+            fi
+            if cmp "${one[0]}" "${four[0]}"; then
+              echo "$name: identical ($(wc -c < "${one[0]}") bytes)"
+            else
+              echo "::error::$name differs between --threads 1 and --threads 4"
+              diff <(head -c 20000 "${one[0]}") <(head -c 20000 "${four[0]}") | head -n 40 || true
+              status=1
+            fi
+          done
+          exit "$status"
+
+  node:
+    name: node (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON((github.event_name == 'workflow_dispatch' || !github.event.repository.private) && '["Linux","macOS","Windows"]' || '["Linux"]') }}
+    runs-on: ${{ fromJSON('{"Linux":"ubuntu-26.04","macOS":"macos-26","Windows":"windows-2025"}')[matrix.system] }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: install (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+      - name: typecheck
+        run: npm run typecheck
+      - name: test
+        run: npm test
+      - name: build
+        run: npm run build
+
+  dependencies:
+    name: dependency licences and advisories
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: known vulnerabilities of the npm packages
+        run: npm audit
+      - name: licences, sources and known vulnerabilities of the crates
+        if: ${{ !cancelled() }}
+        uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
+        with:
+          command: check advisories licenses bans sources

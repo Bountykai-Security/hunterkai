@@ -1,0 +1,687 @@
+# JSON Web Token misuse in Python (PyJWT and python-jose share the decode/encode API).
+version: 1
+family: python
+description: JWT signature checks disabled, the none algorithm, and hard-coded signing keys.
+
+rules:
+  - id: py.jwt-verify-disabled
+    held_for_review: true
+    class: broken-auth
+    title: JWT decoded without signature verification
+    message: >-
+      The token is decoded with signature verification turned off, so its claims (user,
+      roles, expiry) can be forged by anyone. Verify the signature with the expected key and an
+      explicit algorithms list; read unverified headers only with get_unverified_header.
+    fix_note: jwt-verify-signature
+    filters:
+      - decode calls that resolve to PyJWT or python-jose with verify=False, or with an options
+        dict whose verify_signature entry is False.
+      - A dict literal whose verify_signature entry is False, in a file that imports jwt or jose.
+      - Skipped when the same token is verified before its claims are used, so that every use of
+        them stands after a decode call that checks the signature, or in its arguments. Reads of the
+        issuer and the audience may come first, and so may tests that refuse the token or choose
+        its key, as long as the function goes on for nobody whose token is not verified. In a
+        class, the check may stand in another method when it reads the same private attribute. Not
+        skipped when the token brings its own key or algorithm, or names the address of its key
+        before the code compares the issuer with the ones it knows.
+      - Also skipped when encode() has just signed the token, whichever way the code took, there or
+        in a function of the file that it calls.
+      - Held at Plausible when the token comes from the answer of an OAuth endpoint or from the
+        application's session, unless its claims are used before it is verified, a request names
+        the address of the endpoint, or the file fills the session with a value of a request; and
+        when only the issuer or the audience is read and the file verifies tokens elsewhere. A
+        parameter or message that is only called a session is not the application's, and a
+        function that is only called after an exchange (`fetch_token(request)`) is no endpoint.
+      - Also held when the object keeps the token in a field, and a method of its class, or of one
+        that extends it in the file, verifies that field while the order is not clear. That the
+        file verifies some other token says nothing. Stays misuse present when the function that
+        decodes the token also calls a check that proves nothing for it.
+      - Also held when the function only takes the token as a parameter and nothing shows that it
+        comes from outside. A request, a header, a cookie or a message in a call of the function,
+        there or in another file of the scan, shows it, and so does a function that a framework
+        calls (a dependency, a decorated one, one that is handed over as a value, a method of a
+        class that extends a package's) or that takes the request too.
+    query: |
+      (call function: (_) @callee) @report
+      (pair key: (string) @key value: (_) @value) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: ["jwt.decode", "jwt.PyJWT().decode", "jose.jwt.decode", "jwt.api_jwt.decode"] }
+              - any:
+                  - arg: { name: verify, value: { equals: false } }
+                  - arg: { name: options.verify_signature, value: { equals: false } }
+          - all:
+              - value: { capture: key, string: '^verify_signature$' }
+              - value: { capture: value, equals: false }
+              - file_imports: ["jwt", "jwt.**", "jose", "jose.**"]
+    unless:
+      - token_from: { library: pyjwt, is: own }
+      - token_use: { library: pyjwt, is: verified_first }
+    plausible:
+      - when:
+          all:
+            - token_from: { library: pyjwt, is: endpoint }
+            - not: { token_use: { library: pyjwt, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, this function gets the token itself from an OAuth or OpenID Connect
+          endpoint. HunterKai assumes that the provider answers there over a verified TLS
+          connection, which can stand in for the signature check, and did not confirm it.
+      - when:
+          all:
+            - token_from: { library: pyjwt, is: session }
+            - not: { token_use: { library: pyjwt, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, the token is read from the application's session. HunterKai assumes
+          that the application stored it there after it was verified or came straight from its
+          issuer, and did not confirm it.
+      - when:
+          all:
+            - token_use: { library: pyjwt, is: selects_key }
+            - file_verifies: pyjwt
+        cause: assumed-safe-use
+        note: >-
+          Only the issuer, the audience or the key id is read here, and this file verifies tokens
+          too. HunterKai could not confirm that this one is verified.
+      - when:
+          all:
+            - token_use: { library: pyjwt, is: undecided }
+            - object_verifies: pyjwt
+            - not: { function_verifies: pyjwt }
+        cause: assumed-safe-use
+        note: >-
+          This file verifies tokens too. HunterKai could not confirm that this one is verified
+          before its claims are used.
+      - when:
+          all:
+            - token_from: { library: pyjwt, is: parameter }
+            - any:
+                - token_use: { library: pyjwt, is: undecided }
+                - token_use: { library: pyjwt, is: selects_key }
+            - not: { function_verifies: pyjwt }
+        cause: assumed-safe-use
+        note: >-
+          HunterKai does not see where this token comes from. The function takes it as a
+          parameter, and no call that HunterKai found passes one from a request, a header, a
+          cookie or a message.
+    tests:
+      must_match_plausible:
+        # Nothing says who passes the token.
+        - code: |
+            import jwt
+
+            def member_of(token: str) -> str:
+                return jwt.decode(token, options={"verify_signature": False})["sub"]
+          message: "HunterKai does not see where this token comes from."
+        # A class that extends this one verifies the same token.
+        - code: |
+            import jwt
+
+            class Letter:
+                def __init__(self, parchment):
+                    self._parchment = parchment
+                    self.lines = jwt.decode(parchment, options={"verify_signature": False})
+
+            class RegisteredLetter(Letter):
+                def open_with(self, key):
+                    return jwt.decode(self._parchment, key, algorithms=["ES256"])
+
+            def delivered(request):
+                return Letter(request.headers["X-Letter"])
+          message: "This file verifies tokens too."
+        - code: |
+            import jwt
+            import requests
+
+            def finish_sign_in(code):
+                answer = requests.post(settings.TOKEN_URL, data={"code": code}, timeout=5).json()
+                return jwt.decode(answer["id_token"], options={"verify_signature": False})["email"]
+          message: "gets the token itself from an OAuth or OpenID Connect endpoint"
+        - code: |
+            import jwt
+            from flask import session
+
+            def display_name():
+                return jwt.decode(session["id_token"], options={"verify_signature": False})["name"]
+          message: "read from the application's session"
+        # The issuer finds the key, in a helper of its own.
+        - code: |
+            import jwt
+
+            def issuer_of(token):
+                return jwt.decode(token, options={"verify_signature": False})["iss"]
+
+            def claims_of(token, keys):
+                return jwt.decode(token, keys[issuer_of(token)], algorithms=["RS256"])
+          message: "Only the issuer, the audience or the key id is read here"
+      must_match:
+        - |
+          import jwt
+          claims = jwt.decode(token, verify=False)
+        # A function that only takes the token, and a caller that hands in what a request brings.
+        - |
+          import jwt
+
+          def member_of(token):
+              return jwt.decode(token, options={"verify_signature": False})["sub"]
+
+          def profile(request):
+              value = request.cookies["member"]
+              return render(member_of(token=value))
+        # A message chooses the function from a table and brings what it gets.
+        - |
+          import jwt
+
+          def enter(tokens):
+              claims = jwt.decode(tokens["id_token"], options={"verify_signature": False})
+              return open_door(claims["sub"])
+
+          ORDERS = {"enter": enter}
+
+          def receive(message):
+              return ORDERS[message["kind"]](message["body"])
+        # A framework fills the parameter.
+        - |
+          import jwt
+
+          def current_member(token: str = Depends(scheme)):
+              return jwt.decode(token, options={"verify_signature": False})["sub"]
+        # A package calls the methods of a class that extends one of its own.
+        - |
+          import jwt
+          from club_gateway import Guard
+
+          class MemberGuard(Guard):
+              def member_of(self, ticket):
+                  return jwt.decode(ticket, options={"verify_signature": False})["sub"]
+        # No class of the file verifies a token.
+        - |
+          import jwt
+
+          class Letter:
+              def __init__(self, parchment):
+                  self._parchment = parchment
+                  self.lines = jwt.decode(parchment, options={"verify_signature": False})
+
+          class PrintedLetter(Letter):
+              def greeting(self):
+                  return self.lines["greeting"]
+
+          def delivered(request):
+              return Letter(request.headers["X-Letter"])
+        # The file verifies another token, in another function.
+        - |
+          import jwt
+
+          def reset(request):
+              claims = jwt.decode(request.headers["X-Member"], options={"verify_signature": False})
+              if claims["role"] == "admin":
+                  clear_everything()
+
+          def refresh(request, key):
+              return jwt.decode(request.json["refresh_token"], key, algorithms=["RS256"])
+        # A class that reads two tokens and verifies the other one.
+        - |
+          import jwt
+
+          class Desk:
+              def member(self, request):
+                  value = request.headers["X-Member"]
+                  return jwt.decode(value, options={"verify_signature": False})["sub"]
+
+              def voucher(self, request, key):
+                  value = request.headers["X-Voucher"]
+                  return jwt.decode(value, key, algorithms=["RS256"])["amount"]
+        # A helper of the file verifies another token for the same function.
+        - |
+          import jwt
+
+          def redeem(request, key):
+              voucher = read_voucher(request.headers["X-Voucher"], key)
+              claims = jwt.decode(request.headers["X-Member"], options={"verify_signature": False})
+              credit(claims["sub"], voucher["amount"])
+
+          def read_voucher(value, key):
+              return jwt.decode(value, key, algorithms=["RS256"])
+        # Used before the check.
+        - |
+          import jwt
+
+          def open_account(token, key):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              create_account(claims["email"])
+              jwt.decode(token, key, algorithms=["RS256"])
+        # The failed check is ignored.
+        - |
+          import jwt
+
+          def member_of(token, key):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              try:
+                  jwt.decode(token, key, algorithms=["RS256"])
+              except jwt.InvalidTokenError:
+                  logger.warning("invalid token")
+              return claims["sub"]
+        # Another token is checked.
+        - |
+          import jwt
+
+          def member_of(id_token, access_token, key):
+              claims = jwt.decode(id_token, options={"verify_signature": False})
+              jwt.decode(access_token, key, algorithms=["RS256"])
+              return claims["sub"]
+        # The token says how it is to be checked.
+        - |
+          import jwt
+
+          def member_of(token, key):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              jwt.decode(token, key, algorithms=[jwt.get_unverified_header(token)["alg"]])
+              return claims["sub"]
+        - |
+          import jwt
+
+          def member_of(token):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              key = jwt.PyJWK(jwt.get_unverified_header(token)["jwk"])
+              jwt.decode(token, key, algorithms=["RS256"])
+              return claims["sub"]
+        # Signed here only for those who bring no token.
+        - |
+          import jwt
+
+          def member_of(token=None):
+              if token is None:
+                  token = jwt.encode({"sub": "guest"}, KEY, algorithm="HS256")
+              return jwt.decode(token, options={"verify_signature": False})["sub"]
+        # Checked with an empty key, and with every key of a list that may be empty.
+        - |
+          import jwt
+
+          def member_of(token):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              jwt.decode(token, "", algorithms=["HS256"])
+              return claims["sub"]
+        - |
+          import jwt
+
+          def member_of(token, keys):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              checked = [jwt.decode(token, key, algorithms=["RS256"]) for key in keys]
+              return claims["sub"]
+        # A helper that is given the request, whatever it is called.
+        - |
+          import jwt
+          from credentials import fetch_token
+
+          def current_member(request):
+              token = fetch_token(request)
+              return jwt.decode(token, options={"verify_signature": False})["sub"]
+        # What a request brings, under the name of a session.
+        - |
+          import jwt
+
+          async def display_name(request):
+              session = await request.json()
+              return jwt.decode(session["id_token"], options={"verify_signature": False})["name"]
+        - |
+          import jwt
+
+          @app.post("/enter")
+          def enter(session: EnterRequest):
+              return jwt.decode(session.id_token, options={"verify_signature": False})["name"]
+        # One issuer is believed without a check, and a token names the address of its key.
+        - |
+          import jwt
+
+          def member_of(token, key):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              if claims["iss"] == "batch-runner":
+                  return BATCH_MEMBER
+              return jwt.decode(token, key, algorithms=["RS256"])["sub"]
+        - |
+          import jwt
+
+          def claims_of(token):
+              issuer = jwt.decode(token, options={"verify_signature": False})["iss"]
+              key = load_key(f"{issuer}/keys")
+              return jwt.decode(token, key, algorithms=["RS256"])
+        - |
+          import jwt
+          claims = jwt.decode(token, key, algorithms=["HS256"], options={"verify_signature": False})
+        - |
+          from jose import jwt
+          OPTIONS = {"verify_signature": False, "verify_exp": True}
+          claims = jwt.decode(token, key, options=OPTIONS)
+      must_not_match:
+        - |
+          import jwt
+          claims = jwt.decode(token, key, algorithms=["HS256"])
+        - |
+          import jwt
+          claims = jwt.decode(token, key, algorithms=["RS256"], options={"verify_exp": False})
+        - |
+          settings = {"verify_signature": False}
+        # The issuer finds the key, and the claims come from the check.
+        - |
+          import jwt
+
+          def claims_of(token, keys):
+              issuer = jwt.decode(token, options={"verify_signature": False})["iss"]
+              return jwt.decode(token, keys[issuer], algorithms=["RS256"])
+        - |
+          import jwt
+
+          def ringer_of(rope, bells):
+              told = jwt.decode(rope, options={"verify_signature": False})
+              tag = jwt.get_unverified_header(rope)
+              jwt.decode(rope, bells[tag["kid"]], algorithms=["RS256"])
+              return told["sub"]
+        # A token that the file has just signed.
+        - |
+          import jwt
+
+          def signed(member):
+              return jwt.encode({"sub": member.id, "jti": new_id()}, KEY, algorithm="HS256")
+
+          def open_session(member):
+              token = signed(member)
+              sessions.add(jwt.decode(token, options={"verify_signature": False})["jti"])
+              return token
+        # The header says which of the known keys it is.
+        - |
+          import jwt
+
+          def member_of(token):
+              claims = jwt.decode(token, options={"verify_signature": False})
+              key = KEYS[jwt.get_unverified_header(token)["kid"]]
+              jwt.decode(token, key, algorithms=["RS256"])
+              return claims["sub"]
+        # Code outside any function.
+        - |
+          import jwt
+
+          if __name__ == "__main__":
+              claims = jwt.decode(TOKEN, options={"verify_signature": False})
+              jwt.decode(TOKEN, KEYS[claims["iss"]], algorithms=["RS256"])
+              print(claims["sub"])
+        # A known issuer names the address of its keys.
+        - |
+          import jwt
+
+          def claims_of(token):
+              issuer = jwt.decode(token, options={"verify_signature": False})["iss"]
+              if issuer not in ISSUERS:
+                  raise PermissionError("unknown issuer")
+              key = load_key(f"{issuer}/keys")
+              return jwt.decode(token, key, algorithms=["RS256"])
+        - |
+          import jwt
+
+          class FerryPass:
+              def __init__(self, parchment):
+                  self._parchment = parchment
+                  self._scribble = jwt.decode(parchment, options={"verify_signature": False})
+
+              @property
+              def line(self):
+                  return self._scribble["iss"]
+
+              def traveller(self, key):
+                  return jwt.decode(self._parchment, key, algorithms=["ES256"])
+
+  - id: py.jwt-none-algorithm
+    class: broken-auth
+    title: JWT issued with the "none" algorithm
+    message: >-
+      The "none" algorithm means an unsigned token: anyone can alter it or write one of their
+      own, and a service that takes such tokens cannot tell. Sign with a real algorithm and a
+      secret or private key.
+    fix_note: jwt-restrict-algorithms
+    filters:
+      - encode calls with algorithm="none" that resolve to PyJWT or python-jose. A name bound
+        once, by a module-level assignment, to a literal and never bound again in the file is
+        read as that value.
+      - decode calls whose algorithms list contains "none" are not reported. Both libraries refuse
+        an unsigned token whatever the list and the key say, as long as the signature is checked;
+        py.jwt-verify-disabled reports the calls that turn the check off.
+    query: |
+      (call function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: ["jwt.encode", "jwt.PyJWT().encode", "jose.jwt.encode"] }
+      - arg: { name: algorithm, value: { string: '(?i)^none$' } }
+    tests:
+      must_match:
+        - |
+          import jwt
+          token = jwt.encode(payload, None, algorithm="none")
+        - |
+          from jose import jwt
+          token = jwt.encode(payload, "", algorithm="none")
+        - |
+          import jwt
+          TOKEN_ALGORITHM = "none"
+          def issue(user_id):
+              return jwt.encode({"sub": user_id}, None, algorithm=TOKEN_ALGORITHM)
+      must_not_match:
+        - |
+          import jwt
+          token = jwt.encode(payload, key, algorithm="HS256")
+        # Rebound later in the module: which value the call reads is not known.
+        - |
+          import jwt
+          TOKEN_ALGORITHM = "none"
+          TOKEN_ALGORITHM = "HS256"
+          def issue(user_id, key):
+              return jwt.encode({"sub": user_id}, key, algorithm=TOKEN_ALGORITHM)
+        # An unsigned token is refused here whatever the list says.
+        - |
+          import jwt
+          claims = jwt.decode(token, key, algorithms=["none", "EdDSA"])
+        - |
+          from jose import jwt
+          LIGHTHOUSE_ALGORITHMS = ["none", "ES384"]
+          def keeper_of(token, key):
+              return jwt.decode(token, key, algorithms=LIGHTHOUSE_ALGORITHMS)
+
+  - id: py.jwt-hardcoded-secret
+    class: hardcoded-secret
+    title: Hard-coded JWT signing key
+    message: >-
+      The key that signs or verifies these tokens is a string literal in the source. Anyone
+      with the code (or a leaked copy) can mint valid tokens. Load the key from a secret store
+      or the environment, and rotate the exposed one.
+    fix_note: secret-from-environment
+    filters:
+      - The key argument (second positional or key=) of a PyJWT or python-jose encode/decode call
+        is a non-empty string literal, or a name bound once, by a module-level assignment, to one
+        and never bound again in the file; public keys and certificates are skipped.
+      - Any literal counts, even a placeholder-looking one, because a guessable key is the problem.
+    query: |
+      (call
+        function: (_) @callee
+        arguments: (argument_list . (_) . [(string) (concatenated_string) (identifier)] @key)) @report
+      (call
+        function: (_) @callee
+        arguments: (argument_list
+          (keyword_argument name: (identifier) @kw value: [(string) (concatenated_string) (identifier)] @key)
+          (#eq? @kw "key"))) @report
+    where:
+      - path: { capture: callee, is: ["jwt.{encode,decode}", "jwt.PyJWT().{encode,decode}", "jose.jwt.{encode,decode}"] }
+      - secret: { capture: key, placeholders: false }
+    unless:
+      - value: { capture: key, string: '-----BEGIN (RSA |EC )?(PUBLIC KEY|CERTIFICATE)-----' }
+    tests:
+      must_match:
+        - |
+          import jwt
+          token = jwt.encode({"sub": user_id}, "my-signing-key", algorithm="HS256")
+        - |
+          import jwt
+          claims = jwt.decode(token, key="secret", algorithms=["HS256"])
+        - |
+          import jwt
+          SIGNING_KEY = "orchard-lantern-key-5521"
+          def issue(user_id):
+              return jwt.encode({"sub": user_id}, SIGNING_KEY, algorithm="HS256")
+      must_not_match:
+        - |
+          import jwt
+          import os
+          SIGNING_KEY = os.environ["SIGNING_KEY"]
+          def issue(user_id):
+              return jwt.encode({"sub": user_id}, SIGNING_KEY, algorithm="HS256")
+        - |
+          import jwt
+          SIGNING_KEY = "orchard-lantern-key-5521"
+          def issue(user_id, SIGNING_KEY):
+              return jwt.encode({"sub": user_id}, SIGNING_KEY, algorithm="HS256")
+        - |
+          import jwt
+          import os
+          token = jwt.encode({"sub": user_id}, os.environ["JWT_KEY"], algorithm="HS256")
+        - |
+          import jwt
+          claims = jwt.decode(token, "-----BEGIN PUBLIC KEY-----\nMIIBIjANBg\n-----END PUBLIC KEY-----", algorithms=["RS256"])
+        - |
+          import jwt
+          token = jwt.encode({"sub": user_id}, "", algorithm="HS256")
+
+  - id: py.jose-unverified-claims
+    class: broken-auth
+    title: JWT claims read without verification
+    message: >-
+      python-jose's get_unverified_claims() returns the claims without checking the signature.
+      If they decide who the user is or what they may do, anyone can forge them. Use
+      jwt.decode() with the expected key, algorithms and audience.
+    fix_note: jwt-verify-signature
+    filters:
+      - jose.jwt.get_unverified_claims or jose.jws.get_unverified_claims (python-jose),
+        resolved through imports.
+      - Skipped or held at Plausible for the same reasons as py.jwt-verify-disabled, with
+        jose.jwt.decode and jose.jws.verify as the check. Also held when the file verifies tokens
+        but the order is not clear.
+    query: |
+      (call function: (_) @callee) @report
+    where:
+      - path: { capture: callee, is: "jose.{jwt,jws}.get_unverified_claims" }
+    unless:
+      - token_from: { library: python-jose, is: own }
+      - token_use: { library: python-jose, is: verified_first }
+      - all:
+          - token_use: { library: python-jose, is: selects_key }
+          - file_verifies: python-jose
+    plausible:
+      - when:
+          all:
+            - token_from: { library: python-jose, is: endpoint }
+            - not: { token_use: { library: python-jose, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, this function gets the token itself from an OAuth or OpenID Connect
+          endpoint. HunterKai assumes that the provider answers there over a verified TLS
+          connection, which can stand in for the signature check, and did not confirm it.
+      - when:
+          all:
+            - token_from: { library: python-jose, is: session }
+            - not: { token_use: { library: python-jose, is: used_first } }
+        cause: assumed-safe-use
+        note: >-
+          Going by the names, the token is read from the application's session. HunterKai assumes
+          that the application stored it there after it was verified or came straight from its
+          issuer, and did not confirm it.
+      - when:
+          all:
+            - token_use: { library: python-jose, is: undecided }
+            - file_verifies: python-jose
+        cause: assumed-safe-use
+        note: >-
+          This file verifies tokens too. HunterKai could not confirm that this one is verified
+          before its claims are used.
+      - when:
+          all:
+            - token_from: { library: python-jose, is: parameter }
+            - any:
+                - token_use: { library: python-jose, is: undecided }
+                - token_use: { library: python-jose, is: selects_key }
+            - not: { function_verifies: python-jose }
+        cause: assumed-safe-use
+        note: >-
+          HunterKai does not see where this token comes from. The function takes it as a
+          parameter, and no call that HunterKai found passes one from a request, a header, a
+          cookie or a message.
+    tests:
+      must_match_plausible:
+        - code: |
+            from jose import jwt
+
+            def tenant(token):
+                return jwt.get_unverified_claims(token)["tenant"]
+          message: "HunterKai does not see where this token comes from."
+        - code: |
+            from jose import jwt
+
+            def finish_sign_in(request):
+                answer = oauth.directory.authorize_access_token(request)
+                return jwt.get_unverified_claims(answer["id_token"])["email"]
+          message: "gets the token itself from an OAuth or OpenID Connect endpoint"
+        - code: |
+            from jose import jwt
+
+            def display_name(request):
+                return jwt.get_unverified_claims(request.session["id_token"])["name"]
+          message: "read from the application's session"
+        - code: |
+            from jose import jwt
+
+            def display_name(token):
+                return jwt.get_unverified_claims(token)["name"]
+
+            def claims_of(token, key):
+                return jwt.decode(token, key, algorithms=["RS256"])
+          message: "This file verifies tokens too."
+      must_match:
+        - |
+          from jose import jwt
+          def tenant(token):
+              return jwt.get_unverified_claims(token)["tenant"]
+
+          def current_tenant(request):
+              return tenant(request.headers["X-Member"])
+        # Used before the check.
+        - |
+          from jose import jwt
+
+          def open_account(token, key):
+              claims = jwt.get_unverified_claims(token)
+              create_account(claims["email"])
+              return jwt.decode(token, key, algorithms=["RS256"])
+        # A request fills the session.
+        - |
+          from jose import jwt
+
+          def enter(request):
+              request.session["id_token"] = request.POST["token"]
+
+          def display_name(request):
+              return jwt.get_unverified_claims(request.session["id_token"])["name"]
+      must_not_match:
+        - |
+          from jose import jwt
+          def tenant(token):
+              header = jwt.get_unverified_claims(token)
+              return jwt.decode(token, keys[header["iss"]], algorithms=["RS256"])["tenant"]
+        # A token that the file has just signed.
+        - |
+          from jose import jwt
+
+          def open_session(member):
+              token = jwt.encode({"sub": member.id, "jti": new_id()}, KEY, algorithm="HS256")
+              sessions.add(jwt.get_unverified_claims(token)["jti"])
+              return token
+        - |
+          from jose import jwt
+          def tenant(token):
+              return jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"])["tenant"]

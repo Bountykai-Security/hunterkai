@@ -1,0 +1,189 @@
+# What the answers of common functions say about a value, for tests the engine cannot work out
+# (see `value_checks` in crates/hunterkai-specs and "Undecided checks" in docs/engine-design.md).
+pack: js/value-checks
+family: js
+version: 1
+description: >-
+  What common JavaScript functions and properties say about the value they are asked about: text
+  tests, parts of a path or a URL, answers that do not depend on what a value holds, functions
+  that give back a way to run another function, and functions that never return.
+models: [javascript-builtins, node-core]
+detect: [path, fs, url, next/navigation]
+
+value_checks:
+  # Tests of a text.
+  - id: js.value.starts-with
+    paths: ["**.startsWith"]
+    says: prefix
+    value: receiver
+    against: 0
+  - id: js.value.ends-with
+    paths: ["**.endsWith"]
+    says: suffix
+    value: receiver
+    against: 0
+  - id: js.value.contains
+    paths: ["**.{includes,has,hasOwnProperty}"]
+    says: contains
+    value: receiver
+    against: 0
+  - id: js.value.has-own
+    paths: [Object.hasOwn, "**.hasOwnProperty.call"]
+    says: contains
+    value: 0
+    against: 1
+  - id: js.value.position
+    paths: ["**.{indexOf,lastIndexOf,search}"]
+    says: position
+    value: receiver
+    against: 0
+  - id: js.value.regex-test
+    paths: ["**.test"]
+    says: pattern
+    value: 0
+    against: receiver
+  - id: js.value.text-match
+    paths: ["**.match"]
+    says: pattern
+    value: receiver
+    against: 0
+  - id: js.value.number
+    paths: [isFinite, "Number.{isFinite,isInteger,isSafeInteger}"]
+    says: pattern
+    covers: whole
+    note: Each holds for numbers only.
+  - id: js.value.no-number
+    paths: [isNaN]
+    says: not-number
+  - id: js.value.absolute
+    paths: ["path.isAbsolute", "path.{posix,win32}.isAbsolute"]
+    says: absolute
+
+  # Tests of a signature.
+  - id: js.value.same-code
+    paths: [crypto.timingSafeEqual]
+    says: signature
+    value: "*"
+    note: Compares two codes in constant time.
+  - id: js.value.signature
+    paths: [crypto.verify]
+    says: signature
+    value: 1
+    note: crypto.verify(algorithm, data, key, signature).
+
+  # Answers that say nothing about what a value holds.
+  - id: js.value.truth
+    paths: [Boolean]
+    says: size
+  - id: js.value.length
+    paths: ["**.{length,size}"]
+    says: size
+    value: receiver
+  - id: js.value.kind
+    paths: [Array.isArray, Buffer.isBuffer, Number.isNaN]
+    says: nothing
+    note: Number.isNaN is true for the value NaN only, never for a text.
+  - id: js.value.any-host
+    paths:
+      - URL.canParse
+      - "validator.{isURL,isFQDN}"
+      - "{validator/lib/isURL,validator/lib/isFQDN,validator/es/lib/isURL,validator/es/lib/isFQDN}"
+      - "valid-url.{isUri,isWebUri,isHttpUri,isHttpsUri}"
+      - is-url
+      - "dns.{lookup,resolve,resolve4,resolve6}"
+      - "dns.promises.{lookup,resolve,resolve4,resolve6}"
+      - "dns/promises.{lookup,resolve,resolve4,resolve6}"
+    says: nothing
+    note: Whether a text is written like a URL or a host name, or has an address; any host passes.
+  - id: js.value.every-one
+    paths: ["**.{every,some}"]
+    says: nothing
+    value: receiver
+    note: What the function they get asks of an element is not read.
+  - id: js.value.kept-in-a-store
+    paths:
+      - "redis.createClient().{set,setNX,setEx,pSetEx,getSet,incr,incrBy,decr,decrBy,expire}"
+    says: nothing
+    note: Whether a key was new, could be stored or how often it came; every key is new once.
+  - id: js.value.file-there
+    paths:
+      - "{fs,fs-extra}.{existsSync,exists,access,accessSync,stat,statSync,lstat,lstatSync}"
+      - "{fs,fs-extra}.promises.{access,stat,lstat}"
+      - "fs/promises.{access,stat,lstat}"
+      - "fs-extra.{pathExists,pathExistsSync}"
+    says: nothing
+    note: Whether a file is there and of what kind; every readable file passes.
+  - id: js.value.kind-of-file
+    paths: ["**.{isFile,isDirectory,isSymbolicLink}"]
+    says: nothing
+    value: receiver
+
+  # Parts of a value.
+  - id: js.value.own-host
+    paths:
+      - "express.Request.hostname"
+      - "express.Request.{headers,get(),header()}.host"
+    says: own-host
+    note: The Host header of a request; before the host of any other object, which it would match.
+  - id: js.value.host
+    paths: ["**.{host,hostname,origin}"]
+    says: host
+    value: receiver
+  - id: js.value.scheme
+    paths: ["**.protocol"]
+    says: scheme
+    value: receiver
+  - id: js.value.extension
+    paths:
+      - path.extname
+      - "path.{posix,win32}.extname"
+      - "mime.{getType,lookup}"
+      - "mime-types.{lookup,contentType}"
+    says: extension
+    note: The packages for media types read the extension only, never the file.
+  - id: js.value.relative-path
+    paths: [path.relative, "path.{posix,win32}.relative"]
+    says: relative-path
+
+  - id: js.value.file-name
+    paths: ["path.parse().base", "path.{posix,win32}.parse().base"]
+    says: file-name
+    value: receiver
+
+  # The same text in another form.
+  - id: js.value.same-text
+    paths: [String]
+    says: same-text
+  - id: js.value.compiled-pattern
+    paths: [RegExp]
+    says: compiled-pattern
+  - id: js.value.same-text-of-receiver
+    paths: ["**.{toString,valueOf,href}"]
+    says: same-text
+    value: receiver
+  - id: js.value.tidied-text
+    paths:
+      - "**.{trim,trimStart,trimEnd,toLowerCase,toUpperCase,toLocaleLowerCase,toLocaleUpperCase}"
+    says: tidied-text
+    value: receiver
+
+  # Functions that give back a way to run the function they get.
+  - id: js.value.runs-function
+    paths: [util.promisify]
+    says: runs-function
+    except:
+      - "{setTimeout,setInterval,setImmediate}"
+      - "{window,globalThis,global,self,timers}.{setTimeout,setInterval,setImmediate}"
+    note: >-
+      What it gives back calls the function it gets with the same arguments, and a promise takes
+      the place of the callback. The timers have a promise form of their own, which takes the
+      delay first and no function.
+
+  # Functions that never return.
+  - id: js.value.ends-program
+    paths: [process.exit, process.abort]
+    says: never-returns
+  - id: js.value.ends-render
+    paths: ["next/navigation.{redirect,permanentRedirect,notFound,forbidden,unauthorized}"]
+    says: never-returns
+    note: Each throws an error the framework turns into its answer.

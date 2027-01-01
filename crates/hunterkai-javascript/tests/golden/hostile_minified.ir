@@ -1,0 +1,61 @@
+module hostile_minified (hostile_minified.js)
+  binding a = Value { value: 8 }
+  binding b = Value { value: 11 }
+  binding c = Value { value: 11 }
+  f0 Module hostile_minified parent=None class=None
+    v0 = const Undefined @1:160
+    v1 = const Undefined @1:164
+    v2 = const Undefined @1:172
+    v3 = func f1 @1:2
+    v4 = global window @1:123
+    v5 = func f3 @1:130
+    v6 = call#0 @1:2
+    v7 = op Unary [v6] @1:1
+    v8 = const Num("1") @1:162
+    v9 = const Num("2") @1:168
+    v10 = const Num("3") @1:170
+    v11 = select [v9, v10] @1:166
+    call#0 Plain `function(e,t){"use strict";var n=e.a||{},r=function(e){return n[e]?n[e]:t(e)};for(var o=0;o<3;o++)n[o]=r(o);e.b=r,e.c=n}` callee=v3 recv=- args=[v4, v5] -> v6 @1:2
+  f1 Function hostile_minified:<anonymous> parent=Some(0) class=None
+    param e #0 Positional v0 ann=- default=None
+    param t #1 Positional v1 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = param#1 @1:13
+    v2 = const Undefined @1:33
+    v3 = const Undefined @1:43
+    v4 = const Undefined @1:88
+    v5 = const Str("use strict") @1:16
+    v6 = v0.a @1:35
+    v7 = Object {} @1:40
+    v8 = select [v6, v7] @1:35
+    v9 = func f2 @1:45
+    v10 = const Num("0") @1:90
+    v11 = phi [v10, v15] @1:80
+    v12 = const Num("3") @1:94
+    v13 = op Compare [v11, v12] @1:92
+    v14 = call#0 @1:105
+    v15 = op Arith [v11] @1:96
+    call#0 Plain `r` callee=v9 recv=- args=[v11] -> v14 @1:105
+    store Index { base: 8, key: 11 } <- v14 @1:100
+    store Field { base: 0, name: "b" } <- v9 @1:110
+    store Field { base: 0, name: "c" } <- v8 @1:116
+  f2 Function hostile_minified:<anonymous>.r parent=Some(1) class=None
+    param e #0 Positional v0 ann=- default=None
+    capture#0 n outer=Some((1, 8))
+    capture#1 t outer=Some((1, 1))
+    v0 = param#0 @1:54
+    v1 = capture#0 @1:64
+    v2 = v1[v0] @1:64
+    v3 = capture#0 @1:69
+    v4 = v3[v0] @1:69
+    v5 = capture#1 @1:74
+    v6 = call#0 @1:74
+    v7 = select [v4, v6] @1:64
+    call#0 Plain `t` callee=v5 recv=- args=[v0] -> v6 @1:74
+    return v7
+  f3 Function hostile_minified:<anonymous>#1 parent=Some(0) class=None
+    param e #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:139
+    v1 = const Str("v") @1:148
+    v2 = concat ["v", v0] @1:148
+    return v2

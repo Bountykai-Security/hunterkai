@@ -1,0 +1,41 @@
+module decorated_class_and_method (decorated_class_and_method.py)
+  binding UserView = Class { class: 0 }
+  class#0 decorated_class_and_method.UserView bases=[3] methods=[2, 3] in f0
+  f0 Module decorated_class_and_method parent=None class=None
+    v0 = global register @1:2
+    v1 = const Str("users") @1:11
+    v2 = call#0 @1:2
+    v3 = global View @2:16
+    v4 = class#0 @2:1
+    v5 = call#1 @1:1
+    call#0 Plain `register` callee=v0 recv=- args=[v1] -> v2 @1:2
+    call#1 Decorator `register("users")` callee=v2 recv=- args=[v4] -> v5 @1:1
+  f1 ClassBody decorated_class_and_method.UserView parent=Some(0) class=Some(0)
+    v0 = global route @3:6
+    v1 = const Str("/users") @3:12
+    v2 = call#0 @3:6
+    v3 = func f2 @4:5
+    v4 = call#1 @3:5
+    v5 = global staticmethod @7:6
+    v6 = global cache @8:6
+    v7 = func f3 @9:5
+    v8 = call#2 @8:5
+    v9 = call#3 @7:5
+    call#0 Plain `route` callee=v0 recv=- args=[v1] -> v2 @3:6
+    call#1 Decorator `route("/users")` callee=v2 recv=- args=[v3] -> v4 @3:5
+    call#2 Decorator `cache` callee=v6 recv=- args=[v7] -> v8 @8:5
+    call#3 Decorator `staticmethod` callee=v5 recv=- args=[v8] -> v9 @7:5
+  f2 Method decorated_class_and_method.UserView.get parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    param request #1 Positional v1 ann=- default=None
+    decorator route v2 call=Some(0)
+    v0 = param#0 @4:13
+    v1 = param#1 @4:19
+    v2 = v1.args @5:16
+    return v2
+  f3 StaticMethod decorated_class_and_method.UserView.helper parent=Some(1) class=Some(0)
+    param x #0 Positional v0 ann=- default=None
+    decorator staticmethod v5 call=None
+    decorator cache v6 call=None
+    v0 = param#0 @9:16
+    return v0

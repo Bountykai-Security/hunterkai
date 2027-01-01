@@ -1,0 +1,18 @@
+module loop_closure_capture (loop_closure_capture.py)
+  binding make_handlers = Function { func: 1 }
+  f0 Module loop_closure_capture parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function loop_closure_capture.make_handlers parent=Some(0) class=None
+    param names #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:19
+    v1 = List {} @2:16
+    v2 = iter v0 @3:9
+    v3 = v1.append @4:9
+    v4 = func f2 @4:25
+    v5 = call#0 @4:9
+    call#0 Plain `handlers.append` callee=v3 recv=v1 args=[v4] -> v5 @4:9
+    return v1
+  f2 Lambda loop_closure_capture.make_handlers.<lambda> parent=Some(1) class=None
+    capture#0 name outer=Some((1, 2))
+    v0 = capture#0 @4:33
+    return v0

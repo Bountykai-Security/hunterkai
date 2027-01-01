@@ -1,0 +1,40 @@
+module function_params (function_params.py)
+  binding f = Function { func: 1 }
+  binding g = Function { func: 2 }
+  binding h = Function { func: 3 }
+  f0 Module function_params parent=None class=None
+    v0 = const Num("1") @1:12
+    v1 = const Num("2") @1:20
+    v2 = global default @1:35
+    v3 = call#0 @1:35
+    v4 = func f1 @1:1
+    v5 = const Str("z") @5:27
+    v6 = func f2 @5:1
+    v7 = func f3 @9:1
+    call#0 Plain `default` callee=v2 recv=- args=[] -> v3 @1:35
+  f1 Function function_params.f parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    param b #1 Positional v1 ann=- default=Some(0)
+    param c #2 Positional v2 ann=- default=Some(1)
+    param args #3 VarArgs v3 ann=- default=None
+    param d #4 KeywordOnly v4 ann=- default=None
+    param e #5 KeywordOnly v5 ann=- default=Some(3)
+    param kwargs #6 KwArgs v6 ann=- default=None
+    v0 = param#0 @1:7
+    v1 = param#1 @1:10
+    v2 = param#2 @1:18
+    v3 = param#3 @1:23
+    v4 = param#4 @1:30
+    v5 = param#5 @1:33
+    v6 = param#6 @1:46
+    return v0
+  f2 Function function_params.g parent=Some(0) class=None
+    param x #0 Positional v0 ann=int default=None
+    param y #1 KeywordOnly v1 ann=str default=Some(5)
+    v0 = param#0 @5:7
+    v1 = param#1 @5:18
+    return v0
+  f3 Function function_params.h parent=Some(0) class=None async
+    param only #0 KeywordOnly v0 ann=- default=None
+    v0 = param#0 @9:16
+    return v0

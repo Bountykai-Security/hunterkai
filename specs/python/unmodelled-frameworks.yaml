@@ -1,0 +1,75 @@
+# Python web frameworks HunterKai has no model for.
+#
+# Each entry has the framework's name, as reports print it, and the modules whose import shows
+# that an application serves requests with it. A listed module also names everything under it
+# (`pyramid` names `pyramid.config`). A dotted one also names the member taken from its parent
+# (`aiohttp.web` names `from aiohttp import web`) and code that reaches it through the parent
+# (`import tornado`, then `tornado.web.Application`). An entry models nothing. It makes the
+# coverage ledger and every report say that request data entering through the framework is not
+# followed, and the route inventory that the routes registered through it are missing.
+# `routes: false` is for a library through which no application registers an HTTP route: the
+# inventory does not name it. When a framework gets a model, delete its entry and list its
+# modules under `detect` of the pack that models it.
+#
+# List only frameworks that hand a request's data to the handlers an application writes, by
+# modules that code serving requests imports. What a client or a build script imports too says
+# nothing about requests: leave such a module out, or list it under `except` when it lies under
+# a listed one.
+pack: python/unmodelled-frameworks
+family: python
+version: 1
+description: >-
+  Web and API frameworks whose requests are not followed: the names reports print, and the
+  modules that show one is in use.
+
+unmodelled_frameworks:
+  # HTTP servers and frameworks. The server modules alone are listed for a library that also has
+  # a client (aiohttp, Tornado, Twisted): using the client serves no request.
+  - {name: Pyramid, modules: [pyramid]}
+  - {name: aiohttp.web, modules: [aiohttp.web]}
+  - {name: Tornado, modules: [tornado.web]}
+  - {name: Sanic, modules: [sanic]}
+  - {name: Quart, modules: [quart]}
+  - {name: Litestar, modules: [litestar, starlite]}
+  - {name: Falcon, modules: [falcon]}
+  - {name: Bottle, modules: [bottle]}
+  - {name: CherryPy, modules: [cherrypy]}
+  - {name: BlackSheep, modules: [blacksheep], except: [blacksheep.client]}
+  - {name: Robyn, modules: [robyn]}
+  - {name: Masonite, modules: [masonite]}
+  - {name: Twisted Web, modules: [twisted.web.server, twisted.web.resource]}
+  - {name: Klein, modules: [klein]}
+  - {name: hug, modules: [hug]}
+  - {name: Connexion, modules: [connexion]}
+  # By what an API is made of: the module of the Ninja build tool has the same name.
+  - {name: Django Ninja, modules: [ninja.NinjaAPI, ninja.Router, ninja.Schema, ninja_extra]}
+  - {name: Chalice, modules: [chalice]}
+
+  # Socket servers: the messages clients send. The packages that hold a client too are listed by
+  # the parts of their server. The routers of Django Channels give consumers addresses, those that
+  # answer HTTP requests as well; the others register no HTTP route.
+  - {name: Django Channels, modules: [channels]}
+  - {name: Flask-SocketIO, modules: [flask_socketio], routes: false}
+  - name: python-socketio
+    routes: false
+    modules:
+      - socketio.Server
+      - socketio.AsyncServer
+      - socketio.WSGIApp
+      - socketio.ASGIApp
+      - socketio.Namespace
+      - socketio.AsyncNamespace
+  - name: websockets
+    routes: false
+    modules:
+      - websockets.serve
+      - websockets.unix_serve
+      - websockets.server
+      - websockets.asyncio.server
+      - websockets.sync.server
+      - websockets.legacy.server
+
+  # GraphQL servers: the arguments of resolvers.
+  - {name: Strawberry GraphQL, modules: [strawberry]}
+  - {name: Graphene, modules: [graphene]}
+  - {name: Ariadne, modules: [ariadne]}

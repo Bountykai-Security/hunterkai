@@ -1,0 +1,44 @@
+module ts_param_properties (ts_param_properties.ts)
+  binding Service = Class { class: 0 }
+  class#0 ts_param_properties:Service bases=[] methods=[1, 2] in f0
+    field cache = Some((1, 8)) static=false
+    field db = Some((1, 0)) static=false
+    field name = Some((1, 2)) static=false
+    field log = Some((1, 5)) static=false
+  f0 Module ts_param_properties parent=None class=None
+    v0 = class#0 @2:1
+  f1 Constructor ts_param_properties:Service.constructor parent=Some(0) class=Some(0)
+    param db #0 Positional v0 ann=Db default=None
+    param name #1 Positional v2 ann=string default=None
+    param plain #2 Positional v4 ann=number default=None
+    param log #3 Positional v5 ann=Logger default=None
+    v0 = param#0 @4:15
+    v1 = this @4:15
+    v2 = param#1 @4:31
+    v3 = this @4:31
+    v4 = param#2 @4:61
+    v5 = param#3 @4:76
+    v6 = this @4:76
+    v7 = global Map @3:23
+    v8 = call#0 @3:19
+    v9 = this @3:19
+    v10 = this @5:5
+    v11 = const Num("0") @5:26
+    v12 = op Compare [v4, v11] @5:18
+    call#0 New `Map` callee=v7 recv=- args=[] -> v8 @3:19
+    store Field { base: 1, name: "db" } <- v0 @4:15
+    store Field { base: 3, name: "name" } <- v2 @4:31
+    store Field { base: 6, name: "log" } <- v5 @4:76
+    store Field { base: 9, name: "cache" } <- v8 @3:19
+    store Field { base: 10, name: "ready" } <- v12 @5:5
+    keeps its receiver, calling []
+  f2 Method ts_param_properties:Service.query parent=Some(0) class=Some(0)
+    param sql #0 Positional v0 ann=string default=None
+    v0 = param#0 @7:9
+    v1 = this @7:31
+    v2 = v1.db @7:31
+    v3 = v2.run @7:31
+    v4 = call#0 @7:31
+    call#0 Plain `this.db.run` callee=v3 recv=v2 args=[v0] -> v4 @7:31
+    keeps its receiver, calling []
+    return v4

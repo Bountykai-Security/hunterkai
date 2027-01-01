@@ -1,0 +1,31 @@
+module await_yield (await_yield.js)
+  binding load = Function { func: 1 }
+  binding steps = Function { func: 2 }
+  f0 Module await_yield parent=None class=None
+    v0 = func f1 @2:1
+    v1 = func f2 @7:1
+  f1 Function await_yield:load parent=Some(0) class=None async
+    param api #0 Positional v0 ann=- default=None
+    param id #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:21
+    v1 = param#1 @2:26
+    v2 = v0.get @3:21
+    v3 = call#0 @3:21
+    v4 = await v3 @3:15
+    v5 = v4.json @4:22
+    v6 = call#1 @4:22
+    v7 = await v6 @4:16
+    v8 = v7.data @5:10
+    call#0 Plain `api.get` callee=v2 recv=v0 args=[v1] -> v3 @3:21
+    call#1 Plain `res.json` callee=v5 recv=v4 args=[] -> v6 @4:22
+    return v8
+  f2 Function await_yield:steps parent=Some(0) class=None generator
+    param start #0 Positional v0 ann=- default=None
+    v0 = param#0 @7:17
+    v1 = unknown value sent into a generator @8:17
+    v2 = global more @9:10
+    v3 = call#0 @9:10
+    v4 = iter v3 @9:3
+    call#0 Plain `more` callee=v2 recv=- args=[v1] -> v3 @9:10
+    return v0, v4
+  unsupported yield_expression @8:17

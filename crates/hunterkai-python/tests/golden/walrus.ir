@@ -1,0 +1,38 @@
+module walrus (walrus.py)
+  import#0 Module local=re module=re member=- in f0
+  binding re = Import { import: 0 }
+  binding m = Value { value: 4 }
+  binding chunk = Value { value: 13 }
+  binding y = Value { value: 19 }
+  binding values = Value { value: 20 }
+  f0 Module walrus parent=None class=None
+    v0 = import#0 @1:8
+    v1 = v0.match @3:10
+    v2 = global pattern @3:19
+    v3 = global text @3:28
+    v4 = call#0 @3:10
+    v5 = global print @4:5
+    v6 = v4.group @4:11
+    v7 = const Num("1") @4:19
+    v8 = call#1 @4:11
+    v9 = call#2 @4:5
+    v10 = global stream @6:17
+    v11 = v10.read @6:17
+    v12 = const Num("1024") @6:29
+    v13 = call#3 @6:17
+    v14 = global handle @7:5
+    v15 = call#4 @7:5
+    v16 = global data @9:22
+    v17 = iter v16 @9:17
+    v18 = global transform @9:36
+    v19 = call#5 @9:36
+    v20 = List {v19} @9:10
+    v21 = global print @10:1
+    v22 = call#6 @10:1
+    call#0 Plain `re.match` callee=v1 recv=v0 args=[v2, v3] -> v4 @3:10
+    call#1 Plain `m.group` callee=v6 recv=v4 args=[v7] -> v8 @4:11
+    call#2 Plain `print` callee=v5 recv=- args=[v8] -> v9 @4:5
+    call#3 Plain `stream.read` callee=v11 recv=v10 args=[v12] -> v13 @6:17
+    call#4 Plain `handle` callee=v14 recv=- args=[v13] -> v15 @7:5
+    call#5 Plain `transform` callee=v18 recv=- args=[v17] -> v19 @9:36
+    call#6 Plain `print` callee=v21 recv=- args=[v19] -> v22 @10:1

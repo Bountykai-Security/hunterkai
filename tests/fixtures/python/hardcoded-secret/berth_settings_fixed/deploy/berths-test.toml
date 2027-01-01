@@ -1,0 +1,3 @@
+[session]
+lifetime = 3600
+signing_key = "${BERTHS_SIGNING_KEY}"

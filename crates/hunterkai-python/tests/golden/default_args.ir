@@ -1,0 +1,35 @@
+module default_args (default_args.py)
+  binding handler = Function { func: 1 }
+  binding Service = Class { class: 0 }
+  class#0 default_args.Service bases=[] methods=[3] in f0
+  f0 Module default_args parent=None class=None
+    v0 = global Depends @1:16
+    v1 = global get_db @1:24
+    v2 = call#0 @1:16
+    v3 = global Query @1:42
+    v4 = const Null @1:48
+    v5 = call#1 @1:42
+    v6 = global DEFAULT_LIMIT @1:64
+    v7 = func f1 @1:1
+    v8 = class#0 @5:1
+    call#0 Plain `Depends` callee=v0 recv=- args=[v1] -> v2 @1:16
+    call#1 Plain `Query` callee=v3 recv=- args=[v4] -> v5 @1:42
+  f1 Function default_args.handler parent=Some(0) class=None
+    param db #0 Positional v0 ann=- default=Some(2)
+    param q #1 Positional v1 ann=str default=Some(5)
+    param limit #2 KeywordOnly v2 ann=- default=Some(6)
+    v0 = param#0 @1:13
+    v1 = param#1 @1:33
+    v2 = param#2 @1:58
+    return v0
+  f2 ClassBody default_args.Service parent=Some(0) class=Some(0)
+    v0 = global settings @6:27
+    v1 = v0.TIMEOUT @6:27
+    v2 = func f3 @6:5
+  f3 Method default_args.Service.run parent=Some(2) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    param timeout #1 Positional v1 ann=- default=Some(1)
+    v0 = param#0 @6:13
+    v1 = param#1 @6:19
+    keeps its receiver, calling []
+    return v1

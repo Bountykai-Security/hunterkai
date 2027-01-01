@@ -1,0 +1,36 @@
+module class_basic (class_basic.py)
+  binding Base = Class { class: 0 }
+  binding User = Class { class: 1 }
+  class#0 class_basic.Base bases=[] methods=[] in f0
+  class#1 class_basic.User bases=[0, 2] methods=[3, 4] in f0
+    field table = Some((2, 0)) static=true
+    field count = Some((2, 1)) static=true
+  f0 Module class_basic parent=None class=None
+    v0 = class#0 @1:1
+    v1 = global mixins @5:18
+    v2 = v1.Serializable @5:18
+    v3 = global Meta @5:49
+    v4 = class#1 @5:1
+    also uses v3
+  f1 ClassBody class_basic.Base parent=Some(0) class=Some(0)
+  f2 ClassBody class_basic.User parent=Some(0) class=Some(1)
+    v0 = const Str("users") @6:13
+    v1 = const Num("0") @7:13
+    v2 = func f3 @9:5
+    v3 = func f4 @12:5
+  f3 Constructor class_basic.User.__init__ parent=Some(2) class=Some(1)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @9:18
+    v1 = param#1 @9:24
+    store Field { base: 0, name: "name" } <- v1 @10:9
+    keeps its receiver, calling []
+  f4 Method class_basic.User.greet parent=Some(2) class=Some(1)
+    param self #0 Receiver v0 ann=- default=None
+    param other #1 Positional v1 ann=- default=None
+    v0 = param#0 @12:15
+    v1 = param#1 @12:21
+    v2 = v0.name @13:24
+    v3 = concat ["hi ", v2, v1] @13:16
+    keeps its receiver, calling []
+    return v3

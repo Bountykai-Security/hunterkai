@@ -1,0 +1,374 @@
+module field_stores (field_stores.py)
+  binding Report = Class { class: 0 }
+  binding Watched = Class { class: 1 }
+  binding OnOneBranch = Class { class: 2 }
+  binding OnEveryBranch = Class { class: 3 }
+  binding InTry = Class { class: 4 }
+  binding Lazy = Class { class: 5 }
+  binding Letters = Class { class: 6 }
+  binding options = Function { func: 16 }
+  binding shared = Function { func: 17 }
+  binding keys = Function { func: 18 }
+  binding built = Function { func: 19 }
+  binding awaited = Function { func: 20 }
+  binding BaseInTry = Class { class: 7 }
+  binding BaseByName = Class { class: 8 }
+  binding BaseLast = Class { class: 9 }
+  binding OfAnother = Class { class: 10 }
+  binding Hooks = Class { class: 11 }
+  class#0 field_stores.Report bases=[] methods=[2] in f0
+  class#1 field_stores.Watched bases=[] methods=[4] in f0
+  class#2 field_stores.OnOneBranch bases=[] methods=[6] in f0
+  class#3 field_stores.OnEveryBranch bases=[] methods=[8] in f0
+  class#4 field_stores.InTry bases=[] methods=[10] in f0
+  class#5 field_stores.Lazy bases=[] methods=[12] in f0
+  class#6 field_stores.Letters bases=[] methods=[15] in f0
+  class#7 field_stores.BaseInTry bases=[0] methods=[22] in f0
+  class#8 field_stores.BaseByName bases=[0] methods=[24] in f0
+  class#9 field_stores.BaseLast bases=[0] methods=[26] in f0
+  class#10 field_stores.OfAnother bases=[] methods=[28] in f0
+  class#11 field_stores.Hooks bases=[] methods=[30] in f0
+  class#12 field_stores.Hooks.install.Hook bases=[2] methods=[] in f30
+  f0 Module field_stores parent=None class=None
+    v0 = class#0 @1:1
+    v1 = class#1 @14:1
+    v2 = class#2 @21:1
+    v3 = class#3 @28:1
+    v4 = class#4 @39:1
+    v5 = class#5 @48:1
+    v6 = class#6 @55:1
+    v7 = func f16 @63:1
+    v8 = func f17 @70:1
+    v9 = func f18 @77:1
+    v10 = func f19 @84:1
+    v11 = func f20 @93:1
+    v12 = class#7 @100:1
+    v13 = class#8 @108:1
+    v14 = class#9 @114:1
+    v15 = class#10 @125:1
+    v16 = class#11 @130:1
+  f1 ClassBody field_stores.Report parent=Some(0) class=Some(0)
+    v0 = func f2 @2:5
+  f2 Constructor field_stores.Report.__init__ parent=Some(1) class=Some(0)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    param parts #2 Positional v2 ann=- default=None
+    v0 = param#0 @2:18
+    v1 = param#1 @2:24
+    v2 = param#2 @2:30
+    v3 = super @3:9
+    v4 = v3.__init__ @3:9
+    v5 = call#0 @3:9
+    v6 = v2.0 @6:25
+    v7 = global split @7:33
+    v8 = v0.name @7:39
+    v9 = call#1 @7:33
+    v10 = unpack v9[0] @7:9
+    v11 = unpack v9[1] @7:21
+    v12 = global clean @8:21
+    v13 = v0.name @8:27
+    v14 = call#2 @8:21
+    v15 = global join @9:21
+    v16 = global ROOT @9:26
+    v17 = v0.name @9:32
+    v18 = call#3 @9:21
+    v19 = iter v2 @10:13
+    call#0 Plain `super().__init__` callee=v4 recv=v3 args=[] -> v5 @3:9
+    call#1 Plain `split` callee=v7 recv=- args=[v8] -> v9 @7:33
+    call#2 Plain `clean` callee=v12 recv=- args=[v13] -> v14 @8:21
+    call#3 Plain `join` callee=v15 recv=- args=[v16, v17] -> v18 @9:21
+    store Field { base: 0, name: "name" } <- v1 @4:9
+    store Field { base: 0, name: "title" } <- v1 @4:21
+    store Field { base: 0, name: "name" } <- v6 @6:13
+    store Field { base: 0, name: "title" } <- v10 @7:9
+    store Field { base: 0, name: "kind" } <- v11 @7:21
+    store Field { base: 0, name: "name" } <- v14 @8:9
+    store Field { base: 0, name: "path" } <- v18 @9:9
+    store Field { base: 0, name: "path" } <- v19 @11:13
+    keeps its receiver, calling []
+    calls 1 base constructor(s) first
+    replaced store#0 of v0 read by [8, 13] touching kind, name, title
+    replaced store#1 of v0 read by [] touching kind, name, title
+    replaced store#2 of v0 read by [8, 13] touching kind, name, title
+  f3 ClassBody field_stores.Watched parent=Some(0) class=Some(1)
+    v0 = func f4 @15:5
+  f4 Constructor field_stores.Watched.__init__ parent=Some(3) class=Some(1)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @15:18
+    v1 = param#1 @15:24
+    v2 = global register @17:9
+    v3 = call#0 @17:9
+    v4 = global clean @18:21
+    v5 = call#1 @18:21
+    call#0 Plain `register` callee=v2 recv=- args=[v0] -> v3 @17:9
+    call#1 Plain `clean` callee=v4 recv=- args=[v1] -> v5 @18:21
+    store Field { base: 0, name: "name" } <- v1 @16:9
+    store Field { base: 0, name: "name" } <- v5 @18:9
+  f5 ClassBody field_stores.OnOneBranch parent=Some(0) class=Some(2)
+    v0 = func f6 @22:5
+  f6 Constructor field_stores.OnOneBranch.__init__ parent=Some(5) class=Some(2)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @22:18
+    v1 = param#1 @22:24
+    v2 = v1.startswith @24:12
+    v3 = const Str(".") @24:28
+    v4 = call#0 @24:12
+    v5 = global clean @25:25
+    v6 = call#1 @25:25
+    call#0 Plain `name.startswith` callee=v2 recv=v1 args=[v3] -> v4 @24:12
+    call#1 Plain `clean` callee=v5 recv=- args=[v1] -> v6 @25:25
+    store Field { base: 0, name: "name" } <- v1 @23:9
+    store Field { base: 0, name: "name" } <- v6 @25:13
+    keeps its receiver, calling []
+  f7 ClassBody field_stores.OnEveryBranch parent=Some(0) class=Some(3)
+    v0 = func f8 @29:5
+  f8 Constructor field_stores.OnEveryBranch.__init__ parent=Some(7) class=Some(3)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @29:18
+    v1 = param#1 @29:24
+    v2 = v1.startswith @31:12
+    v3 = const Str(".") @31:28
+    v4 = call#0 @31:12
+    v5 = const Str("hidden") @32:25
+    v6 = op Unary [v1] @33:14
+    v7 = global ValueError @34:19
+    v8 = call#1 @34:19
+    v9 = global clean @36:25
+    v10 = call#2 @36:25
+    call#0 Plain `name.startswith` callee=v2 recv=v1 args=[v3] -> v4 @31:12
+    call#1 Plain `ValueError` callee=v7 recv=- args=[v1] -> v8 @34:19
+    call#2 Plain `clean` callee=v9 recv=- args=[v1] -> v10 @36:25
+    store Field { base: 0, name: "name" } <- v1 @30:9
+    store Field { base: 0, name: "name" } <- v5 @32:13
+    store Field { base: 0, name: "name" } <- v10 @36:13
+    keeps its receiver, calling []
+    replaced store#0 of v0 read by [] touching name
+  f9 ClassBody field_stores.InTry parent=Some(0) class=Some(4)
+    v0 = func f10 @40:5
+  f10 Constructor field_stores.InTry.__init__ parent=Some(9) class=Some(4)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @40:18
+    v1 = param#1 @40:24
+    v2 = global clean @43:25
+    v3 = call#0 @43:25
+    v4 = global ValueError @44:16
+    v5 = global log @45:13
+    v6 = v0.name @45:17
+    v7 = call#1 @45:13
+    call#0 Plain `clean` callee=v2 recv=- args=[v1] -> v3 @43:25
+    call#1 Plain `log` callee=v5 recv=- args=[v6] -> v7 @45:13
+    store Field { base: 0, name: "name" } <- v1 @42:13
+    store Field { base: 0, name: "name" } <- v3 @43:13
+    keeps its receiver, calling []
+  f11 ClassBody field_stores.Lazy parent=Some(0) class=Some(5)
+    v0 = func f12 @49:5
+  f12 Constructor field_stores.Lazy.__init__ parent=Some(11) class=Some(5)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @49:18
+    v1 = param#1 @49:24
+    v2 = func f13 @51:21
+    v3 = global clean @52:21
+    v4 = v0.read @52:27
+    v5 = call#0 @52:27
+    v6 = call#1 @52:21
+    call#0 Plain `self.read` callee=v4 recv=v0 args=[] -> v5 @52:27
+    call#1 Plain `clean` callee=v3 recv=- args=[v5] -> v6 @52:21
+    store Field { base: 0, name: "name" } <- v1 @50:9
+    store Field { base: 0, name: "read" } <- v2 @51:9
+    store Field { base: 0, name: "name" } <- v6 @52:9
+  f13 Lambda field_stores.Lazy.__init__.<lambda> parent=Some(12) class=None
+    capture#0 self outer=Some((12, 0))
+    v0 = capture#0 @51:29
+    v1 = v0.name @51:29
+    return v1
+  f14 ClassBody field_stores.Letters parent=Some(0) class=Some(6)
+    v0 = func f15 @56:5
+  f15 Constructor field_stores.Letters.__init__ parent=Some(14) class=Some(6)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @56:18
+    v1 = param#1 @56:24
+    v2 = v0.name @58:40
+    v3 = iter v2 @58:35
+    v4 = v3.isalpha @58:53
+    v5 = call#0 @58:53
+    v6 = checked v3 by check#0 @58:29
+    v7 = List {v6} @58:28
+    v8 = concat [v7] @58:21
+    v9 = iter v1 @59:35
+    v10 = v0.name @59:53
+    v11 = op Compare [v9, v10] @59:48
+    v12 = checked v9 by check#1 @59:29
+    v13 = List {v12} @59:28
+    v14 = concat [v13] @59:21
+    v15 = const Str("x") @60:21
+    call#0 Plain `c.isalpha` callee=v4 recv=v3 args=[] -> v5 @58:53
+    store Field { base: 0, name: "name" } <- v1 @57:9
+    store Field { base: 0, name: "name" } <- v8 @58:9
+    store Field { base: 0, name: "name" } <- v14 @59:9
+    store Field { base: 0, name: "name" } <- v15 @60:9
+    replaced store#0 of v0 read by [2] touching name
+    check#0 v5 @58:53
+    check#1 in v11 @59:48
+  f16 Function field_stores.options parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @63:13
+    v1 = Dict {} @64:12
+    v2 = global clean @66:20
+    v3 = v1.name @66:26
+    v4 = call#0 @66:20
+    v5 = global run @67:5
+    v6 = call#1 @67:5
+    call#0 Plain `clean` callee=v2 recv=- args=[v3] -> v4 @66:20
+    call#1 Plain `run` callee=v5 recv=- args=[v1] -> v6 @67:5
+    store Field { base: 1, name: "name" } <- v0 @65:5
+    store Field { base: 1, name: "name" } <- v4 @66:5
+    replaced store#0 of v1 read by [3] touching name
+  f17 Function field_stores.shared parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @70:12
+    v1 = Dict {} @71:12
+    v2 = global clean @74:20
+    v3 = v1.name @74:26
+    v4 = call#0 @74:20
+    call#0 Plain `clean` callee=v2 recv=- args=[v3] -> v4 @74:20
+    store Field { base: 1, name: "name" } <- v0 @73:5
+    store Field { base: 1, name: "name" } <- v4 @74:5
+  f18 Function field_stores.keys parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @77:10
+    v1 = Dict {} @78:12
+    v2 = const Str("one") @80:15
+    v3 = const Str("bytes") @81:18
+    v4 = const Bytes("1") @81:10
+    store Field { base: 1, name: "1" } <- v0 @79:5
+    store Field { base: 1, name: "1" } <- v2 @80:5
+    store Index { base: 1, key: 4 } <- v3 @81:5
+  f19 Function field_stores.built parent=Some(0) class=None
+    param names #0 Positional v0 ann=- default=None
+    v0 = param#0 @84:11
+    v1 = iter v0 @85:9
+    v2 = global Report @86:18
+    v3 = List {} @86:31
+    v4 = call#0 @86:18
+    v5 = const Str(".txt") @88:24
+    v6 = global clean @89:23
+    v7 = v4.name @89:29
+    v8 = call#1 @89:23
+    v9 = v4.save @90:9
+    v10 = call#2 @90:9
+    call#0 Plain `Report` callee=v2 recv=- args=[v1, v3] -> v4 @86:18
+    call#1 Plain `clean` callee=v6 recv=- args=[v7] -> v8 @89:23
+    call#2 Plain `report.save` callee=v9 recv=v4 args=[] -> v10 @90:9
+    store Field { base: 4, name: "name" } <- v1 @87:9
+    store Field { base: 4, name: "name" } <- v5 (augmented) @88:9
+    store Field { base: 4, name: "name" } <- v8 @89:9
+    replaced store#0 of v4 read by [7] touching name
+    replaced store#1 of v4 read by [7] touching name
+  f20 Function field_stores.awaited parent=Some(0) class=None async
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @93:19
+    v1 = global Report @94:14
+    v2 = List {} @94:27
+    v3 = call#0 @94:14
+    v4 = global tick @96:11
+    v5 = call#1 @96:11
+    v6 = await v5 @96:5
+    v7 = const Str("x") @97:19
+    call#0 Plain `Report` callee=v1 recv=- args=[v0, v2] -> v3 @94:14
+    call#1 Plain `tick` callee=v4 recv=- args=[] -> v5 @96:11
+    store Field { base: 3, name: "name" } <- v0 @95:5
+    store Field { base: 3, name: "name" } <- v7 @97:5
+  f21 ClassBody field_stores.BaseInTry parent=Some(0) class=Some(7)
+    v0 = func f22 @101:5
+  f22 Constructor field_stores.BaseInTry.__init__ parent=Some(21) class=Some(7)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @101:18
+    v1 = param#1 @101:24
+    v2 = super @103:13
+    v3 = v2.__init__ @103:13
+    v4 = List {} @103:36
+    v5 = call#0 @103:13
+    v6 = global ValueError @104:16
+    v7 = const Str("x") @105:25
+    call#0 Plain `super().__init__` callee=v3 recv=v2 args=[v1, v4] -> v5 @103:13
+    store Field { base: 0, name: "name" } <- v7 @105:13
+    keeps its receiver, calling []
+  f23 ClassBody field_stores.BaseByName parent=Some(0) class=Some(8)
+    v0 = func f24 @109:5
+  f24 Constructor field_stores.BaseByName.__init__ parent=Some(23) class=Some(8)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @109:18
+    v1 = param#1 @109:24
+    v2 = global Report @110:9
+    v3 = v2.__init__ @110:9
+    v4 = List {} @110:37
+    v5 = call#0 @110:9
+    v6 = super @111:9
+    v7 = v6.__init__ @111:9
+    v8 = List {} @111:32
+    v9 = call#1 @111:9
+    call#0 Plain `Report.__init__` callee=v3 recv=v2 args=[v0, v1, v4] -> v5 @110:9
+    call#1 Plain `super().__init__` callee=v7 recv=v6 args=[v1, v8] -> v9 @111:9
+    calls 1 base constructor(s) first
+  f25 ClassBody field_stores.BaseLast parent=Some(0) class=Some(9)
+    v0 = func f26 @115:5
+  f26 Constructor field_stores.BaseLast.__init__ parent=Some(25) class=Some(9)
+    param self #0 Receiver v0 ann=- default=None
+    param name #1 Positional v1 ann=- default=None
+    v0 = param#0 @115:18
+    v1 = param#1 @115:24
+    v2 = const Str("last") @116:21
+    v3 = const Num("1") @118:27
+    v4 = super @121:9
+    v5 = v4.__init__ @121:9
+    v6 = v0.parts @121:32
+    v7 = call#0 @121:9
+    v8 = const Str("x") @122:21
+    call#0 Plain `super().__init__` callee=v5 recv=v4 args=[v1, v6] -> v7 @121:9
+    store Field { base: 0, name: "kind" } <- v2 @116:9
+    store Field { base: 0, name: "count" } <- v3 (augmented) @118:13
+    store Field { base: 0, name: "name" } <- v8 @122:9
+    keeps its receiver, calling []
+    calls 1 base constructor(s) first
+    touches count, kind, parts before a base constructor
+  f27 ClassBody field_stores.OfAnother parent=Some(0) class=Some(10)
+    v0 = func f28 @126:5
+  f28 Method field_stores.OfAnother.again parent=Some(27) class=Some(10)
+    param self #0 Receiver v0 ann=- default=None
+    param report #1 Positional v1 ann=- default=None
+    param name #2 Positional v2 ann=- default=None
+    v0 = param#0 @126:15
+    v1 = param#1 @126:21
+    v2 = param#2 @126:29
+    v3 = global Report @127:15
+    v4 = super @127:9
+    v5 = v4.__init__ @127:9
+    v6 = List {} @127:46
+    v7 = call#0 @127:9
+    call#0 Plain `super(Report, report).__init__` callee=v5 recv=v4 args=[v2, v6] -> v7 @127:9
+    calls super for another object
+  f29 ClassBody field_stores.Hooks parent=Some(0) class=Some(11)
+    v0 = func f30 @131:5
+  f30 Method field_stores.Hooks.install parent=Some(29) class=Some(11)
+    param self #0 Receiver v0 ann=- default=None
+    v0 = param#0 @131:17
+    v1 = func f31 @132:9
+    v2 = global Report @135:20
+    v3 = class#12 @135:9
+    v4 = global TABLE @138:13
+    deletes from v4
+    also uses v0
+    also uses v0
+    also uses v0
+  f31 Function field_stores.Hooks.install.hook parent=Some(30) class=None
+    param size #0 Positional v0 ann=- default=None
+    v0 = param#0 @132:18
+  f32 ClassBody field_stores.Hooks.install.Hook parent=Some(30) class=Some(12)

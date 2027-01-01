@@ -1,0 +1,32 @@
+module module_bindings (module_bindings.py)
+  import#0 Module local=json module=json member=- in f0
+  import#1 Module local=json module=simplejson member=- in f0
+  binding json = Import { import: 0 }
+  binding json = Import { import: 1 }
+  binding helper = Function { func: 1 }
+  binding helper = Function { func: 2 }
+  binding value = Value { value: 9 }
+  binding loop_var = Value { value: 13 }
+  f0 Module module_bindings parent=None class=None
+    v0 = import#0 @2:12
+    v1 = global ImportError @3:8
+    v2 = import#1 @4:12
+    v3 = phi [v0, v2] @1:1
+    v4 = global PY2 @6:4
+    v5 = func f1 @7:5
+    v6 = func f2 @10:5
+    v7 = phi [v5, v6] @6:1
+    v8 = const Num("1") @13:9
+    v9 = const Num("2") @14:9
+    v10 = global range @16:17
+    v11 = const Num("3") @16:23
+    v12 = call#0 @16:17
+    v13 = iter v12 @16:5
+    v14 = const Num("1") @19:8
+    call#0 Plain `range` callee=v10 recv=- args=[v11] -> v12 @16:17
+  f1 Function module_bindings.helper parent=Some(0) class=None
+    v0 = const Num("1") @8:16
+    return v0
+  f2 Function module_bindings.helper#2 parent=Some(0) class=None
+    v0 = const Num("2") @11:16
+    return v0

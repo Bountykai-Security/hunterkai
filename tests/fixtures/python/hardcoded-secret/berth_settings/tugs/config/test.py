@@ -1,0 +1,2 @@
+DEBUG = False
+SESSION_SECRET = "towline-0123456789"

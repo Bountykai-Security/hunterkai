@@ -1,0 +1,33 @@
+module class_implicit_ctor (class_implicit_ctor.js)
+  binding Handler = Class { class: 0 }
+  binding Anon = Class { class: 1 }
+  class#0 class_implicit_ctor:Handler bases=[] methods=[1, 2] in f0
+    field name = Some((2, 0)) static=false
+    field handle = Some((2, 2)) static=false
+  class#1 class_implicit_ctor:Anon bases=[] methods=[] in f0
+    field tag = Some((0, 2)) static=true
+  f0 Module class_implicit_ctor parent=None class=None
+    v0 = class#0 @2:1
+    v1 = class#1 @7:14
+    v2 = const Str("a") @8:16
+  f1 Method class_implicit_ctor:Handler.process parent=Some(0) class=Some(0)
+    param body #0 Positional v0 ann=- default=None
+    v0 = param#0 @5:11
+    keeps its receiver, calling []
+    return v0
+  f2 Constructor class_implicit_ctor:Handler.constructor parent=Some(0) class=Some(0)
+    v0 = const Str("h") @3:10
+    v1 = this @3:10
+    v2 = func f3 @4:12
+    v3 = this @4:12
+    store Field { base: 1, name: "name" } <- v0 @3:10
+    store Field { base: 3, name: "handle" } <- v2 @4:12
+  f3 Arrow class_implicit_ctor:Handler.handle parent=Some(2) class=None
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:13
+    v1 = this @4:21
+    v2 = v1.process @4:21
+    v3 = v0.body @4:34
+    v4 = call#0 @4:21
+    call#0 Plain `this.process` callee=v2 recv=v1 args=[v3] -> v4 @4:21
+    return v4

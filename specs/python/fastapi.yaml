@@ -1,0 +1,766 @@
+# FastAPI and Starlette. See builtins.yaml for the conventions shared by every pack.
+#
+# Every parameter of a path operation is request data (path, query, header, cookie, form or
+# body), except dependencies (`= Depends(...)`, `= Security(...)`), parameters whose type FastAPI
+# validates into a value that cannot carry injection syntax (`checked_types` in pydantic.yaml),
+# database and client handles (only a dependency can supply them), and the request, upload and
+# framework objects, whose fields are modelled as sources instead.
+pack: python/fastapi
+family: python
+version: 1
+description: >-
+  FastAPI and Starlette: path operations on applications and routers, Starlette routes, request,
+  upload and WebSocket data sources, and redirect, HTML and file responses.
+models: [fastapi, starlette]
+detect: [fastapi, starlette]
+
+types:
+  - id: py.fastapi.type.app
+    paths: ["fastapi.FastAPI()", "fastapi.applications.FastAPI()"]
+    type: fastapi.FastAPI
+  - id: py.fastapi.type.router
+    paths: ["fastapi.APIRouter()", "fastapi.routing.APIRouter()"]
+    type: fastapi.APIRouter
+  - id: py.fastapi.type.starlette-app
+    paths: ["starlette.applications.Starlette()"]
+    type: starlette.applications.Starlette
+  - id: py.fastapi.type.request
+    paths: [fastapi.Request, fastapi.requests.Request, starlette.requests.HTTPConnection]
+    type: starlette.requests.Request
+  - id: py.fastapi.type.upload
+    paths: [fastapi.UploadFile, fastapi.datastructures.UploadFile]
+    type: starlette.datastructures.UploadFile
+  - id: py.fastapi.type.websocket
+    paths: [fastapi.WebSocket, fastapi.websockets.WebSocket]
+    type: starlette.websockets.WebSocket
+
+decorators:
+  - id: py.fastapi.route
+    paths: ["fastapi.{FastAPI,APIRouter}.{get,post,put,patch,delete,options,head,trace,api_route,websocket}"]
+    all_params: user-input
+    except_default: ["fastapi.{Depends(),Security()}", "fastapi.params.{Depends(),Security()}"]
+    except_checked_types: true
+    # A header chooses no open redirect (see py.fastapi.request-headers).
+    except_classes:
+      "fastapi.Header()": [open-redirect]
+      "fastapi.params.Header()": [open-redirect]
+    except_type:
+      # Framework objects; their fields are modelled as sources instead.
+      - starlette.requests.Request
+      - starlette.requests.HTTPConnection
+      - starlette.websockets.WebSocket
+      - starlette.datastructures.UploadFile
+      - fastapi.Request
+      - fastapi.requests.Request
+      - fastapi.WebSocket
+      - fastapi.websockets.WebSocket
+      - fastapi.UploadFile
+      - fastapi.datastructures.UploadFile
+      - fastapi.BackgroundTasks
+      - starlette.background.BackgroundTasks
+      - fastapi.Response
+      - starlette.responses.Response
+      - fastapi.security.SecurityScopes
+      # Database and client handles: FastAPI cannot build these from request data, so such a
+      # parameter is always a dependency, also when it is declared as Annotated[T, Depends()].
+      - sqlalchemy.orm.Session
+      - sqlalchemy.orm.ScopedSession
+      - sqlmodel.Session
+      - sqlalchemy.engine.Engine
+      - sqlalchemy.engine.Connection
+      - sqlalchemy.ext.asyncio.AsyncSession
+      - sqlalchemy.ext.asyncio.AsyncEngine
+      - sqlalchemy.ext.asyncio.AsyncConnection
+      - psycopg.Connection
+      - psycopg.AsyncConnection
+      - asyncpg.Connection
+      - asyncpg.pool.Pool
+      - pymongo.database.Database
+      - pymongo.collection.Collection
+      - motor.motor_asyncio.AsyncIOMotorDatabase
+      - motor.motor_asyncio.AsyncIOMotorCollection
+      - redis.Redis
+      - redis.asyncio.Redis
+      - httpx.Client
+      - httpx.AsyncClient
+      - requests.Session
+      - aiohttp.ClientSession
+    annotation_types:
+      fastapi.Request: starlette.requests.Request
+      fastapi.requests.Request: starlette.requests.Request
+      starlette.requests.Request: starlette.requests.Request
+      fastapi.UploadFile: starlette.datastructures.UploadFile
+      fastapi.datastructures.UploadFile: starlette.datastructures.UploadFile
+      starlette.datastructures.UploadFile: starlette.datastructures.UploadFile
+      fastapi.WebSocket: starlette.websockets.WebSocket
+      fastapi.websockets.WebSocket: starlette.websockets.WebSocket
+      starlette.websockets.WebSocket: starlette.websockets.WebSocket
+    route_arg: 0
+    note: >-
+      FastAPI validates every parameter with Pydantic before the handler runs, so a number, a
+      UUID, a date, a Literal choice or a member of an enumeration cannot carry injection syntax.
+  - id: py.fastapi.request-hooks
+    paths:
+      - "fastapi.FastAPI.{middleware,exception_handler}"
+      - "starlette.applications.Starlette.{middleware,exception_handler}"
+    params:
+      - {index: 0, type: starlette.requests.Request}
+    note: HTTP middleware and exception handlers receive the request as their first parameter.
+
+callbacks:
+  - id: py.fastapi.starlette-route
+    paths: [starlette.routing.Route, "starlette.applications.Starlette.add_route", "starlette.routing.Router.add_route"]
+    callbacks: [1, endpoint, route]
+    params:
+      - {index: 0, type: starlette.requests.Request}
+    route_arg: 0
+  - id: py.fastapi.starlette-websocket-route
+    paths:
+      - starlette.routing.WebSocketRoute
+      - "starlette.applications.Starlette.add_websocket_route"
+      - "starlette.routing.Router.add_websocket_route"
+    callbacks: [1, endpoint, route]
+    params:
+      - {index: 0, type: starlette.websockets.WebSocket}
+    route_arg: 0
+
+class_methods:
+  - id: py.fastapi.starlette-http-endpoint
+    bases: [starlette.endpoints.HTTPEndpoint]
+    methods: [get, post, put, patch, delete, head, options]
+    params:
+      - {index: 1, type: starlette.requests.Request}
+    note: Class-based Starlette endpoints; parameter 0 is self.
+  - id: py.fastapi.starlette-websocket-endpoint
+    bases: [starlette.endpoints.WebSocketEndpoint]
+    methods: [on_connect, on_receive, on_disconnect]
+    params:
+      - {index: 1, type: starlette.websockets.WebSocket}
+  - id: py.fastapi.starlette-websocket-message
+    bases: [starlette.endpoints.WebSocketEndpoint]
+    methods: [on_receive]
+    params:
+      - {index: 2, source: user-input}
+    note: on_receive gets each message the client sends, already decoded.
+
+sources:
+  - id: py.fastapi.request-params
+    paths: ["starlette.requests.Request.{query_params,path_params}"]
+    texts: [starlette.requests.Request.path_params]
+    named_texts: [starlette.requests.Request.query_params]
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/calculate")
+        async def calculate(request: Request):
+            sink(request.query_params.get("expression", ""))
+      must_not_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/report")
+        async def report(request: Request):
+            sink(int(request.query_params.get("page", "1")))
+
+  - id: py.fastapi.request-headers
+    paths: [starlette.requests.Request.headers]
+    named_texts: [starlette.requests.Request.headers]
+    except_classes: [open-redirect]
+    note: >-
+      The headers of the request. They choose no open redirect: a page of another site cannot
+      make a visitor's browser send a header, and the Referer names the page the visitor came
+      from. The same holds for a parameter declared with Header().
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/preferences")
+        async def preferences(request: Request):
+            sink(request.headers.get("x-layout"))
+      must_not_flow:
+        - |
+          from fastapi import FastAPI, Request
+
+          from hunterkai_test import sink
+
+          app = FastAPI()
+
+
+          @app.get("/preferences")
+          async def preferences(request: Request):
+              sink(int(request.headers.get("x-page-size", "20")))
+        - |
+          from fastapi import FastAPI, Request
+          from fastapi.responses import RedirectResponse
+
+          app = FastAPI()
+
+
+          @app.post("/preferences")
+          async def save_preferences(request: Request):
+              return RedirectResponse(request.headers.get("referer", "/preferences"))
+
+  - id: py.fastapi.request-cookies
+    paths: [starlette.requests.Request.cookies]
+    named_texts: [starlette.requests.Request.cookies]
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/preferences")
+        async def preferences(request: Request):
+            sink(request.cookies.get("layout"))
+      must_not_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/preferences")
+        async def preferences(request: Request):
+            sink(int(request.cookies.get("page-size", "20")))
+
+  - id: py.fastapi.request-url
+    paths: ["starlette.requests.Request.{url,base_url}"]
+    texts: ["starlette.requests.Request.{url,base_url}"]
+    note: base_url comes from the Host header the client sent.
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/trace")
+        async def trace(request: Request):
+            sink(request.url.query)
+      must_not_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/trace")
+        async def trace(request: Request):
+            sink(len(str(request.url)))
+
+  - id: py.fastapi.request-body
+    paths: ["starlette.requests.Request.{json(),form(),body(),stream()}"]
+    texts: ["starlette.requests.Request.{body(),stream()}"]
+    named_texts: ["starlette.requests.Request.form()"]
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.post("/rules")
+        async def create_rule(request: Request):
+            payload = await request.json()
+            sink(payload["condition"])
+      must_not_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.post("/rules")
+        async def create_rule(request: Request):
+            payload = await request.json()
+            sink(int(payload["priority"]))
+
+  - id: py.fastapi.upload-filename
+    paths: [starlette.datastructures.UploadFile.filename]
+    texts: [starlette.datastructures.UploadFile.filename]
+    note: The file name the client sent with an upload.
+    tests:
+      must_flow: |
+        import os
+
+        from fastapi import FastAPI, UploadFile
+
+        app = FastAPI()
+
+
+        @app.post("/upload")
+        async def upload(document: UploadFile):
+            with open(os.path.join("/srv/uploads", document.filename), "wb") as handle:
+                handle.write(await document.read())
+      must_not_flow: |
+        import os
+        import uuid
+
+        from fastapi import FastAPI, UploadFile
+
+        app = FastAPI()
+
+
+        @app.post("/upload")
+        async def upload(document: UploadFile):
+            with open(os.path.join("/srv/uploads", uuid.uuid4().hex), "wb") as handle:
+                handle.write(await document.read())
+
+  - id: py.fastapi.upload-content
+    paths: ["starlette.datastructures.UploadFile.{read(),file,content_type,headers}"]
+    texts: ["starlette.datastructures.UploadFile.{read(),content_type}"]
+    named_texts: [starlette.datastructures.UploadFile.headers]
+    tests:
+      must_flow: |
+        import pickle
+
+        from fastapi import FastAPI, UploadFile
+
+        app = FastAPI()
+
+
+        @app.post("/models")
+        async def import_model(model: UploadFile):
+            state = pickle.loads(await model.read())
+      must_not_flow: |
+        import json
+
+        from fastapi import FastAPI, UploadFile
+
+        app = FastAPI()
+
+
+        @app.post("/models")
+        async def import_model(model: UploadFile):
+            state = json.loads(await model.read())
+
+  - id: py.fastapi.websocket
+    paths:
+      - "starlette.websockets.WebSocket.{receive_text(),receive_json(),receive_bytes(),receive(),iter_text(),iter_json(),iter_bytes()}"
+      - "starlette.websockets.WebSocket.{query_params,path_params,headers,cookies,url}"
+    texts:
+      - "starlette.websockets.WebSocket.{receive_text(),receive_bytes(),iter_text(),iter_bytes()}"
+      - "starlette.websockets.WebSocket.{path_params,url}"
+    named_texts: ["starlette.websockets.WebSocket.{query_params,headers,cookies}"]
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, WebSocket
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.websocket("/console")
+        async def console(websocket: WebSocket):
+            await websocket.accept()
+            command = await websocket.receive_text()
+            sink(command)
+      must_not_flow: |
+        from fastapi import FastAPI, WebSocket
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.websocket("/console")
+        async def console(websocket: WebSocket):
+            await websocket.accept()
+            lines = int(await websocket.receive_text())
+            sink(lines)
+
+# URL objects and the address of a request, for the URL host positions of request-forgery and
+# redirect sinks (see stdlib.yaml, "Values that are a URL").
+url_joins:
+  - id: py.fastapi.url
+    paths: [starlette.datastructures.URL]
+    reference: {arg: 0, keyword: url}
+    note: URL(url) takes a URL apart; the object is a string-like form of the same URL.
+    tests:
+      must_flow: |
+        import httpx
+        from starlette.datastructures import URL
+
+        from hunterkai_test import source
+
+        response = httpx.get(str(URL(source())), timeout=5)
+      must_not_flow: |
+        import httpx
+        from starlette.datastructures import URL
+
+        from hunterkai_test import source
+
+        response = httpx.get(str(URL("https://api.example.com/items/" + source())), timeout=5)
+
+url_values:
+  - id: py.fastapi.url-object
+    paths: ["starlette.datastructures.{URL,URL()}"]
+    parts:
+      scheme: scheme
+      netloc: authority
+      username: authority
+      password: authority
+      hostname: authority
+      port: authority
+      path: path
+      query: query
+      fragment: fragment
+    changes:
+      replace: named
+      include_query_params: query
+      append_query_params: query
+      replace_query_params: query
+      remove_query_params: query
+    immutable: true
+    note: >-
+      The parts of a Starlette URL. Every method returns another URL: replace() with the named
+      parts replaced, the others with query parameters added, replaced or removed.
+    tests:
+      must_flow: |
+        import httpx
+        from starlette.datastructures import URL
+
+        from hunterkai_test import source
+
+        target = URL("https://api.example.com/items").replace(hostname=source())
+        response = httpx.get(str(target), timeout=5)
+      must_not_flow: |
+        import httpx
+        from starlette.datastructures import URL
+
+        from hunterkai_test import source
+
+        target = URL("https://api.example.com/items").include_query_params(q=source())
+        response = httpx.get(str(target), timeout=5)
+
+  - id: py.fastapi.request-address
+    paths: ["starlette.requests.Request.{url,base_url}"]
+    parts:
+      scheme: scheme
+      netloc: authority
+      username: authority
+      password: authority
+      hostname: authority
+      port: authority
+      path: path
+      query: query
+      fragment: fragment
+    changes:
+      replace: named
+      include_query_params: query
+      append_query_params: query
+      replace_query_params: query
+      remove_query_params: query
+    absolute: true
+    immutable: true
+    own: [open-redirect]
+    note: >-
+      The absolute URL of the request, and the application's base URL as the request addressed
+      it. A browser took the host from the address it asked for, so a redirect to it stays on
+      the site.
+    tests:
+      must_flow: |
+        import httpx
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import source
+
+        app = FastAPI()
+
+
+        @app.get("/status")
+        async def status(request: Request):
+            async with httpx.AsyncClient(timeout=5) as client:
+                return (await client.get(f"{request.base_url}api/status?of={source()}")).json()
+      must_not_flow: |
+        from fastapi import FastAPI, Request
+        from fastapi.responses import RedirectResponse
+
+        from hunterkai_test import source
+
+        app = FastAPI()
+
+
+        @app.get("/reload")
+        async def reload(request: Request):
+            return RedirectResponse(f"{request.url}#item-{source()}")
+
+served_roots:
+  - id: py.fastapi.static-files
+    calls: [starlette.staticfiles.StaticFiles, fastapi.staticfiles.StaticFiles]
+    arg: directory
+    note: >-
+      A StaticFiles app serves every file under its directory once it is mounted on the
+      application; a relative directory resolves against the working directory.
+
+sinks:
+  - id: py.fastapi.redirect
+    paths: ["{fastapi,starlette}.responses.RedirectResponse"]
+    class: open-redirect
+    args: [0, url]
+    position: redirect-host
+    fix_note: redirect-allowlist
+    tests:
+      must_flow: |
+        from fastapi.responses import RedirectResponse
+
+        from hunterkai_test import source
+
+        next_url = source()
+        response = RedirectResponse(next_url)
+      must_not_flow: |
+        from urllib.parse import quote
+
+        from fastapi.responses import RedirectResponse
+
+        from hunterkai_test import source
+
+        slug = source()
+        response = RedirectResponse("/articles/" + quote(slug))
+
+  - id: py.fastapi.html-response
+    paths: ["{fastapi,starlette}.responses.HTMLResponse"]
+    class: xss-reflected
+    args: [0, content]
+    position: html
+    fix_note: xss-escape-output
+    tests:
+      must_flow: |
+        from fastapi.responses import HTMLResponse
+
+        from hunterkai_test import source
+
+        name = source()
+        response = HTMLResponse("<h1>Hello " + name + "</h1>")
+      must_not_flow: |
+        import html
+
+        from fastapi.responses import HTMLResponse
+
+        from hunterkai_test import source
+
+        name = source()
+        response = HTMLResponse("<h1>Hello " + html.escape(name) + "</h1>")
+
+  - id: py.fastapi.html-media-type
+    paths: ["{fastapi,starlette}.responses.Response", fastapi.Response]
+    class: xss-reflected
+    args: [0, content]
+    position: html
+    when:
+      - arg: media_type
+        equals: text/html
+    fix_note: xss-escape-output
+    note: A plain Response is served as HTML only when its media type says so.
+    tests:
+      must_flow: |
+        from fastapi import Response
+
+        from hunterkai_test import source
+
+        name = source()
+        response = Response("<h1>Hello " + name + "</h1>", media_type="text/html")
+      must_not_flow: |
+        from fastapi import Response
+
+        from hunterkai_test import source
+
+        name = source()
+        response = Response("Hello " + name, media_type="text/plain")
+
+  - id: py.fastapi.file-response
+    paths: ["{fastapi,starlette}.responses.FileResponse"]
+    class: path-traversal
+    args: [0, path]
+    position: file-path
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        from fastapi.responses import FileResponse
+
+        from hunterkai_test import source
+
+        name = source()
+        response = FileResponse("/srv/exports/" + name)
+      must_not_flow: |
+        import os
+
+        from fastapi.responses import FileResponse
+
+        from hunterkai_test import source
+
+        name = os.path.basename(source())
+        response = FileResponse(os.path.join("/srv/exports", name))
+
+propagators:
+  - id: py.fastapi.multidict-read
+    paths: ["starlette.requests.Request.{query_params,headers,cookies,path_params}.{getlist,multi_items}"]
+    from: [receiver]
+    texts: ["starlette.requests.Request.{query_params,headers,cookies}.getlist"]
+    tests:
+      must_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/filter")
+        async def filter_items(request: Request):
+            for clause in request.query_params.getlist("where"):
+                sink(clause)
+      must_not_flow: |
+        from fastapi import FastAPI, Request
+
+        from hunterkai_test import sink
+
+        app = FastAPI()
+
+
+        @app.get("/filter")
+        async def filter_items(request: Request):
+            for item_id in request.query_params.getlist("id"):
+                sink(int(item_id))
+
+  - id: py.fastapi.url-replace
+    paths:
+      - "starlette.datastructures.{URL,URL()}.**.replace"
+      - "starlette.requests.Request.{url,base_url}.**.replace"
+    from: [receiver, "*"]
+    note: >-
+      replace() of a URL takes its components by name. The method of the same name of a string
+      takes a replacement as its second argument, which is all its own row follows.
+    tests:
+      must_flow: |
+        from starlette.datastructures import URL
+
+        from hunterkai_test import source, sink
+
+        sink(URL("/items").replace(path=source()))
+      must_not_flow: |
+        from starlette.datastructures import URL
+
+        from hunterkai_test import source, sink
+
+        sink(URL("/items").replace(path=str(int(source()))))
+
+# Route inventory (FastAPI's path operation, router, dependency and security documentation, and
+# Starlette's routing and authentication documentation). Path operations register on an
+# application or an APIRouter; include_router mounts a router under a prefix with dependencies
+# that run before each of its routes, and a router's own prefix and dependencies apply too.
+# Dependencies declared with Depends or Security (in a parameter's default, its Annotated
+# metadata or a dependencies list) run before the handler. Every other parameter of a path
+# operation is request data, except the framework objects it may ask for.
+routes:
+  - id: py.fastapi.path-operation
+    kind: decorator
+    paths: ["fastapi.{FastAPI,APIRouter}.{get,post,put,patch,delete,options,head,trace}"]
+    path_arg: 0
+    method_from_name: true
+    dependencies_arg: dependencies
+    request_params:
+      except_default: ["fastapi.{Depends(),Security()}", "fastapi.params.{Depends(),Security()}"]
+      except_type:
+        - starlette.requests.Request
+        - starlette.requests.HTTPConnection
+        - starlette.websockets.WebSocket
+        - starlette.background.BackgroundTasks
+        - fastapi.BackgroundTasks
+        - starlette.responses.Response
+        - fastapi.Response
+        - fastapi.security.SecurityScopes
+  - id: py.fastapi.api-route
+    kind: decorator
+    paths: ["fastapi.{FastAPI,APIRouter}.api_route"]
+    path_arg: 0
+    method_arg: methods
+    methods: [GET]
+    dependencies_arg: dependencies
+    request_params:
+      except_default: ["fastapi.{Depends(),Security()}", "fastapi.params.{Depends(),Security()}"]
+      except_type: [starlette.requests.Request, starlette.requests.HTTPConnection, fastapi.security.SecurityScopes]
+  - id: py.fastapi.starlette-route-registration
+    paths: [starlette.routing.Route]
+    path_arg: 0
+    handler: [1, endpoint]
+    method_arg: methods
+    methods: [GET]
+    class_methods:
+      - {name: get, method: GET}
+      - {name: post, method: POST}
+      - {name: put, method: PUT}
+      - {name: patch, method: PATCH}
+      - {name: delete, method: DELETE}
+
+route_mounts:
+  - id: py.fastapi.include-router
+    paths: ["fastapi.{FastAPI,APIRouter}.include_router"]
+    mounted: [0, router]
+    prefix_arg: prefix
+    dependencies_arg: dependencies
+
+route_owners:
+  - id: py.fastapi.router-setup
+    paths: [fastapi.APIRouter, fastapi.routing.APIRouter]
+    prefix_arg: prefix
+    dependencies_arg: dependencies
+  - id: py.fastapi.application-setup
+    paths: [fastapi.FastAPI, fastapi.applications.FastAPI]
+    dependencies_arg: dependencies
+
+checks:
+  - id: py.fastapi.dependency-markers
+    on: marker
+    paths: ["fastapi.{Depends,Security}", "fastapi.params.{Depends,Security}"]
+    apply_args: [0, dependency]
+    role_arg: scopes
+    note: Declares a dependency on its first argument; Security with scopes also checks them.
+  - id: py.fastapi.security-schemes
+    on: dependency
+    kind: authentication
+    paths:
+      - "fastapi.security.{OAuth2PasswordBearer(),OAuth2AuthorizationCodeBearer(),OAuth2(),OpenIdConnect(),HTTPBasic(),HTTPBearer(),HTTPDigest(),APIKeyHeader(),APIKeyQuery(),APIKeyCookie()}"
+    note: A security scheme dependency reads the caller's credentials and rejects a request without them.
+  - id: py.fastapi.starlette-requires
+    on: decorator
+    kind: authentication
+    paths: [starlette.authentication.requires]
+    note: >-
+      requires(scopes) checks the scopes the authentication backend granted; any scope needs an
+      authenticated user, so it counts as an authentication check.
+  - id: py.fastapi.starlette-user-flags
+    on: read
+    kind: authentication
+    paths: ["starlette.requests.Request.user.is_authenticated"]
+
+principals:
+  - id: py.fastapi.starlette-request-user
+    paths: [starlette.requests.Request.user]
+    note: The user Starlette's authentication middleware sets on the request.

@@ -1,0 +1,1070 @@
+# Web framework configuration in Python: debug mode, CORS with credentials, cookie flags and
+# CSRF protection.
+version: 1
+family: python
+description: Debug mode, permissive CORS, insecure cookie flags and disabled CSRF protection.
+
+rules:
+  - id: py.django-debug
+    held_for_review: true
+    class: misconfiguration
+    title: Django DEBUG enabled in a settings module
+    message: >-
+      DEBUG = True makes Django show detailed error pages with source code, settings and
+      request data to anyone who triggers an error. Read DEBUG from the environment and keep it
+      off in production.
+    fix_note: debug-off-in-production
+    filters:
+      - Only a module-level `DEBUG = True` in a settings module (settings.py, settings/*.py,
+        settings_*.py, *_settings.py).
+      - Settings modules named for tests or CI are skipped.
+      - In settings for development, which the other files of the project have to confirm, the
+        finding is held at Plausible.
+    files:
+      include: ["@settings-modules"]
+      exclude: ["@test-settings"]
+    development: {}
+    query: |
+      (module
+        (expression_statement
+          (assignment left: (identifier) @name right: (true)) @report)
+        (#eq? @name "DEBUG"))
+    tests:
+      path: mysite/settings.py
+      must_match:
+        - |
+          SECRET_KEY_FILE = "/run/secrets/key"
+          DEBUG = True
+          ALLOWED_HOSTS = ["example.com"]
+        - path: mysite/settings/production.py
+          code: |
+            DEBUG = True
+        # The name of a module is no proof: these are the only settings there are.
+        - path: mysite/settings/dev.py
+          code: |
+            DEBUG = True
+        # A list that changes later, an empty one, and one that another module may replace say
+        # nothing about who is let in.
+        - |
+          DEBUG = True
+          ALLOWED_HOSTS = ["localhost"]
+          ALLOWED_HOSTS += ["shop.example.com"]
+        - |
+          DEBUG = True
+          ALLOWED_HOSTS = []
+        - |
+          DEBUG = True
+          ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+          from .deployment import *
+        - |
+          import dynaconf
+
+          DEBUG = True
+          ALLOWED_HOSTS = ["localhost"]
+          settings = dynaconf.DjangoDynaconf(__name__)
+      must_match_plausible:
+        - code: |
+            DEBUG = True
+            ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+          message: answers only the host names of its own computer
+        - path: dev_site/settings.py
+          code: |
+            DEBUG = True
+            ALLOWED_HOSTS = ["*"]
+          message: the folder of this project is named for development
+      must_not_match:
+        - |
+          import os
+          DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
+        - path: mysite/settings/testing.py
+          code: |
+            DEBUG = True
+        - path: mysite/views.py
+          code: |
+            DEBUG = True
+        - |
+          def configure():
+              DEBUG = True
+              return DEBUG
+
+  - id: py.flask-debug
+    held_for_review: true
+    class: misconfiguration
+    title: Flask or Werkzeug debug mode enabled
+    message: >-
+      Debug mode serves the Werkzeug debugger, whose console runs arbitrary Python for anyone
+      who can reach it, and shows tracebacks with source code. Never enable it outside local
+      development; read the setting from the environment.
+    fix_note: debug-off-in-production
+    filters:
+      - app.run(debug=True) on a Flask application (resolved through imports, or an object
+        named app/application in a file that imports flask), Flask-SocketIO run(debug=True).
+      - app.debug = True and app.config["DEBUG"] = True / config.update(DEBUG=True) on such an
+        application.
+      - Werkzeug run_simple(use_debugger=True) and DebuggedApplication(evalex=True).
+      - DEBUG = True inside a class whose name says it is the production configuration.
+    query: |
+      (call function: (_) @callee) @report
+      (call
+        function: (attribute object: (_) @recv attribute: (identifier) @method)
+        (#eq? @method "run")) @report
+      (assignment
+        left: (attribute object: (_) @obj attribute: (identifier) @attr)
+        right: (_) @value
+        (#eq? @attr "debug")) @report
+      (assignment
+        left: (subscript value: (_) @cfg subscript: (string) @key)
+        right: (_) @value) @report
+      (class_definition
+        name: (identifier) @class
+        body: (block
+          (expression_statement
+            (assignment left: (identifier) @name right: (true)) @report))
+        (#eq? @name "DEBUG")
+        (#match? @class "(?i)prod"))
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: ["flask.Flask().run", "flask.app.Flask().run", "flask_socketio.SocketIO().run"] }
+              - arg: { name: debug, value: { equals: true } }
+          - all:
+              - name: { capture: recv, matches: '^(app|application)$' }
+              - file_imports: ["flask", "flask.**"]
+              - arg: { name: debug, value: { equals: true } }
+          - all:
+              - path: { capture: callee, is: ["werkzeug.serving.run_simple", "werkzeug.run_simple"] }
+              - arg: { name: use_debugger, value: { equals: true } }
+          - all:
+              - path: { capture: callee, is: ["werkzeug.debug.DebuggedApplication", "werkzeug.DebuggedApplication"] }
+              - any:
+                  - arg: { name: evalex, value: { equals: true } }
+                  - arg: { pos: 1, value: { equals: true } }
+          - all:
+              - path: { capture: callee, is: "**.config.{update,from_mapping}" }
+              - file_imports: ["flask", "flask.**"]
+              - arg: { name: DEBUG, value: { equals: true } }
+          - all:
+              - value: { capture: value, equals: true }
+              - any:
+                  - path: { capture: obj, is: ["flask.Flask()", "flask.app.Flask()"] }
+                  - all:
+                      - name: { capture: obj, matches: '^(app|application)$' }
+                      - file_imports: ["flask", "flask.**"]
+          - all:
+              - value: { capture: key, string: '^DEBUG$' }
+              - value: { capture: value, equals: true }
+              - any:
+                  - path: { capture: cfg, is: ["flask.Flask().config", "flask.app.Flask().config"] }
+                  - all:
+                      - path: { capture: cfg, is: "**.config" }
+                      - file_imports: ["flask", "flask.**"]
+          - name: { capture: class, matches: '(^|_)(prod|production)(_|$)' }
+    tests:
+      must_match:
+        - |
+          from flask import Flask
+          app = Flask(__name__)
+          app.run(host="0.0.0.0", debug=True)
+        - |
+          from flask import Flask
+          from myproject import create_app
+          app = create_app()
+          app.debug = True
+        - |
+          from flask import Flask
+          app = Flask(__name__)
+          app.config["DEBUG"] = True
+        - |
+          from werkzeug.serving import run_simple
+          run_simple("0.0.0.0", 8000, application, use_debugger=True)
+        - |
+          class ProductionConfig:
+              DEBUG = True
+      must_not_match:
+        - |
+          import os
+          from flask import Flask
+          app = Flask(__name__)
+          app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
+        - |
+          import asyncio
+          asyncio.run(main(), debug=True)
+        - |
+          class DevelopmentConfig:
+              DEBUG = True
+        - |
+          class ProductCatalogConfig:
+              DEBUG = True
+        - |
+          from flask import Flask
+          app = Flask(__name__)
+          app.run(debug=False)
+
+  - id: py.cors-credentials-any-origin
+    class: misconfiguration
+    title: CORS allows credentials from any origin
+    message: >-
+      Cross-origin requests with cookies or other credentials are accepted from any origin, so
+      any website a user visits can call this API as that user and read the answers. List the
+      trusted origins explicitly, or do not allow credentials.
+    fix_note: cors-restrict-credentials
+    filters:
+      - flask_cors CORS(...) or @cross_origin(...) with supports_credentials=True and no
+        origins/resources restriction (its default is every origin), or origins="*".
+      - Starlette or FastAPI CORSMiddleware with allow_credentials=True and allow_origins
+        containing "*" (Starlette then echoes the caller's origin) or a match-all origin regex.
+      - django-cors-headers with CORS_ALLOW_ALL_ORIGINS (or CORS_ORIGIN_ALLOW_ALL) = True in a
+        settings module that also sets CORS_ALLOW_CREDENTIALS = True.
+      - Held at Plausible when only a comparison with a development value leads to it
+        (`APP_ENV == "development"`), or a setting that speaks of every origin. A branch that
+        runs unless this is production stays misuse present, and so does one behind any other
+        setting.
+    query: |
+      (call function: (_) @callee) @report
+      (module
+        (expression_statement
+          (assignment left: (identifier) @name right: (true)) @report)
+        (#match? @name "^(CORS_ALLOW_ALL_ORIGINS|CORS_ORIGIN_ALLOW_ALL)$"))
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: ["flask_cors.CORS", "flask_cors.cross_origin", "flask_cors.extension.CORS"] }
+              - arg: { name: supports_credentials, value: { equals: true } }
+              - any:
+                  - all:
+                      - arg: { name: origins, absent: true }
+                      - arg: { name: resources, absent: true }
+                  - arg: { name: origins, value: { list_has: '^\*$' } }
+                  - arg: { name: resources, value: { text: '[''"]origins[''"]\s*:\s*[''"]\*[''"]' } }
+          - all:
+              - any:
+                  - path: { capture: callee, is: ["{starlette,fastapi}.middleware.cors.CORSMiddleware"] }
+                  - arg: { pos: 0, value: { path: ["{starlette,fastapi}.middleware.cors.CORSMiddleware"] } }
+              - arg: { name: allow_credentials, value: { equals: true } }
+              - any:
+                  - arg: { name: allow_origins, value: { list_has: '^\*$' } }
+                  - arg: { name: allow_origin_regex, value: { string: '^\^?\.[*+]\$?$' } }
+          - all:
+              - name: { capture: name, matches: '^(cors_allow_all_origins|cors_origin_allow_all)$' }
+              - file_text: '(?m)^CORS_ALLOW_CREDENTIALS\s*=\s*True\b'
+    plausible:
+      - when:
+          switched:
+            names: { matches: "@every-origin-choice" }
+            options: '^(origins|resources|supports_credentials|allow_origins|allow_origin_regex|allow_credentials)$'
+        cause: configured-setting
+        note: >-
+          Every origin passes here only when {setting} says so; HunterKai does not know its value
+          where the code runs.
+    tests:
+      must_match_plausible:
+        - code: |
+            import os
+            from flask_cors import CORS
+            if os.environ.get("APP_ENV") == "development":
+                CORS(app, supports_credentials=True)
+          message: "the setting `APP_ENV` (line 3)"
+        - code: |
+            from fastapi.middleware.cors import CORSMiddleware
+            from app.config import settings
+            if settings.allow_all_origins:
+                app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True)
+          message: only when the setting
+      must_match:
+        # Nobody has to say anything for this branch to run.
+        - |
+          import os
+          from flask_cors import CORS
+          if os.environ.get("APP_ENV") != "production":
+              CORS(app, supports_credentials=True)
+        # Whether there is an interface says nothing about who may call it.
+        - |
+          from fastapi.middleware.cors import CORSMiddleware
+          from app.config import settings
+          if settings.api_enabled:
+              app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True)
+        - |
+          from flask import Flask
+          from flask_cors import CORS
+          app = Flask(__name__)
+          CORS(app, supports_credentials=True)
+        - |
+          from fastapi import FastAPI
+          from fastapi.middleware.cors import CORSMiddleware
+          app = FastAPI()
+          app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True)
+        - path: mysite/settings.py
+          code: |
+            CORS_ALLOW_ALL_ORIGINS = True
+            CORS_ALLOW_CREDENTIALS = True
+        - |
+          from flask_cors import cross_origin
+
+          @cross_origin(origins="*", supports_credentials=True)
+          def profile():
+              return {}
+      must_not_match:
+        - |
+          from flask_cors import CORS
+          CORS(app, origins=["https://app.example.com"], supports_credentials=True)
+        - |
+          from flask_cors import CORS
+          CORS(app)
+        - |
+          from fastapi.middleware.cors import CORSMiddleware
+          app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False)
+        - path: mysite/settings.py
+          code: |
+            CORS_ALLOW_ALL_ORIGINS = True
+        - |
+          from flask_cors import CORS
+          CORS(app, supports_credentials=True, **cors_options)
+
+  - id: py.cookie-insecure
+    class: misconfiguration
+    title: Session or CSRF cookie without Secure or HttpOnly
+    message: >-
+      A session or authentication cookie is configured without the Secure flag (it is sent over
+      plain HTTP) or without HttpOnly (page scripts, including injected ones, can read it).
+      Keep both flags on for cookies that carry credentials.
+    fix_note: cookie-secure-flags
+    filters:
+      - Django settings SESSION_COOKIE_SECURE, CSRF_COOKIE_SECURE or SESSION_COOKIE_HTTPONLY set
+        to False at module level in a settings module (development settings skipped).
+      - SESSION_COOKIE_HTTPONLY or REMEMBER_COOKIE_HTTPONLY set to False anywhere (both default
+        to True in Flask and Flask-Login).
+      - set_cookie(...) with httponly=False or secure=False when the cookie name says it holds a
+        session or credential (CSRF cookies are meant to be readable and are skipped; a name such
+        as auth_mode or login_redirect says that the cookie holds a setting).
+      - The same call without secure, as a keyword or in its positional place (the seventh
+        argument), in a file that imports Flask, Werkzeug, Quart, Django, Starlette, FastAPI or
+        aiohttp, whose set_cookie leaves Secure off unless asked. Other frameworks' set_cookie
+        may turn it on by default (Falcon) or take it at another position (WebOb), so a file
+        importing none of these stays silent. A call that passes **kwargs or *args may set it
+        and stays silent, and so does a cookie cleared with an empty value or a zero lifetime.
+      - Held at Plausible when only a setting or a development value leads to it and the branch
+        taken otherwise turns the same flag on (`if HOST == "localhost"`, with a secure `else`).
+        A default that is insecure, and a branch that never mentions the flag, stay misuse
+        present.
+      - Held at Plausible when the value of the cookie is true or false, a digit, or a word for a
+        state ("yes", "logged_in"), written in the program, which is no credential whatever the
+        name says. Any other constant may be a key or a password and stays misuse present. So does
+        a cookie that is signed or may be, whatever its value, by a `secret` argument (Bottle), a third
+        positional argument, which is Bottle's `secret` too, *args or **kwargs. Nobody can make the
+        signature without the key, so whoever copies such a cookie is let in with it. A cookie named
+        for the state or the nonce of a login stays too, because these must not be constants.
+      - The settings of Django are held at Plausible when the other files show that they are for
+        development or tests, as debug mode is.
+    development:
+      when:
+        - name: { capture: name, matches: '^(session_cookie_secure|csrf_cookie_secure|session_cookie_httponly)$' }
+    query: |
+      (assignment left: (identifier) @name right: (_) @value) @report
+      (assignment
+        left: (subscript value: (_) @cfg subscript: (string) @key)
+        right: (_) @value) @report
+      (call function: (_) @callee) @report
+    where:
+      - any:
+          - all:
+              - name: { capture: name, matches: '^(session_cookie_secure|csrf_cookie_secure|session_cookie_httponly)$' }
+              - value: { capture: value, equals: false }
+              - scope: { module_level: true }
+              - file_text: '(?m)^(INSTALLED_APPS|MIDDLEWARE|ROOT_URLCONF)\s*='
+          - all:
+              - name: { capture: name, matches: '^(session_cookie_httponly|remember_cookie_httponly)$' }
+              - value: { capture: value, equals: false }
+          - all:
+              - value: { capture: key, string: '^(SESSION_COOKIE_HTTPONLY|REMEMBER_COOKIE_HTTPONLY)$' }
+              - value: { capture: value, equals: false }
+          - all:
+              - path: { capture: callee, is: "**.set_cookie" }
+              - any:
+                  - arg: { pos: 0, value: { string: "@sensitive-cookie-name" } }
+                  - arg: { name: key, value: { string: "@sensitive-cookie-name" } }
+              - any:
+                  - arg: { name: httponly, value: { equals: false } }
+                  - arg: { name: secure, value: { equals: false } }
+          - all:
+              - path: { capture: callee, is: "**.set_cookie" }
+              - any:
+                  - arg: { pos: 0, value: { string: "@sensitive-cookie-name" } }
+                  - arg: { name: key, value: { string: "@sensitive-cookie-name" } }
+              - arg: { name: secure, absent: true }
+              - arg: { pos: 6, absent: true }
+              - file_imports:
+                  - "{flask,werkzeug,quart,django,starlette,fastapi,aiohttp}"
+                  - "{flask,werkzeug,quart,django,starlette,fastapi,aiohttp}.**"
+              - not: { arg: { pos: 1, value: { string: '^$' } } }
+              - not: { arg: { name: value, value: { string: '^$' } } }
+              - not: { arg: { name: max_age, value: { equals: 0 } } }
+              - not: { arg: { name: expires, value: { equals: 0 } } }
+    unless:
+      - arg: { pos: 0, value: { string: "@csrf-cookie-name" } }
+      - arg: { pos: 0, value: { string: "@setting-cookie-name" } }
+      - arg: { name: key, value: { string: "@setting-cookie-name" } }
+      - scope: { kind: class, matches: '(^|_)(dev|development|local|test|testing)(_|$)' }
+    plausible:
+      - when:
+          switched:
+            names: { matches: "@cookie-flag-choice" }
+            options: '^(session_cookie_secure|csrf_cookie_secure|session_cookie_httponly|remember_cookie_httponly|secure|httponly)$'
+            secure: [true]
+            # The frameworks leave the Secure flag off, so the other branch must set it.
+            on_by_default: false
+        cause: configured-setting
+        note: >-
+          The flag is off here only when {setting} says so; HunterKai does not know its value
+          where the code runs.
+      - when:
+          all:
+            - path: { capture: callee, is: "**.set_cookie" }
+            - not: { arg: { pos: 0, value: { string: "@login-binding-cookie-name" } } }
+            - not: { arg: { name: key, value: { string: "@login-binding-cookie-name" } } }
+            - any:
+                - arg: { pos: 1, value: { text: "@flag-or-state-literal" } }
+                - arg: { pos: 1, value: { text: '^(True|False|None|[0-9])$' } }
+                - arg: { name: value, value: { text: "@flag-or-state-literal" } }
+                - arg: { name: value, value: { text: '^(True|False|None|[0-9])$' } }
+            # Bottle signs a cookie that is given a `secret`, its third parameter ("Signed Cookies"
+            # in the user guide of Bottle, `BaseResponse.set_cookie` in its API reference).
+            - arg: { name: secret, absent: true }
+            - arg: { pos: 2, absent: true }
+        cause: assumed-safe-use
+        note: >-
+          The value of this cookie is written in the program itself, as a flag or the name of a state,
+          and the call does not sign it. Such a constant is no credential: whoever reads the cookie
+          learns nothing that they could not write themselves.
+    tests:
+      must_match_plausible:
+        # The name speaks of a login, and the value says no more than yes.
+        - code: |
+            from flask import make_response
+            def enter(response):
+                response.set_cookie("auth", "true")
+                return response
+          message: The value of this cookie is written in the program itself
+        - code: |
+            def enter(response):
+                response.set_cookie(key="session", value=True, secure=False)
+          message: The value of this cookie is written in the program itself
+        - code: |
+            SEEN = "1"
+            def enter(response):
+                response.set_cookie("login", SEEN, httponly=False)
+        - code: |
+            def enter(response):
+                response.set_cookie("porter_login", 'logged_in', httponly=False)
+        # No cookie for the state of a login: the word is only a piece of another one.
+        - code: |
+            def enter(response):
+                response.set_cookie("stateless_session", "on", httponly=False)
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            PUBLIC_SCHEME = env("PUBLIC_SCHEME")
+            if PUBLIC_SCHEME == "http":
+                SESSION_COOKIE_SECURE = False
+            else:
+                SESSION_COOKIE_SECURE = True
+          message: "the setting `PUBLIC_SCHEME` (line 3)"
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            DEBUG = env.bool("DEBUG", default=False)
+            CSRF_COOKIE_SECURE = True
+            if DEBUG:
+                CSRF_COOKIE_SECURE = False
+          message: "the setting `DEBUG`"
+      must_match:
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            SESSION_COOKIE_SECURE = False
+        - |
+          app.config["SESSION_COOKIE_HTTPONLY"] = False
+        - |
+          def login(response, token):
+              response.set_cookie("auth_token", token, httponly=False)
+              return response
+        # A signed cookie lets in whoever holds it, also when it only says yes, and arguments that
+        # the call does not show may sign it.
+        - |
+          from bottle import response
+          def enter():
+              response.set_cookie("auth", "yes", secret=KEY, httponly=False)
+        - |
+          from bottle import response
+          def enter():
+              response.set_cookie("auth", "yes", KEY, httponly=False)
+        - |
+          def enter(response, options):
+              response.set_cookie("auth", "yes", httponly=False, **options)
+        - |
+          def enter(response, rest):
+              response.set_cookie("auth", "yes", *rest, httponly=False)
+        # A constant that is a key or a password, a word that may be one, and whatever is no
+        # constant: a name, a text put together, one of two values.
+        - |
+          def enter(response):
+              response.set_cookie("auth_token", "example-0123456789abcdef", httponly=False)
+        - |
+          def enter(response):
+              response.set_cookie("auth", "opensesame", httponly=False)
+        - |
+          DOOR = "opensesame"
+          def enter(response):
+              response.set_cookie("auth", DOOR, httponly=False)
+        - |
+          def enter(response, valid):
+              response.set_cookie("auth", valid, httponly=False)
+        - |
+          def enter(response, user):
+              response.set_cookie("auth", f"{user}", httponly=False)
+        - |
+          def enter(response, token):
+              response.set_cookie("auth", "1" if token is None else token, httponly=False)
+        - |
+          def enter(response, sent):
+              flag = "1"
+              flag = sent
+              response.set_cookie("auth", flag, httponly=False)
+        # The state and the nonce of a login at another service must not be constants.
+        - |
+          def leave_for_login(response):
+              response.set_cookie("partner_login_state", "1", httponly=False)
+        - |
+          def leave_for_login(response):
+              response.set_cookie(key="login-nonce", value="0", secure=False)
+        - |
+          STATE_COOKIE = "authstate"
+          def leave_for_login(response):
+              response.set_cookie(STATE_COOKIE, "ok", httponly=False)
+        # set_cookie leaves Secure off unless asked.
+        - |
+          from flask import make_response
+          def login(token):
+              response = make_response("ok")
+              response.set_cookie("auth_token", token)
+              return response
+        - |
+          from django.http import JsonResponse
+          def login(request, sid):
+              response = JsonResponse({"ok": True})
+              response.set_cookie(key="session_id", value=sid, httponly=True, samesite="Lax")
+              return response
+        - |
+          from starlette.responses import JSONResponse
+          async def login(request):
+              response = JSONResponse({"ok": True})
+              response.set_cookie("session_id", request.state.sid, 3600, None, "/", None)
+              return response
+        # Off by default, off in both branches, and off with nothing that turns it on.
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            if env("PUBLIC_SCHEME", default="http") == "http":
+                SESSION_COOKIE_SECURE = False
+            else:
+                SESSION_COOKIE_SECURE = True
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            if env("SITE_HOST") == "localhost":
+                SESSION_COOKIE_SECURE = False
+            else:
+                SESSION_COOKIE_SECURE = False
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            if env("SITE_HOST") == "localhost":
+                SESSION_COOKIE_SECURE = False
+      must_not_match:
+        - path: mysite/settings.py
+          code: |
+            INSTALLED_APPS = ["django.contrib.sessions"]
+            SESSION_COOKIE_SECURE = True
+        - |
+          def theme(response):
+              response.set_cookie("theme", "dark", httponly=False)
+        - |
+          def csrf(response, token):
+              response.set_cookie("csrftoken", token, httponly=False)
+        # A cookie that holds a setting, a label or an address.
+        - |
+          from flask import make_response
+          def remember_view(request, response, author):
+              response.set_cookie("sideboard_drawer", "open")
+              response.set_cookie("authorship_line", author.id)
+              response.set_cookie("gate_auth_mode", "pilot", httponly=True)
+              response.set_cookie(key="login_redirect", value=request.path)
+              response.set_cookie("ferry_session_expiry", author.leaves_at, httponly=False)
+        - |
+          from flask import Response
+          def login(response, token, options):
+              response.set_cookie("auth_token", token, secure=True, httponly=True)
+              response.set_cookie("auth_token", token, secure=settings.COOKIE_SECURE)
+              response.set_cookie("auth_token", token, **options)
+              response.set_cookie("auth_token", token, 3600, None, "/", None, True)
+              response.set_cookie("auth_token", "", max_age=0)
+              response.set_cookie("auth_token", token, expires=0)
+              response.set_cookie("theme", "dark")
+        # Frameworks whose set_cookie turns Secure on by default, or takes it at another
+        # position, and code that imports no framework whose defaults are known.
+        - |
+          import falcon
+          class SignIn:
+              def on_post(self, req, resp):
+                  resp.set_cookie("session", req.context.session_id)
+        - |
+          from webob import Response
+          def sign_in(token):
+              response = Response()
+              response.set_cookie("auth_token", token, 3600, "/", None, True)
+              return response
+        - |
+          def remember(response, token):
+              response.set_cookie("auth_token", token)
+        - |
+          class DevelopmentConfig:
+              SESSION_COOKIE_HTTPONLY = False
+
+  - id: py.csrf-disabled
+    held_for_review: true
+    class: csrf
+    title: CSRF protection disabled
+    message: >-
+      CSRF protection is turned off for this view or application, so another site can make a
+      logged-in user's browser submit this request. Keep the protection on; for webhooks or
+      token-authenticated APIs, verify a signature or the bearer token instead.
+    fix_note: csrf-keep-protection
+    filters:
+      - Django's csrf_exempt (as a decorator, a call or a method_decorator argument), resolved
+        through imports, and Flask-WTF's CSRFProtect().exempt. The exemption of a view is listed
+        by default only when the view, its class or one of its decorators shows that it uses a
+        browser's session, because it signs somebody in or out, has a login decorator or mixin,
+        or reads the request's user, session or cookies, the current user, or Flask's g in a file
+        that reads the session. Without such a sign, and for a view of Django REST framework
+        (api_view, or a class based on APIView, a generic view or a view set), which checks a
+        session's requests itself, the finding is held at Plausible.
+      - Flask-WTF can exempt a whole blueprint. What an exempt() call names stays listed when the
+        file holds neither that view nor a view of that blueprint to read.
+      - WTF_CSRF_ENABLED or WTF_CSRF_CHECK_DEFAULT set to False (configuration classes named for
+        development or tests are skipped).
+      - A Django MIDDLEWARE list in a settings module that has SessionMiddleware but no
+        CsrfViewMiddleware.
+    files:
+      exclude: ["@dev-settings"]
+    query: |
+      (decorator [(identifier) (attribute)] @report)
+      (call function: (_) @callee) @report
+      (argument_list (identifier) @report (#eq? @report "csrf_exempt"))
+      (assignment left: (identifier) @name right: (_) @value) @report
+      (assignment
+        left: (subscript value: (_) @cfg subscript: (string) @key)
+        right: (_) @value) @report
+      (module
+        (expression_statement
+          (assignment left: (identifier) @mw right: (list) @list) @report)
+        (#match? @mw "^MIDDLEWARE(_CLASSES)?$"))
+    where:
+      - any:
+          - any: &view-exempted
+              - path: { is: ["django.views.decorators.csrf.csrf_exempt", "flask_wtf.csrf.CSRFProtect().exempt", "flask_wtf.CSRFProtect().exempt"] }
+              - path: { capture: callee, is: ["django.views.decorators.csrf.csrf_exempt", "flask_wtf.csrf.CSRFProtect().exempt", "flask_wtf.CSRFProtect().exempt"] }
+          - all:
+              - name: { capture: name, matches: '^(wtf_csrf_enabled|wtf_csrf_check_default)$' }
+              - value: { capture: value, equals: false }
+          - all:
+              - value: { capture: key, string: '^(WTF_CSRF_ENABLED|WTF_CSRF_CHECK_DEFAULT)$' }
+              - value: { capture: value, equals: false }
+          - all:
+              - path: { capture: callee, is: ["**.config.update", "**.config.from_mapping"] }
+              - any:
+                  - arg: { name: WTF_CSRF_ENABLED, value: { equals: false } }
+                  - arg: { name: WTF_CSRF_CHECK_DEFAULT, value: { equals: false } }
+          - all:
+              - value: { capture: list, list_has: '^django\.contrib\.sessions\.middleware\.SessionMiddleware$' }
+              - value: { capture: list, list_lacks: '^django\.middleware\.csrf\.CsrfViewMiddleware$' }
+    unless:
+      - scope: { kind: class, matches: '(^|_)(dev|development|local|test|testing)(_|$)' }
+    plausible:
+      - when:
+          all:
+            - any: *view-exempted
+            # What makes a view one of the framework's. A plain view may use the package as well,
+            # for a status code or a parser.
+            - definition_uses:
+                - rest_framework.decorators.api_view
+                - rest_framework.views.APIView
+                - "rest_framework.generics.{GenericAPIView,CreateAPIView,ListAPIView,RetrieveAPIView,DestroyAPIView,UpdateAPIView,ListCreateAPIView,RetrieveUpdateAPIView,RetrieveDestroyAPIView,RetrieveUpdateDestroyAPIView}"
+                - "rest_framework.viewsets.{ViewSet,GenericViewSet,ReadOnlyModelViewSet,ModelViewSet}"
+        cause: assumed-safe-use
+        note: >-
+          Django REST framework checks the CSRF token of a session's requests itself, whatever
+          the exemption says.
+      - when:
+          all:
+            - any: *view-exempted
+            # Django exempts one view. Flask-WTF exempts a view or a whole blueprint, whose views
+            # must be here to be read.
+            - any:
+                - path: { is: django.views.decorators.csrf.csrf_exempt }
+                - path: { capture: callee, is: django.views.decorators.csrf.csrf_exempt }
+                - definition_in_file: true
+            - not:
+                any:
+                  - definition_uses:
+                      - "**.{request,req}.{user,auser,session,COOKIES,cookies}"
+                      # Another site can sign its visitor in to an account of its own, or out.
+                      - "django.contrib.auth.{login,alogin,logout,alogout,update_session_auth_hash,aupdate_session_auth_hash}"
+                      - "django.contrib.auth.views.**"
+                      - "django.contrib.auth.decorators.{login_required,permission_required,user_passes_test}"
+                      - "django.contrib.auth.mixins.{AccessMixin,LoginRequiredMixin,PermissionRequiredMixin,UserPassesTestMixin}"
+                      - "django.contrib.admin.views.decorators.staff_member_required"
+                      - "flask.session"
+                      - "flask_login.{login_user,logout_user}"
+                      - "**.{login_required,fresh_login_required,current_user}"
+                  # What a request hook of the file loads from the session.
+                  - all:
+                      - definition_uses: flask.g
+                      - any:
+                          - file_calls: "flask.session.**"
+                          - file_text: '(^|[^.\w])session\s*\['
+        cause: assumed-safe-use
+        note: >-
+          HunterKai saw no use of a browser's session in the exempted code itself. Another site
+          can misuse the exemption only if there is one, for example in a helper it calls.
+    tests:
+      must_match:
+        - |
+          from django.contrib.auth.decorators import login_required
+          from django.views.decorators.csrf import csrf_exempt
+
+          @csrf_exempt
+          @login_required
+          def transfer(request):
+              return do_transfer(request)
+        - |
+          from django.views.decorators.csrf import csrf_exempt
+
+          @csrf_exempt
+          def transfer(request):
+              return do_transfer(request.user, request.POST["amount"])
+        # The class of an exempted method, with its bases.
+        - |
+          from django.contrib.auth.mixins import LoginRequiredMixin
+          from django.utils.decorators import method_decorator
+          from django.views import View
+          from django.views.decorators.csrf import csrf_exempt
+
+          class PayView(LoginRequiredMixin, View):
+              @method_decorator(csrf_exempt)
+              def dispatch(self, request, *args, **kwargs):
+                  return super().dispatch(request, *args, **kwargs)
+        - |
+          from django.utils.decorators import method_decorator
+          from django.views import View
+          from django.views.decorators.csrf import csrf_exempt
+
+          @method_decorator(csrf_exempt, name="dispatch")
+          class PayView(View):
+              def post(self, request):
+                  return pay(self.request.session["account"], request.POST["amount"])
+        # The view a call names, and the calls around it.
+        - |
+          from django.urls import path
+          from django.views.decorators.csrf import csrf_exempt
+
+          def pay(request):
+              return do_pay(request.user, request.POST["amount"])
+
+          urlpatterns = [path("pay/", csrf_exempt(pay))]
+        - |
+          from django.contrib.auth.decorators import login_required
+          from django.urls import path
+          from django.views.decorators.csrf import csrf_exempt
+          from .views import PayView
+          urlpatterns = [path("pay/", login_required(csrf_exempt(PayView.as_view())))]
+        - |
+          from flask import Blueprint, session
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect()
+          account = Blueprint("account", __name__)
+          csrf.exempt(account)
+
+          @account.route("/email", methods=["POST"])
+          def change_email():
+              return save_email(session["user_id"])
+        - |
+          class ProductionConfig:
+              WTF_CSRF_ENABLED = False
+        - path: mysite/settings.py
+          code: |
+            MIDDLEWARE = [
+                "django.middleware.security.SecurityMiddleware",
+                "django.contrib.sessions.middleware.SessionMiddleware",
+                # "django.middleware.csrf.CsrfViewMiddleware",
+                "django.contrib.auth.middleware.AuthenticationMiddleware",
+            ]
+        - |
+          from flask_login import current_user
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect(app)
+
+          @app.route("/profile", methods=["POST"])
+          @csrf.exempt
+          def profile():
+              return save_profile(current_user.id)
+        # Signing somebody in or out needs no session yet: another site can sign its visitor in to
+        # an account of its own.
+        - |
+          from django.contrib.auth import authenticate, login
+          from django.views.decorators.csrf import csrf_exempt
+
+          @csrf_exempt
+          def enter(request):
+              login(request, authenticate(request, code=request.POST["code"]))
+              return redirect("home")
+        - |
+          from django.contrib import auth
+          from django.views.decorators.csrf import csrf_exempt
+
+          @csrf_exempt
+          def leave(request):
+              auth.logout(request)
+              return redirect("home")
+        - |
+          from django.contrib.auth.views import PasswordChangeView
+          from django.utils.decorators import method_decorator
+          from django.views.decorators.csrf import csrf_exempt
+
+          @method_decorator(csrf_exempt, name="dispatch")
+          class ChangePassword(PasswordChangeView):
+              template_name = "change_password.html"
+        - |
+          from django.contrib.auth import views as auth_views
+          from django.urls import path
+          from django.views.decorators.csrf import csrf_exempt
+          urlpatterns = [path("enter/", csrf_exempt(auth_views.LoginView.as_view()))]
+        - |
+          from flask_login import login_user
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect(app)
+
+          @app.route("/enter", methods=["POST"])
+          @csrf.exempt
+          def enter():
+              login_user(find_member(request.form["code"]))
+              return ""
+        # The member a request hook of the file loads from the session.
+        - |
+          from flask import g, session
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect(app)
+
+          @app.before_request
+          def load_member():
+              g.member = find_member(session.get("member"))
+
+          @app.route("/address", methods=["POST"])
+          @csrf.exempt
+          def change_address():
+              g.member.move_to(request.form["address"])
+              return ""
+        # A whole blueprint, whose views stand in another file.
+        - |
+          from flask_wtf.csrf import CSRFProtect
+          from .account import account_pages
+          csrf = CSRFProtect()
+
+          def create_app():
+              app = Flask(__name__)
+              csrf.init_app(app)
+              app.register_blueprint(account_pages)
+              csrf.exempt(account_pages)
+              return app
+        # Django REST framework is used, but the view is none of its views.
+        - |
+          from django.contrib.auth.decorators import login_required
+          from django.http import JsonResponse
+          from django.views.decorators.csrf import csrf_exempt
+          from rest_framework import status
+
+          @csrf_exempt
+          @login_required
+          def close_account(request):
+              request.user.delete()
+              return JsonResponse({}, status=status.HTTP_204_NO_CONTENT)
+        - |
+          from django.http import JsonResponse
+          from django.views.decorators.csrf import csrf_exempt
+          from rest_framework.generics import get_object_or_404
+          from rest_framework.parsers import JSONParser
+
+          @csrf_exempt
+          def rename_shelf(request, pk):
+              shelf = get_object_or_404(Shelf, pk=pk, owner=request.user)
+              shelf.rename(JSONParser().parse(request)["name"])
+              return JsonResponse({})
+      must_match_plausible:
+        # A webhook that checks a signature: no session, nothing for another site to misuse.
+        - code: |
+            from django.views.decorators.csrf import csrf_exempt
+
+            @csrf_exempt
+            def parcel_event(request):
+                check_signature(request.headers["X-Signature"], request.body)
+                return note_arrival(request.body)
+          message: HunterKai saw no use of a browser's session in the exempted code itself
+        - |
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect(app)
+
+          @csrf.exempt
+          def webhook():
+              return ""
+        # The view stands in another file.
+        - |
+          from django.urls import path
+          from django.views.decorators.csrf import csrf_exempt
+          urlpatterns = [path("pay/", csrf_exempt(PayView.as_view()))]
+        # Another view of the file reads the session, the exempted one does not.
+        - |
+          from django.views.decorators.csrf import csrf_exempt
+
+          @csrf_exempt
+          def ping(request, key):
+              return record_ping(key)
+
+          def profile(request):
+              return render(request, "profile.html", {"name": request.user.name})
+        # The name of a keyword argument and a comment are no signs.
+        - |
+          from django.views.decorators.csrf import csrf_exempt
+
+          @csrf_exempt
+          def ping(request, key):
+              # Unlike request.user, the key names the check.
+              return record_ping(key, login_required=False)
+        - code: |
+            from django.views.decorators.csrf import csrf_exempt
+            from rest_framework.decorators import api_view
+            from rest_framework.response import Response
+
+            @csrf_exempt
+            @api_view(["POST"])
+            def transfer(request):
+                return Response(do_transfer(request.user, request.data))
+          message: Django REST framework checks the CSRF token
+        - code: |
+            from django.utils.decorators import method_decorator
+            from django.views.decorators.csrf import csrf_exempt
+            from rest_framework import generics
+
+            @method_decorator(csrf_exempt, name="dispatch")
+            class Shelves(generics.ListCreateAPIView):
+                def get_queryset(self):
+                    return Shelf.objects.filter(owner=self.request.user)
+          message: Django REST framework checks the CSRF token
+        # Blueprint views that are all here, and use no session.
+        - |
+          from flask import Blueprint, request
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect()
+          parcels = Blueprint("parcels", __name__)
+          csrf.exempt(parcels)
+
+          @parcels.route("/arrived", methods=["POST"])
+          def arrived():
+              return note_arrival(request.headers["X-Signature"], request.data)
+        # Flask's g without a session in the file: what a request hook loaded from a key.
+        - |
+          from flask import g, request
+          from flask_wtf.csrf import CSRFProtect
+          csrf = CSRFProtect(app)
+
+          @app.before_request
+          def load_client():
+              g.client = find_client(request.headers["X-Api-Key"])
+
+          @app.route("/weights", methods=["POST"])
+          @csrf.exempt
+          def add_weight():
+              db.session.add(Weight(client=g.client))
+              return ""
+      must_not_match:
+        - |
+          from django.views.decorators.csrf import csrf_protect
+
+          @csrf_protect
+          def transfer(request):
+              return do_transfer(request)
+        - |
+          class TestingConfig:
+              WTF_CSRF_ENABLED = False
+        - path: mysite/settings.py
+          code: |
+            MIDDLEWARE = [
+                "django.contrib.sessions.middleware.SessionMiddleware",
+                "django.middleware.csrf.CsrfViewMiddleware",
+            ]
+        - |
+          def csrf_exempt(view):
+              return view
+
+          @csrf_exempt
+          def page(request):
+              return ""
+
+  - id: py.django-allowed-hosts-any
+    class: misconfiguration
+    title: Django accepts any Host header
+    message: >-
+      ALLOWED_HOSTS contains "*", so Django accepts requests for any host name. A forged Host
+      header then reaches the absolute URLs Django builds, such as password-reset links, and
+      caches keyed by host. List the host names the site serves.
+    fix_note: hosts-allowlist
+    filters:
+      - A module-level ALLOWED_HOSTS list or tuple that contains "*", in a settings module
+        (settings.py, settings/*.py, settings_*.py, *_settings.py).
+      - Settings modules named for tests or CI are skipped.
+      - In settings for development, which the other files of the project have to confirm, the
+        finding is held at Plausible.
+    files:
+      include: ["@settings-modules"]
+      exclude: ["@test-settings"]
+    development: {}
+    query: |
+      (module
+        (expression_statement
+          (assignment left: (identifier) @name right: (_) @hosts) @report)
+        (#eq? @name "ALLOWED_HOSTS"))
+    where:
+      - value: { capture: hosts, list_has: '^\*$' }
+    tests:
+      path: mysite/settings.py
+      must_match:
+        - |
+          DEBUG = False
+          ALLOWED_HOSTS = ["*"]
+        - path: mysite/settings/production.py
+          code: |
+            ALLOWED_HOSTS = ("shop.example.com", "*")
+        - path: mysite/settings/dev.py
+          code: |
+            ALLOWED_HOSTS = ["*"]
+      must_match_plausible:
+        - path: dev_site/settings.py
+          code: |
+            ALLOWED_HOSTS = ["*"]
+          message: the folder of this project is named for development
+      must_not_match:
+        - |
+          ALLOWED_HOSTS = ["shop.example.com", ".example.com"]
+        - path: mysite/settings/ci.py
+          code: |
+            ALLOWED_HOSTS = ["*"]
+        - |
+          import os
+          ALLOWED_HOSTS = os.environ["DJANGO_ALLOWED_HOSTS"].split(",")

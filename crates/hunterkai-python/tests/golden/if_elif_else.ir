@@ -1,0 +1,21 @@
+module if_elif_else (if_elif_else.py)
+  binding pick = Function { func: 1 }
+  f0 Module if_elif_else parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function if_elif_else.pick parent=Some(0) class=None
+    param flag #0 Positional v0 ann=- default=None
+    param data #1 Positional v1 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = param#1 @1:16
+    v2 = const Num("1") @2:16
+    v3 = op Compare [v0, v2] @2:8
+    v4 = const Num("1") @4:13
+    v5 = const Num("2") @5:18
+    v6 = op Compare [v0, v5] @5:10
+    v7 = global clean @6:13
+    v8 = call#0 @6:13
+    v9 = const Null @8:13
+    v10 = phi [v1, v8, v9] @2:5
+    v11 = Tuple {v10, v4} @9:12
+    call#0 Plain `clean` callee=v7 recv=- args=[v1] -> v8 @6:13
+    return v11

@@ -1,0 +1,25 @@
+module containers (containers.py)
+  binding containers = Function { func: 1 }
+  f0 Module containers parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function containers.containers parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    param b #1 Positional v1 ann=- default=None
+    param extra #2 Positional v2 ann=- default=None
+    param kw #3 Positional v3 ann=- default=None
+    v0 = param#0 @1:16
+    v1 = param#1 @1:19
+    v2 = param#2 @1:22
+    v3 = param#3 @1:29
+    v4 = List {v0, v1, ...v2} @2:9
+    v5 = Tuple {v0, v1} @3:9
+    v6 = Tuple {v0} @4:14
+    v7 = Set {v0, v1} @5:9
+    v8 = const Num("1") @6:21
+    v9 = Dict {k: v0, [v1]: v8, ...v3, 2: v1} @6:9
+    v10 = List {} @7:9
+    v11 = Dict {} @8:9
+    v12 = Tuple {} @9:9
+    v13 = Tuple {...v2, v0} @10:9
+    v14 = Tuple {v4, v5, v6, v7, v9, v10, v11, v12, v13} @11:12
+    return v14

@@ -1,0 +1,26 @@
+# Flask-Login (from its documentation): the decorators that require a signed-in user, the
+# `current_user` proxy that holds the user of the session, and its authentication flags.
+pack: python/flask-login
+family: python
+version: 1
+description: >-
+  Flask-Login: login_required and fresh_login_required, the current_user proxy and its
+  is_authenticated and is_anonymous flags, for the route inventory.
+models: [flask-login]
+detect: [flask_login]
+
+checks:
+  - id: py.flask-login.login-required
+    on: decorator
+    kind: authentication
+    paths: ["flask_login.{login_required,fresh_login_required}", "flask_login.utils.{login_required,fresh_login_required}"]
+    note: The view runs only for a signed-in user; others get the login view or 401.
+  - id: py.flask-login.authentication-flags
+    on: read
+    kind: authentication
+    paths: ["flask_login.current_user.{is_authenticated,is_anonymous}", "flask_login.utils.current_user.{is_authenticated,is_anonymous}"]
+
+principals:
+  - id: py.flask-login.current-user
+    paths: [flask_login.current_user, flask_login.utils.current_user]
+    note: The user loaded for the current request (an anonymous user when nobody is signed in).

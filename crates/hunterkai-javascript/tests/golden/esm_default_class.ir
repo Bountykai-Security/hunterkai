@@ -1,0 +1,12 @@
+module esm_default_class (esm_default_class.js)
+  export default = Local { name: "Controller" }
+  binding Controller = Class { class: 0 }
+  class#0 esm_default_class:Controller bases=[] methods=[1] in f0
+  f0 Module esm_default_class parent=None class=None
+    v0 = class#0 @2:16
+  f1 Method esm_default_class:Controller.index parent=Some(0) class=Some(0)
+    param req #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:9
+    v1 = v0.query @3:23
+    keeps its receiver, calling []
+    return v1

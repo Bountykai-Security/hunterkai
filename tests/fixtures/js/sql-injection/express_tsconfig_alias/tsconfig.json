@@ -1,0 +1,12 @@
+{
+  // Compiler options of the order service.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {
+      "@data/*": ["src/data/*"],
+    },
+  },
+}

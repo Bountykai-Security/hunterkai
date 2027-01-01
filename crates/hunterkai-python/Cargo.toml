@@ -1,0 +1,22 @@
+[package]
+name = "hunterkai-python"
+description = "HunterKai Python lowering: tree-sitter Python to IR"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+hunterkai-core.workspace = true
+hunterkai-ir.workspace = true
+hunterkai-parse.workspace = true
+rustc-hash.workspace = true
+unicode-normalization.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

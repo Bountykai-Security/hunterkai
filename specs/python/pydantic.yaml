@@ -1,0 +1,187 @@
+# Pydantic. See builtins.yaml for the conventions shared by every pack.
+#
+# Pydantic converts and checks the value of every declared field when a model is built, and a
+# framework that validates a handler's parameters with it does the same for each parameter. A
+# number, a UUID, a date, a Literal choice or a member of an enumeration can then hold no text of
+# whoever sent the request. Types that keep the text of their input (str and its constrained
+# kinds, paths, URLs, e-mail and IP addresses, secrets) are not listed.
+pack: python/pydantic
+family: python
+version: 1
+description: >-
+  Pydantic: the types it checks and converts before the code reads a value, and the models whose
+  fields it checks that way.
+models: [pydantic]
+detect: [pydantic]
+
+checked_types:
+  - id: py.pydantic.checked-types
+    paths:
+      - "{int,float,bool}"
+      - "builtins.{int,float,bool}"
+      - uuid.UUID
+      - "datetime.{date,datetime,time,timedelta}"
+      - decimal.Decimal
+      - "{typing,typing_extensions}.Literal"
+      - "pydantic.{PositiveInt,NegativeInt,NonPositiveInt,NonNegativeInt,StrictInt,ByteSize}"
+      - "pydantic.{PositiveFloat,NegativeFloat,NonPositiveFloat,NonNegativeFloat,StrictFloat,FiniteFloat}"
+      - "pydantic.{StrictBool,UUID1,UUID3,UUID4,UUID5,UUID6,UUID7,UUID8}"
+      - "pydantic.{PastDate,FutureDate,AwareDatetime,NaiveDatetime,PastDatetime,FutureDatetime}"
+      - "pydantic.{conint(),confloat(),condecimal(),condate()}"
+      - "pydantic.types.{PositiveInt,NegativeInt,NonPositiveInt,NonNegativeInt,StrictInt,ByteSize}"
+      - "pydantic.types.{PositiveFloat,NegativeFloat,NonPositiveFloat,NonNegativeFloat,StrictFloat,FiniteFloat}"
+      - "pydantic.types.{StrictBool,UUID1,UUID3,UUID4,UUID5,UUID6,UUID7,UUID8}"
+      - "pydantic.types.{PastDate,FutureDate,AwareDatetime,NaiveDatetime,PastDatetime,FutureDatetime}"
+      - "pydantic.types.{conint(),confloat(),condecimal(),condate()}"
+    texts:
+      - "{str,bytes}"
+      - "builtins.{str,bytes}"
+      - "pydantic.{StrictStr,EmailStr,constr()}"
+      - "pydantic.types.{StrictStr,constr()}"
+      - pydantic.networks.EmailStr
+    enumerations: ["enum.{Enum,IntEnum,StrEnum,ReprEnum,Flag,IntFlag}"]
+    open_enumeration_methods: [_missing_]
+    models: [pydantic.BaseModel, pydantic.main.BaseModel, pydantic.v1.BaseModel]
+    replaced_by:
+      - paths:
+          - "pydantic.{PlainValidator,WrapValidator,SkipValidation,ValidateAs}"
+          - "pydantic.functional_validators.{PlainValidator,WrapValidator,SkipValidation,ValidateAs}"
+      - paths:
+          - "pydantic.{field_validator,model_validator}"
+          - "pydantic.functional_validators.{field_validator,model_validator}"
+        when: [{arg: mode, equals: plain}]
+      - paths:
+          - "pydantic.{field_validator,model_validator}"
+          - "pydantic.functional_validators.{field_validator,model_validator}"
+        when: [{arg: mode, equals: wrap}]
+      - paths: [setattr, builtins.setattr]
+    # Before the check (`mode="before"`, `pre=True`) a validator may return anything: what it
+    # returns is checked.
+    converted_by:
+      - paths: ["pydantic.AfterValidator", "pydantic.functional_validators.AfterValidator"]
+      - paths: ["pydantic.field_validator", "pydantic.functional_validators.field_validator"]
+        when: [{arg: mode, absent: true}]
+      - paths:
+          - "pydantic.{field_validator,model_validator}"
+          - "pydantic.functional_validators.{field_validator,model_validator}"
+        when: [{arg: mode, equals: after}]
+      - paths:
+          - "pydantic.{validator,root_validator}"
+          - "pydantic.{v1,class_validators}.{validator,root_validator}"
+          - "pydantic.deprecated.class_validators.{validator,root_validator}"
+        when: [{arg: pre, absent: true}]
+      - paths:
+          - "pydantic.{validator,root_validator}"
+          - "pydantic.{v1,class_validators}.{validator,root_validator}"
+          - "pydantic.deprecated.class_validators.{validator,root_validator}"
+        when: [{arg: pre, equals: false}]
+    note: >-
+      Plain and wrap validators may return a value Pydantic never checked, SkipValidation turns
+      the check off, and setattr() with a computed name writes any field, since assignments are
+      not checked by default. A validator that runs after the check may turn a text into an object.
+      Models built with model_construct() or model_copy() are not checked either: the engine takes
+      only a call of the class itself for a checked object.
+    tests:
+      must_flow:
+        - |
+          from fastapi import FastAPI
+          from pydantic import BaseModel
+
+          from hunterkai_test import sink
+
+          app = FastAPI()
+
+
+          class Reservation(BaseModel):
+              table: int
+              remark: str
+
+
+          @app.post("/reservations")
+          async def reserve(reservation: Reservation):
+              sink(reservation.remark)
+        - |
+          from fastapi import FastAPI
+          from pydantic import BaseModel
+
+          from hunterkai_test import sink, source
+
+          app = FastAPI()
+
+
+          class Reservation(BaseModel):
+              table: int
+
+
+          @app.post("/reservations")
+          async def reserve(reservation: Reservation):
+              reservation.table = source()
+              sink(reservation.table)
+        - |
+          from fastapi import FastAPI
+          from pydantic import BaseModel, field_validator
+
+          from hunterkai_test import sink
+
+          app = FastAPI()
+
+
+          class Reservation(BaseModel):
+              table: int
+
+              @field_validator("table", mode="plain")
+              @classmethod
+              def as_given(cls, value):
+                  return value
+
+
+          @app.post("/reservations")
+          async def reserve(reservation: Reservation):
+              sink(reservation.table)
+      must_not_flow:
+        - |
+          from fastapi import FastAPI
+          from pydantic import BaseModel
+
+          from hunterkai_test import sink
+
+          app = FastAPI()
+
+
+          class Reservation(BaseModel):
+              table: int
+              remark: str
+
+
+          @app.post("/reservations")
+          async def reserve(reservation: Reservation):
+              sink(reservation.table)
+        - |
+          import enum
+          import uuid
+
+          from pydantic import BaseModel, PositiveInt
+
+          from hunterkai_test import sink, source
+
+
+          class Seating(str, enum.Enum):
+              INDOORS = "indoors"
+              TERRACE = "terrace"
+
+
+          class Guest(BaseModel):
+              card: uuid.UUID | None = None
+              seating: Seating
+
+
+          class Reservation(BaseModel):
+              guest: Guest
+              courses: list[PositiveInt]
+
+
+          reservation = Reservation(**source())
+          sink(reservation.guest.card)
+          sink(reservation.guest.seating.value)
+          for course in reservation.courses:
+              sink(course)

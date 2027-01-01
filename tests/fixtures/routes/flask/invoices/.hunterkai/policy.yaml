@@ -1,0 +1,18 @@
+# Route policy of the invoices service.
+version: 1
+routes:
+  - path: "/staff/**"
+    require: role
+  - path: "/billing/**"
+    require: authentication
+  - path: "/"
+    require: public
+  - path: "/health"
+    require: public
+objects:
+  - model: Invoice
+    require: ownership
+    except: ["/staff/**"]
+checks:
+  - function: "staff.auth.staff_only"
+    kind: role

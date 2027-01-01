@@ -1,0 +1,113 @@
+# Template engines. See builtins.yaml for the conventions shared by every pack. Flask's and
+# Django's own template helpers are in flask.yaml and django.yaml.
+#
+# Server-side template injection: tainted text that becomes template source can run code in the
+# server. Tainted values passed to render() as context variables are safe.
+pack: python/templates
+family: python
+version: 1
+description: >-
+  Template engines that compile template source at run time: Jinja2 (Template and
+  Environment.from_string, with the sandboxed environment as the safe form), Mako and Tornado.
+models: [jinja2, mako, tornado]
+detect: [jinja2, mako, tornado.template]
+
+types:
+  - id: py.templates.type.jinja2-environment
+    paths: ["jinja2.Environment()", "jinja2.environment.Environment()", jinja2.environment.Environment]
+    type: jinja2.Environment
+  - id: py.templates.type.jinja2-sandbox
+    paths: ["jinja2.sandbox.{SandboxedEnvironment(),ImmutableSandboxedEnvironment()}"]
+    type: jinja2.sandbox.SandboxedEnvironment
+
+sinks:
+  - id: py.templates.jinja2-template
+    paths: [jinja2.Template, jinja2.environment.Template]
+    class: template-injection
+    args: [0, source]
+    position: template-source
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        from jinja2 import Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>" + greeting + "</h1>").render()
+      must_not_flow: |
+        from jinja2 import Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>{{ greeting }}</h1>", autoescape=True).render(greeting=greeting)
+
+  - id: py.templates.jinja2-from-string
+    paths: [jinja2.Environment.from_string]
+    class: template-injection
+    args: [0, source]
+    position: template-source
+    fix_note: template-static-source
+    note: The sandboxed environment restricts what a template can reach and is not a sink.
+    tests:
+      must_flow: |
+        from jinja2 import Environment
+
+        from hunterkai_test import source
+
+        env = Environment(autoescape=True)
+        layout = source()
+        page = env.from_string(layout).render(title="Report")
+      must_not_flow: |
+        from jinja2.sandbox import SandboxedEnvironment
+
+        from hunterkai_test import source
+
+        env = SandboxedEnvironment(autoescape=True)
+        layout = source()
+        page = env.from_string(layout).render(title="Report")
+
+  - id: py.templates.mako-template
+    paths: [mako.template.Template]
+    class: template-injection
+    args: [0, text]
+    position: template-source
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        from mako.template import Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>" + greeting + "</h1>").render()
+      must_not_flow: |
+        from mako.template import Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>${greeting | h}</h1>").render(greeting=greeting)
+
+  - id: py.templates.tornado-template
+    paths: [tornado.template.Template]
+    class: template-injection
+    args: [0, template_string]
+    position: template-source
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        from tornado.template import Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>" + greeting + "</h1>").generate()
+      must_not_flow: |
+        from tornado.template import Template
+
+        from hunterkai_test import source
+
+        greeting = source()
+        page = Template("<h1>{{ greeting }}</h1>").generate(greeting=greeting)

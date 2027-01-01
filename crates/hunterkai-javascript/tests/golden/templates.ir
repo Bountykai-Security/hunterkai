@@ -1,0 +1,25 @@
+module templates (templates.js)
+  binding q = Function { func: 1 }
+  f0 Module templates parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function templates:q parent=Some(0) class=None
+    param user #0 Positional v0 ann=- default=None
+    param id #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:12
+    v1 = param#1 @2:18
+    v2 = const Str("no substitutions") @3:17
+    v3 = v0.host @4:26
+    v4 = concat ["https://", v3, "/api?id=", v1] @4:15
+    v5 = concat ["b ", v1] @5:23
+    v6 = concat ["a ", v5, " c"] @5:18
+    v7 = global sql @6:16
+    v8 = concat ["SELECT * FROM t WHERE id = ", v1] @6:19
+    v9 = call#0 @6:16
+    v10 = global db @7:17
+    v11 = v10.sql @7:17
+    v12 = concat ["DELETE FROM t"] @7:23
+    v13 = call#1 @7:17
+    v14 = Array {v2, v4, v6, v9, v13} @8:10
+    call#0 TaggedTemplate `sql` callee=v7 recv=- args=[v8] -> v9 @6:16
+    call#1 TaggedTemplate `db.sql` callee=v11 recv=v10 args=[v12] -> v13 @7:17
+    return v14

@@ -1,0 +1,26 @@
+module logical_ternary (logical_ternary.js)
+  binding pick = Function { func: 1 }
+  f0 Module logical_ternary parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function logical_ternary:pick parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    param b #1 Positional v1 ann=- default=None
+    param c #2 Positional v2 ann=- default=None
+    param flag #3 Positional v3 ann=- default=None
+    v0 = param#0 @2:15
+    v1 = param#1 @2:18
+    v2 = param#2 @2:21
+    v3 = param#3 @2:24
+    v4 = select [v0, v1] @3:13
+    v5 = select [v0, v1] @4:13
+    v6 = select [v5, v2] @4:13
+    v7 = select [v0, v1] @5:13
+    v8 = v1.c @6:18
+    v9 = select [v0, v8] @6:13
+    v10 = const Str("start") @7:11
+    v11 = phi [v10, v0] @8:3
+    v12 = select [v3, v0] @8:3
+    v13 = phi [v1, v11] @9:13
+    v14 = select [v1, v2] @9:13
+    v15 = Array {v4, v6, v7, v9, v13, v14} @10:10
+    return v15

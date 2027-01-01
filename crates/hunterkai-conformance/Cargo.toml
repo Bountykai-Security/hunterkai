@@ -1,0 +1,29 @@
+[package]
+name = "hunterkai-conformance"
+description = "HunterKai conformance harnesses: spec-row snippets and the fixture corpus run through the analysis libraries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+hunterkai-core.workspace = true
+hunterkai-ir.workspace = true
+hunterkai-universe.workspace = true
+hunterkai-parse.workspace = true
+hunterkai-python.workspace = true
+hunterkai-javascript.workspace = true
+hunterkai-specs.workspace = true
+hunterkai-flow.workspace = true
+hunterkai-misuse.workspace = true
+# The engine's test-scope rule, so a fixture case is analysed with the test scope a scan gives it.
+hunterkai-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

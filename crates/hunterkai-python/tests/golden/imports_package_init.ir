@@ -1,0 +1,11 @@
+module pkg (pkg/__init__.py)
+  import#0 Member local=y module=pkg.x member=y in f0
+  import#1 Member local=z module=pkg member=z in f0
+  import#2 Member local=w module= member=w in f0
+  binding y = Import { import: 0 }
+  binding z = Import { import: 1 }
+  binding w = Import { import: 2 }
+  f0 Module pkg parent=None class=None
+    v0 = import#0 @2:16
+    v1 = import#1 @3:15
+    v2 = import#2 @4:16

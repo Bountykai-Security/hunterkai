@@ -1,0 +1,6 @@
+services:
+  levels:
+    build: .
+    environment:
+      MILL_CONTROLLER: controller.example.org
+      MILL_TLS_MODE: encrypt

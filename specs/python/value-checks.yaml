@@ -1,0 +1,272 @@
+# What the answers of common functions say about a value, for tests the engine cannot work out
+# (see `value_checks` in crates/hunterkai-specs and "Undecided checks" in docs/engine-design.md).
+pack: python/value-checks
+family: python
+version: 1
+description: >-
+  What common Python functions and properties say about the value they are asked about: text
+  tests, parts of a path or a URL, answers that do not depend on what a value holds, and
+  functions that never return.
+models: [python-stdlib]
+detect: [re, os, pathlib, urllib, fnmatch, sys]
+
+value_checks:
+  # Tests of a text.
+  - id: py.value.starts-with
+    paths: ["**.startswith"]
+    says: prefix
+    value: receiver
+    against: 0
+  - id: py.value.ends-with
+    paths: ["**.endswith"]
+    says: suffix
+    value: receiver
+    against: 0
+  - id: py.value.relative-to
+    paths: ["**.is_relative_to"]
+    says: prefix
+    value: receiver
+    against: 0
+    note: Compares whole path components, so the directory needs no separator at its end.
+  - id: py.value.find
+    paths: ["**.{find,rfind}"]
+    says: position
+    value: receiver
+    against: 0
+  - id: py.value.count
+    paths: ["**.count"]
+    says: count
+    value: receiver
+    against: 0
+  - id: py.value.contains
+    paths: ["**.__contains__"]
+    says: contains
+    value: receiver
+    against: 0
+  - id: py.value.operator-contains
+    paths: [operator.contains]
+    says: contains
+    value: 0
+    against: 1
+  - id: py.value.regex-search
+    paths: ["{re,regex}.{search,findall}"]
+    says: pattern
+    value: 1
+    against: 0
+  - id: py.value.regex-match
+    paths: ["{re,regex}.match"]
+    says: pattern
+    value: 1
+    against: 0
+    covers: start
+  - id: py.value.regex-fullmatch
+    paths: ["{re,regex}.fullmatch"]
+    says: pattern
+    value: 1
+    against: 0
+    covers: whole
+  - id: py.value.file-name-pattern
+    paths: ["fnmatch.{fnmatch,fnmatchcase}"]
+    says: name-pattern
+    value: 0
+    against: 1
+  - id: py.value.compiled-regex-search
+    paths: ["{re,regex}.compile().{search,findall}", "re.Pattern.{search,findall}"]
+    says: pattern
+    value: 0
+    against: receiver
+  - id: py.value.compiled-regex-match
+    paths: ["{re,regex}.compile().match", re.Pattern.match]
+    says: pattern
+    value: 0
+    against: receiver
+    covers: start
+  - id: py.value.compiled-regex-fullmatch
+    paths: ["{re,regex}.compile().fullmatch", re.Pattern.fullmatch]
+    says: pattern
+    value: 0
+    against: receiver
+    covers: whole
+  - id: py.value.characters
+    paths: ["**.{isdigit,isdecimal,isnumeric,isalpha,isalnum,isidentifier}"]
+    says: pattern
+    value: receiver
+    covers: whole
+    note: Each holds only for texts made of the characters it names.
+  - id: py.value.absolute
+    paths: [os.path.isabs, posixpath.isabs]
+    says: absolute
+  - id: py.value.pathlib-absolute
+    paths: ["**.is_absolute"]
+    says: absolute
+    value: receiver
+
+  # Tests of a signature.
+  - id: py.value.same-code
+    paths: ["{hmac,secrets}.compare_digest"]
+    says: signature
+    value: "*"
+    note: Compares two codes in constant time.
+
+  # Answers that say nothing about what a value holds.
+  - id: py.value.type
+    paths: [isinstance]
+    says: type
+    against: 1
+  - id: py.value.length-and-truth
+    paths: [len, bool]
+    says: size
+  - id: py.value.kind
+    paths: [type, callable, hasattr, issubclass, id]
+    says: nothing
+  - id: py.value.letter-case
+    paths: ["**.{isascii,isprintable,isspace,isupper,islower,istitle}"]
+    says: nothing
+    value: receiver
+  - id: py.value.file-there
+    paths:
+      - "os.path.{exists,lexists,isfile,isdir,islink,ismount,getsize,getmtime,getctime,getatime}"
+      - "os.{access,stat,lstat}"
+      - "zipfile.is_zipfile"
+      - "tarfile.is_tarfile"
+      - "imghdr.what"
+      - "sndhdr.{what,whathdr}"
+      - "shutil.which"
+    says: nothing
+    note: Whether a file is there and of what kind; every readable file passes.
+  - id: py.value.pathlib-file-there
+    paths:
+      - "**.{exists,is_file,is_dir,is_symlink,is_mount,is_junction,is_socket,is_fifo}"
+      - "**.{is_block_device,is_char_device,stat,lstat}"
+    says: nothing
+    value: receiver
+  - id: py.value.any-host
+    paths:
+      - "socket.{gethostbyname,gethostbyname_ex,getaddrinfo,getfqdn}"
+      - "validators.{url,domain,hostname}"
+    says: nothing
+    note: Whether a text is written like a URL or a host name, or has an address; any host passes.
+  - id: py.value.kept-in-a-store
+    paths:
+      - "django.core.cache.cache.{add,set,touch,incr,decr,get_or_set}"
+      - "django.core.cache.caches.*.{add,set,touch,incr,decr,get_or_set}"
+      - "flask_caching.Cache().{add,set}"
+      - "redis.{Redis(),StrictRedis(),RedisCluster(),from_url()}.{set,setnx,setex,psetex,getset}"
+      - "redis.{Redis(),StrictRedis(),RedisCluster(),from_url()}.{incr,incrby,decr,decrby,expire}"
+    says: nothing
+    note: Whether a key was new, could be stored or how often it came; every key is new once.
+  - id: py.value.rate-limit
+    paths: ["limits.strategies.*.{hit,test}"]
+    says: nothing
+    note: Whether a key came too often.
+
+  # Parts of a value.
+  - id: py.value.own-host
+    paths:
+      - "flask.{request,Request}.{host,host_url,url_root,base_url,url}"
+      - "flask.{request,Request}.headers.host"
+      - "django.http.HttpRequest.headers.host"
+      - "django.http.HttpRequest.META.http_host"
+      - "starlette.requests.Request.{url,base_url}"
+      - "starlette.requests.Request.headers.host"
+    says: own-host
+    note: The URL a request came to, or its Host header.
+  - id: py.value.host
+    paths: ["**.{hostname,netloc}"]
+    says: host
+    value: receiver
+  - id: py.value.scheme
+    paths: ["**.scheme"]
+    says: scheme
+    value: receiver
+  - id: py.value.extension
+    paths: [os.path.splitext, posixpath.splitext, "mimetypes.{guess_type,guess_file_type}"]
+    says: extension
+    note: guess_type reads the extension only, never the file.
+  - id: py.value.pathlib-extension
+    paths: ["**.{suffix,suffixes}"]
+    says: extension
+    value: receiver
+  - id: py.value.relative-path
+    paths: [os.path.relpath, posixpath.relpath]
+    says: relative-path
+  - id: py.value.common-directory
+    paths: ["os.path.{commonpath,commonprefix}", "posixpath.{commonpath,commonprefix}"]
+    says: written-directory
+    note: Neither resolves `..`, so `/srv/files/../..` still lies in `/srv/files`.
+  - id: py.value.pathlib-parent
+    paths: ["**.parent"]
+    says: directory
+    value: receiver
+  - id: py.value.pathlib-directories
+    paths: ["**.{parents,relative_to}"]
+    says: written-directory
+    value: receiver
+    note: Both read the path as it is written; only resolve() takes the `..` out.
+
+  - id: py.value.pathlib-file-name
+    paths: [pathlib.Path.name]
+    says: file-name
+    value: receiver
+
+  # The same text in another form.
+  - id: py.value.same-text
+    paths: [str, bytes, os.fspath, os.fsencode, os.fsdecode]
+    says: same-text
+  - id: py.value.compiled-pattern
+    paths: ["{re,regex}.compile"]
+    says: compiled-pattern
+  - id: py.value.same-text-of-receiver
+    paths: ["**.{encode,decode,as_posix,geturl,__str__,__fspath__}"]
+    says: same-text
+    value: receiver
+  - id: py.value.tidied-text
+    paths: ["**.{lower,upper,casefold,strip,lstrip,rstrip}"]
+    says: tidied-text
+    value: receiver
+
+  # Functions that never return.
+  - id: py.value.ends-program
+    paths: [sys.exit, os._exit, os.abort, exit, quit, "argparse.ArgumentParser().{error,exit}"]
+    says: never-returns
+  - id: py.value.ends-request
+    paths:
+      - flask.abort
+      - werkzeug.exceptions.abort
+      - "bottle.{abort,redirect}"
+      - flask_restful.abort
+    says: never-returns
+    note: Each raises the HTTP error the framework answers with.
+
+  # Results that are always true.
+  - id: py.value.exception
+    paths:
+      - "{BaseException,Exception,ArithmeticError,AssertionError,AttributeError}"
+      - "{ConnectionError,EOFError,FileExistsError,FileNotFoundError,ImportError,IndexError}"
+      - "{IOError,KeyError,LookupError,NotImplementedError,OSError,OverflowError}"
+      - "{PermissionError,RuntimeError,TimeoutError,TypeError,UnicodeError,ValueError}"
+      - "werkzeug.exceptions.*"
+      - fastapi.HTTPException
+      - starlette.exceptions.HTTPException
+      - "django.core.exceptions.*"
+    says: always-true
+  - id: py.value.web-answer
+    paths:
+      - "flask.{Response,jsonify,make_response,redirect}"
+      - "werkzeug.wrappers.Response"
+      - "django.http.{HttpResponse,JsonResponse,HttpResponseRedirect,HttpResponseBadRequest}"
+      - "django.http.{HttpResponseForbidden,HttpResponseNotFound,HttpResponseNotAllowed}"
+      - "django.shortcuts.{redirect,render}"
+      - "{fastapi,starlette}.responses.*"
+      - fastapi.Response
+    says: always-true
+
+  # Decorators that change neither the answer nor the exception of a function.
+  - id: py.value.same-function
+    paths:
+      - "functools.{lru_cache,lru_cache(),cache}"
+      - "functools.wraps()"
+      - "{staticmethod,classmethod}"
+      - "{typing,typing_extensions}.{final,override,no_type_check}"
+      - "abc.abstractmethod"
+    says: same-function

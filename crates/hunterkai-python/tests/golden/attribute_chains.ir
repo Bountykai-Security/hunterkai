@@ -1,0 +1,31 @@
+module attribute_chains (attribute_chains.py)
+  import#0 Module local=os module=os member=- in f0
+  binding os = Import { import: 0 }
+  binding chains = Function { func: 1 }
+  f0 Module attribute_chains parent=None class=None
+    v0 = import#0 @1:8
+    v1 = func f1 @4:1
+  f1 Function attribute_chains.chains parent=Some(0) class=None
+    param request #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:12
+    v1 = v0.args @5:9
+    v2 = v1.get @5:9
+    v3 = const Str("q") @5:26
+    v4 = call#0 @5:9
+    v5 = global os @6:9
+    v6 = v5.path @6:9
+    v7 = v6.join @6:9
+    v8 = const Str("x") @6:25
+    v9 = call#1 @6:9
+    v10 = v0.form @7:9
+    v11 = v10.name @7:9
+    v12 = v11.strip @7:9
+    v13 = call#2 @7:9
+    v14 = v13.lower @7:9
+    v15 = call#3 @7:9
+    v16 = Tuple {v4, v9, v15} @8:12
+    call#0 Plain `request.args.get` callee=v2 recv=v1 args=[v3] -> v4 @5:9
+    call#1 Plain `os.path.join` callee=v7 recv=v6 args=[v4, v8] -> v9 @6:9
+    call#2 Plain `request.form["name"].strip` callee=v12 recv=v11 args=[] -> v13 @7:9
+    call#3 Plain `request.form["name"].strip().lower` callee=v14 recv=v13 args=[] -> v15 @7:9
+    return v16

@@ -1,0 +1,39 @@
+module vue_component (vue_component.vue)
+  import#0 Default local=api module=./api member=- in f0
+  import#1 Member local=ref module=vue member=ref in f0
+  export default = Value { value: 4 }
+  binding api = Import { import: 0 }
+  binding ref = Import { import: 1 }
+  binding html = Value { value: 6 }
+  binding load = Function { func: 1 }
+  f0 Module vue_component parent=None class=None
+    v0 = import#0 @6:8
+    v1 = import#1 @13:10
+    v2 = func f1 @15:1
+    v3 = func f2 @8:3
+    v4 = Object {data: v3} @7:16
+    v5 = const Str("") @14:26
+    v6 = call#0 @14:14
+    call#0 Plain `ref` callee=v1 recv=- args=[v5] -> v6 @14:14
+  f1 Function vue_component:load parent=Some(0) class=None async
+    param id #0 Positional v0 ann=string default=None
+    v0 = param#0 @15:21
+    v1 = global html @16:3
+    v2 = global api @16:22
+    v3 = v2.get @16:22
+    v4 = const Str("/items/") @16:30
+    v5 = concat ["/items/", v0] @16:30
+    v6 = call#0 @16:22
+    v7 = await v6 @16:16
+    call#0 Plain `api.get` callee=v3 recv=v2 args=[v5] -> v6 @16:22
+    store Field { base: 1, name: "value" } <- v7 @16:3
+  f2 Method vue_component:default.data parent=Some(0) class=None
+    v0 = const Str("") @8:26
+    v1 = Object {msg: v0} @8:19
+    return v1
+  f3 Function vue_component:<template> parent=Some(0) class=None
+    v0 = global html @2:16
+    v1 = Object {v-html: v0} @2:8
+    v2 = const Str("div") @2:8
+    v3 = call#0 @2:8
+    call#0 Jsx `<div v-html>` callee=v2 recv=- args=[v1] -> v3 @2:8

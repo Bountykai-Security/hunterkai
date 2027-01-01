@@ -1,0 +1,40 @@
+# XML parsers configured to resolve external entities, in JavaScript and TypeScript.
+version: 1
+family: js
+description: XML parser configuration that enables external entity expansion.
+
+rules:
+  - id: js.xxe-parser-config
+    class: xxe
+    title: XML parser configured to resolve external entities
+    message: >-
+      This XML parser is told to substitute entities (noent: true), so a document can pull in
+      local files or make the server send requests (XXE). Parse with entity substitution off,
+      and reject documents with a DOCTYPE if you do not need one.
+    fix_note: xml-parser-hardening
+    filters:
+      - libxmljs and libxmljs2 parse calls (resolved through require or import) whose options
+        set noent to true.
+    query: |
+      (call_expression function: (_) @callee) @report
+    where:
+      - path:
+          capture: callee
+          imported: true
+          is: "{libxmljs,libxmljs2}.{parseXml,parseXmlString,parseHtml,parseHtmlString}"
+      - arg: { name: noent, value: { equals: true } }
+    tests:
+      must_match:
+        - |
+          const libxmljs = require("libxmljs");
+          const doc = libxmljs.parseXml(body, { noent: true });
+        - |
+          import { parseXmlString } from "libxmljs2";
+          const chart = parseXmlString(tideSheet, { pedantic: true, noent: true });
+      must_not_match:
+        - |
+          const libxmljs = require("libxmljs");
+          const doc = libxmljs.parseXml(body, { noent: false });
+        - |
+          const libxmljs = require("libxmljs");
+          const doc = libxmljs.parseXml(body);

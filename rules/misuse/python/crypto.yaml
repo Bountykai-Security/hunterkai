@@ -1,0 +1,987 @@
+# Weak cryptography in Python: weak hashes, weak ciphers and modes, static IVs, and the
+# `random` module used for values that must be unpredictable.
+version: 1
+family: python
+description: Weak cryptography in Python code.
+
+regexes:
+  # Source text of an all-zero (or all-ASCII-zero) byte string used as an IV or nonce.
+  py-zero-iv: '^(b?["''](\\x00|\\0|\\000)+["'']\s*\*\s*\d+|b?["''](\\x00|\\0|\\000){8,}["'']|b?["'']0{8,}["'']|bytes\(\s*\d+\s*\)|bytearray\(\s*\d+\s*\)|bytes\.fromhex\(\s*["'']0{16,}["'']\s*\)|(binascii\.)?(unhexlify|a2b_hex)\(\s*b?["'']0{16,}["'']\s*\))$'
+
+rules:
+  - id: py.weak-hash
+    held_for_review: true
+    class: weak-crypto
+    title: Weak hash function (MD5 or SHA-1)
+    message: >-
+      MD5 and SHA-1 are broken for collision resistance and far too fast for passwords. Where
+      this digest protects passwords, tokens, signatures or integrity against tampering, use
+      SHA-256 or stronger, or a password hash such as Argon2, scrypt or bcrypt.
+    fix_note: crypto-strong-hash
+    filters:
+      - Only calls that resolve through imports to hashlib's md5, sha1 or md4 constructors,
+        hashlib.new with a weak algorithm name, PyCryptodome's MD2, MD4, MD5 and SHA-1 modules,
+        or the cryptography package's MD5.
+      - Skipped when the call passes usedforsecurity=False (the code says it is not a security
+        use).
+      - Skipped when the digest is bound to, or computed in a function named like, a checksum,
+        cache key, ETag, content address, Gravatar hash or WebSocket accept key.
+      - Skipped when the digest is cut to a prefix (`hexdigest()[:8]`), which makes it a short
+        identifier that no security control could rely on. The cut may come after hex or base64
+        conversions and through locals of the same function, but then every use of the digest
+        must be cut.
+      - Skipped when every hashed input (the call's arguments and those of `update` calls on the
+        hash object) is a constant, or is a value named only iv, nonce or salt read on its own
+        (`md5(nonce.encode())`), since the digest then protects nothing. A constant string must be
+        too short or too plain to be a chosen secret, or read as a label (`archive-format-2`),
+        so a passphrase hashed into a key is still reported. The digest must be taken by
+        `digest()` or `hexdigest()` in the same expression or through a local of the same
+        function whose every use adds input or takes the digest, so input added to the hash
+        object elsewhere is never missed.
+      - Reported only where a security use of the digest is seen, which takes a hashed input named
+        like a credential (a variable, an attribute or a key such as `form.get("password")`,
+        directly or through up to four bindings of the locals it reads), a destination named like
+        a security value (the local, attribute, key or keyword the digest is stored under, also a
+        key given to a call as the string before it or written in the text right before it, such
+        as `&sign=`; the function that computes it, takes it or returns it), a constant-time
+        comparison (`hmac.compare_digest`), an `==`, `!=` or `in` test against a value named like
+        a credential or security value (`digest == user.password`; a test against any other value
+        does not count), or a key argument of a cipher, HMAC, token-signing or key-derivation
+        call. The digest is followed through locals, through the elements of a loop or a
+        comprehension, through calls that take it, and out of a function or a method to its calls
+        in the same file (three levels, 64 call sites).
+      - The application's own secret (`SECRET_KEY`) among the inputs, or the name of the function
+        around the call, does not count where every use of the digest is seen to be a key of a
+        counter or a cache (`RateLimiter.take(digest)`, `cache.get(f"ip-{digest}")`).
+      - Kept whenever the digest may reach code the check cannot see, when it is bound at module
+        level, assigned through a name the check does not follow, or returned from a function
+        that is decorated, never called in the file or referred to there other than by a call,
+        from a method of a class with a base class, or from a function at module level or a
+        method whose name stands in any other source, template or configuration file outside the
+        test scope. A function that gives one of its own parameters to such a function as it is
+        (`return digest_text(value) == stored`) counts like it, unless the digest goes only into
+        a path, an address or the key of a counter or a cache. A check that hits its work bound
+        keeps the match and writes a capped row.
+    query: |
+      (call function: (_) @callee) @report
+    where:
+      - any:
+          - path:
+              capture: callee
+              is:
+                - "hashlib.{md5,sha1,md4}"
+                - "{Crypto,Cryptodome}.Hash.{MD2,MD4,MD5,SHA,SHA1}.new"
+                - "cryptography.hazmat.primitives.hashes.MD5"
+          - all:
+              - path: { capture: callee, is: "hashlib.new" }
+              - any:
+                  - arg: { pos: 0, value: { string: '(?i)^(md5|md4|md2|sha1|sha-1)$' } }
+                  - arg: { name: name, value: { string: '(?i)^(md5|md4|md2|sha1|sha-1)$' } }
+    unless:
+      - arg: { name: usedforsecurity, value: { equals: false } }
+      - context: { matches: "@non-security-digest-name" }
+      - scope: { kind: function, matches: "@non-security-digest-name" }
+      - truncated:
+          conversions: ["binascii.hexlify", "base64.{b16encode,b32encode,b64encode,urlsafe_b64encode}"]
+      - hashed:
+          constant: true
+          updates: [update, copy]
+          digests: [digest, hexdigest]
+          labels: { matches: "@constant-label", not_matches: "@secret-word" }
+      - hashed:
+          matches: "@non-secret-derivation-name"
+          updates: [update, copy]
+          digests: [digest, hexdigest]
+          labels: { matches: "@constant-label", not_matches: "@secret-word" }
+    requires:
+      - security_use:
+          inputs: "@credential-input-words"
+          destinations: "@security-destination-words"
+          compares: "@constant-time-compare-calls"
+          keys: "@key-argument-calls"
+          conversions: ["binascii.hexlify", "base64.{b16encode,b32encode,b64encode,urlsafe_b64encode}", "{bytes,str,list,tuple,set,frozenset,dict,sorted}"]
+          joins: "@path-joining-calls"
+          own_secrets: "@own-secret-name"
+          counters: "@counter-or-cache-words"
+    tests:
+      must_match:
+        - |
+          import hashlib
+          password_digest = hashlib.md5(password.encode()).hexdigest()
+        - |
+          import hashlib
+          def hash_password(password, salt):
+              password_with_salt = password + salt
+              return hashlib.md5(password_with_salt.encode()).hexdigest()
+        - |
+          import hashlib
+          def derive(secret_key, iv):
+              key_and_iv = secret_key + iv
+              return hashlib.md5(key_and_iv).digest()
+        - |
+          import hashlib
+          from Crypto.Cipher import AES
+          def lighthouse_cipher(iv):
+              key = hashlib.md5(b"Gr4nite&Gulls-7lamps").digest()
+              return AES.new(key, AES.MODE_CBC, iv)
+        - |
+          import hashlib
+          def remember(password):
+              full = short = hashlib.md5(password.encode()).hexdigest()
+              print(short[:8])
+              return full
+        - |
+          import hashlib
+          def sign(password):
+              h = g = hashlib.md5(b"v1")
+              h.update(password.encode())
+              return g.hexdigest()
+        - |
+          import hashlib
+          def hash_password(password, salt):
+              return hashlib.md5((salt + password).encode()).hexdigest()
+        - |
+          import hashlib
+          def record_fingerprint(data):
+              fingerprint = hashlib.sha1(data).hexdigest()
+              store(fingerprint)
+              return fingerprint[:12]
+        - |
+          import hashlib
+          def keyed(salt, secret):
+              h = hashlib.md5(salt)
+              h.update(secret)
+              return h.digest()
+        - |
+          from hashlib import sha1
+          def sign(data, key):
+              return sha1(key + data).hexdigest()
+        - |
+          import hashlib as h
+          digest = h.new("MD5", data)
+        - |
+          from Crypto.Hash import MD5
+          signature = MD5.new(message).digest()
+        - |
+          import hashlib
+          def remember_token(record, api_token):
+              record.token_digest = hashlib.sha1(api_token.encode()).hexdigest()
+              record.save()
+        - |
+          import hashlib
+          import hmac
+          def same_upload(upload, expected):
+              digest = hashlib.sha1(upload.read()).digest()
+              return hmac.compare_digest(digest, expected)
+        # A nested helper of plain data whose one caller hashes a password.
+        - |
+          import hashlib
+          def login(form, stored):
+              def sum_of_words(words):
+                  return hashlib.sha1(words.encode()).hexdigest()
+              return sum_of_words(form["password"]) == stored
+        # A nested helper's digest keys a cipher.
+        - |
+          import hashlib
+          from Crypto.Cipher import AES
+          def seal(material, payload):
+              def derive(text):
+                  return hashlib.md5(text).digest()
+              cipher = AES.new(derive(material), AES.MODE_GCM)
+              return cipher.encrypt(payload)
+        # A module-level function: whoever calls it is not seen.
+        - |
+          import hashlib
+          def digest_of(text):
+              return hashlib.md5(text.encode()).hexdigest()
+        # A method: whoever calls it is not seen.
+        - |
+          import hashlib
+          class Store:
+              def digest_of(self, text):
+                  return hashlib.sha1(text).hexdigest()
+        # What a wrapper of the digest function is given: a password, through one more function.
+        - |
+          import hashlib
+          def digest_of(text):
+              return hashlib.md5(text.encode()).hexdigest()
+          def same_entry(entered, stored):
+              return digest_of(entered) == stored
+          def matches(entered, member):
+              typed = entered.strip()
+              return same_entry(typed, member.entry)
+          def sign_in(form, member):
+              return matches(form["password"], member)
+        - |
+          import hashlib
+          def digest_of(text):
+              return hashlib.md5(text.encode()).hexdigest()
+          def remember(member, codes):
+              member.entries = [digest_of(code) for code in codes]
+          def register(member, form):
+              remember(member, form.getlist("password"))
+        # Nobody sees what a wrapper is given that something else calls.
+        - |
+          import hashlib
+          from jobs import job
+          def digest_of(text):
+              return hashlib.md5(text.encode()).hexdigest()
+          @job
+          def remember(member, entered):
+              member.entry = digest_of(entered)
+        # One call in the file names a picture, another compares a password.
+        - |
+          import hashlib
+          def digest_of(text):
+              return hashlib.md5(text.encode()).hexdigest()
+          def badge_of(label):
+              with open(f"/srv/badges/{digest_of(label)}.png", "rb") as fh:
+                  return fh.read()
+          def same_person(user, entered):
+              return user.password == digest_of(entered)
+        # A library's class may call the methods of a class made from it.
+        - |
+          import hashlib
+          from filestores import Store
+          class Pictures(Store):
+              def digest_of(self, text):
+                  return hashlib.sha1(text).hexdigest()
+              def forget(self, name):
+                  self.files.delete("pictures/" + self.digest_of(name))
+        # Handed on without a call, to code that calls it.
+        - |
+          import hashlib
+          class Pictures:
+              def digest_of(self, text):
+                  return hashlib.sha1(text).hexdigest()
+              def forget(self, name):
+                  self.files.delete("pictures/" + self.digest_of(name))
+              def register(self, store):
+                  store.on_name(self.digest_of)
+        - |
+          import hashlib
+          from celery import shared_task
+          @shared_task
+          def digest_of(text):
+              return hashlib.sha1(text).hexdigest()
+          def forget(files, name):
+              files.delete("pictures/" + digest_of(name))
+        - |
+          import hashlib
+          def digest_of(text):
+              return hashlib.sha1(text).hexdigest()
+          def forget(files, name):
+              files.delete("pictures/" + digest_of(name))
+          def start(queue, text):
+              queue.enqueue("app.pictures.digest_of", text)
+        # A password read as `passwd`, its digest compared with a stored hash.
+        - |
+          import hashlib
+          from flask import abort, request
+          def sign_in(user):
+              passwd = request.form["passwd"]
+              if hashlib.md5(passwd.encode()).hexdigest() != user.stored_hash:
+                  abort(401)
+        # The digest is compared with a password field.
+        - |
+          import hashlib
+          def check(user_name, entered, row):
+              digest = hashlib.sha1(entered.encode()).hexdigest()
+              return digest == row["password"]
+        - |
+          import hashlib
+          def check(user_pass, row):
+              digest = hashlib.sha1(user_pass.encode()).hexdigest()
+              return digest == row.last_value
+        # The digest is looked up among session tokens.
+        - |
+          import hashlib
+          def known(entered, account):
+              digest = hashlib.md5(entered.encode()).hexdigest()
+              return digest in account.session_tokens
+        # A password, a secret and a stored password read by their key.
+        - |
+          import hashlib
+          def find_user(request, db):
+              digest = hashlib.md5(request.form.get("password", "").encode()).hexdigest()
+              return db.find(request.form.get("user"), digest)
+        - |
+          import hashlib
+          import os
+          def stamp(db, body):
+              digest = hashlib.sha1((body + os.getenv("APP_SECRET")).encode()).hexdigest()
+              db.insert(body, digest)
+        - |
+          import hashlib
+          def check(entered, user):
+              digest = hashlib.md5(entered.encode()).hexdigest()
+              if digest == user.get("password"):
+                  log_in(user)
+        # The digest salted with the application's secret opens a link: the request brings it back.
+        - |
+          import hashlib
+          from django.conf import settings
+          def leave_crew(sailor, given):
+              knot = hashlib.sha1(f"{settings.SECRET_KEY}/{sailor}".encode()).hexdigest()
+              if given != knot:
+                  return None
+              return strike_off(sailor)
+        # It counts requests, and is sent out as well.
+        - |
+          import hashlib
+          from django.conf import settings
+          def call_crew(cache, pigeon, sailor):
+              knot = hashlib.sha1(f"{settings.SECRET_KEY}/{sailor}".encode()).hexdigest()
+              pigeon.send(sailor, knot)
+              cache.incr("calls-" + knot)
+        # What the cache keeps is the digest itself.
+        - |
+          import hashlib
+          from django.conf import settings
+          def keep_crew(cache, sailor):
+              cache.set(sailor, hashlib.sha1(f"{settings.SECRET_KEY}/{sailor}".encode()).hexdigest())
+        # It names a stored file, so that nobody can guess the public address of another one.
+        - |
+          import hashlib
+          from google.cloud import storage
+          from django.conf import settings
+          def publish(report):
+              bucket = storage.Client().bucket("reports")
+              digest = hashlib.md5((settings.SECRET_KEY + str(report.id)).encode()).hexdigest()
+              blob = bucket.blob("reports/" + digest)
+              blob.upload_from_string(report.text)
+              return blob.public_url
+        # A credential stays one, whatever the digest is a key of.
+        - |
+          import hashlib
+          def known(cache, api_token):
+              return cache.get(hashlib.sha1(api_token.encode()).hexdigest())
+        # The function that computes the digest says what it is for.
+        - |
+          import hashlib
+          class Account:
+              def set_password(self, raw):
+                  self.digest = hashlib.md5(raw.encode()).hexdigest()
+        - |
+          import hashlib
+          from getpass import getpass
+          def unlock(stored):
+              entered = getpass()
+              return hashlib.sha1(entered.encode()).hexdigest() == stored
+        # The request names the digest its signature.
+        - |
+          import hashlib
+          import requests
+          def notify(host, body):
+              digest = hashlib.md5(body.encode()).hexdigest()
+              requests.post(f"{host}/notify?sign={digest}", data=body)
+        # The digest is stored under a key named like a security value.
+        - |
+          import hashlib
+          def update(user, entered):
+              digest = hashlib.md5(entered.encode()).hexdigest()
+              setattr(user, "password", digest)
+        # Whoever calls the function gets the digests, whatever holds them.
+        - |
+          import hashlib
+          def digests_of(names):
+              return [hashlib.md5(name.encode()).hexdigest() for name in names]
+        - |
+          import hashlib
+          def digests_of(names):
+              return tuple(hashlib.md5(name.encode()).hexdigest() for name in names)
+        # A name of the module other functions read.
+        - |
+          import hashlib
+          seen = ""
+          def remember(text):
+              global seen
+              seen += hashlib.md5(text.encode()).hexdigest()
+        # Each element of the list signs one item.
+        - |
+          import hashlib
+          def send(client, items):
+              digests = [hashlib.md5(item.body).hexdigest() for item in items]
+              for item, digest in zip(items, digests):
+                  client.send(item)
+              for value in digests:
+                  client.post(sign=value)
+      must_not_match:
+        - |
+          import hashlib
+          digest = hashlib.sha256(password.encode()).hexdigest()
+        - |
+          import hashlib
+          h = hashlib.md5(data, usedforsecurity=False)
+        - |
+          import hashlib
+          etag = hashlib.md5(body).hexdigest()
+        - |
+          import hashlib
+          def cache_key(url):
+              return hashlib.md5(url.encode()).hexdigest()
+        - |
+          def md5(value):
+              return value
+          result = md5(1)
+        - |
+          import hashlib
+          def shelf_mark(label):
+              return hashlib.sha1(label.encode()).hexdigest()[:11]
+        - path: tests/test_hashing.py
+          code: |
+            import hashlib
+            password_digest = hashlib.md5(b"x").hexdigest()
+        - |
+          import hashlib
+          FORMAT_TAG = hashlib.md5(b"archive-format-2").hexdigest()
+        - |
+          import hashlib
+          def block_for(lantern):
+              return hashlib.md5(lantern.iv).digest()
+        - |
+          import hashlib
+          def opening_block(nonce_text):
+              block = hashlib.md5()
+              block.update(nonce_text.encode("ascii"))
+              return block.digest()
+        - |
+          import hashlib
+          def short_id(data):
+              fingerprint = hashlib.sha1(data).hexdigest()
+              return fingerprint[:12]
+        - |
+          import binascii
+          import hashlib
+          def short_id(data):
+              raw = hashlib.sha1(data).digest()
+              return binascii.hexlify(raw)[:12]
+        # An address that names the digest a version.
+        - |
+          import hashlib
+          import requests
+          def fetch(host, body):
+              digest = hashlib.md5(body.encode()).hexdigest()
+              requests.get(f"{host}/assets/app.js?v={digest}")
+        # Plain fields read and stored by their keys.
+        - |
+          import hashlib
+          def remember(request, cache):
+              digest = hashlib.md5(request.form.get("title", "").encode()).hexdigest()
+              cache.put("latest", digest)
+        # Lookup keys built in a comprehension, a generator or piece by piece.
+        - |
+          import hashlib
+          def clear_shelves(library, titles):
+              shelves = [hashlib.md5(title.encode()).hexdigest() for title in titles]
+              library.remove_many(shelves)
+        - |
+          import hashlib
+          def clear_shelves(library, titles):
+              library.remove(" ".join(hashlib.md5(title.encode()).hexdigest() for title in titles))
+        - |
+          import hashlib
+          def read_preview(label):
+              name = "/srv/previews/"
+              name += hashlib.sha1(label.encode()).hexdigest()
+              with open(name, "rb") as fh:
+                  return fh.read()
+        # Salted with the application's secret, the digest is only a key of a counter or a cache.
+        - |
+          import hashlib
+          from django.conf import settings
+          def may_moor(boat, berth_limiter):
+              label = f"{settings.SECRET_KEY}/{boat}"
+              knot = hashlib.md5(label.encode()).hexdigest()
+              return berth_limiter.ask("berths/" + knot)
+        - |
+          import hashlib
+          from flask import current_app
+          def summary_of(document, cache):
+              digest = hashlib.md5((document.id + current_app.config["SECRET_KEY"]).encode()).hexdigest()
+              if digest in cache:
+                  return cache[digest]
+              cache[digest] = summarise(document)
+              return cache[digest]
+        - |
+          import hashlib
+          from django.conf import settings
+          def light_the_lamp(lamp, leaky_bucket):
+              if leaky_bucket.drip(hashlib.sha1(f"{lamp}:{settings.SECRET_KEY}".encode()).hexdigest()):
+                  lamp.light()
+        # A sound made plain in several statements before it is hashed.
+        - |
+          import hashlib
+          from django.conf import settings
+          def toll(bell, toll_counter):
+              sound = bell.lower()
+              sound = sound.lstrip("#")
+              sound = sound.zfill(12)
+              sound = sound.swapcase()
+              sound = sound.expandtabs(2)
+              line = f"{sound} at noon"
+              knot = hashlib.sha1((settings.SECRET_KEY + line).encode()).hexdigest()
+              toll_counter.incr(knot, 3)
+        # A sign-in page counts attempts by address.
+        - |
+          import hashlib
+          def login(request, cache):
+              digest = hashlib.md5(request.remote_addr.encode()).hexdigest()
+              if cache.incr(key="attempts-" + digest) > 5:
+                  return refuse(request)
+              return check(request)
+        # The digest of file bytes only builds a lookup key: no security use is seen.
+        - |
+          import hashlib
+          from pathlib import Path
+          def render_document(store, path):
+              data = Path(path).read_bytes()
+              fingerprint = hashlib.sha1(data).hexdigest()
+              key = build_key("render", fingerprint)
+              return store.get(key)
+        # A nested helper whose one caller hashes a label into a file name and reads the file.
+        - |
+          import hashlib
+          def load_badge(profile):
+              def sum_of_words(words):
+                  return hashlib.sha1(words.encode()).hexdigest()
+              with open("/srv/badges/" + sum_of_words(profile.display_label) + ".png", "rb") as fh:
+                  return fh.read()
+        # Functions other files could call, but only this one does, to name a file or a job.
+        - |
+          import hashlib
+          def sum_of_words(words):
+              return hashlib.sha1(words.encode()).hexdigest()
+          def badge_of(label):
+              with open(f"/srv/badges/{sum_of_words(label)}.png", "rb") as fh:
+                  return fh.read()
+        - |
+          import hashlib
+          class Reports:
+              def __init__(self, queue):
+                  self.queue = queue
+              @staticmethod
+              def digest_of(text):
+                  return hashlib.md5(text.encode()).hexdigest()
+              def start(self, report):
+                  self.queue.enqueue(report, job_id=self.digest_of(report.title))
+        # Whatever a wrapper is given, a digest in a path or an address protects nothing.
+        - |
+          import hashlib
+          import os
+          from flask import Flask, redirect, send_file
+          app = Flask(__name__)
+          def digest_of(text):
+              return hashlib.sha1(text.encode()).hexdigest()
+          @app.route("/pictures/<label>")
+          def picture(label):
+              return send_file(os.path.join("/srv/pictures", digest_of(label)))
+          @app.route("/badges/<label>")
+          def badge(label):
+              name = digest_of(label.lower())
+              return send_file(f"/srv/badges/{name}.png")
+          @app.route("/avatars/<label>")
+          def avatar(label):
+              return redirect("https://pictures.example.com/" + digest_of(label))
+          @app.route("/icons/<label>")
+          def icon(label):
+              return send_file(app.root / "icons" / digest_of(label))
+        # A plain comparison of content digests is no security use.
+        - |
+          import hashlib
+          def unchanged(path, previous):
+              with open(path, "rb") as fh:
+                  digest = hashlib.md5(fh.read()).hexdigest()
+              return digest == previous
+        - |
+          import hashlib
+          def seen_before(path, seen_digests, cutoff):
+              with open(path, "rb") as fh:
+                  digest = hashlib.md5(fh.read()).hexdigest()
+              return digest in seen_digests or digest < cutoff
+        - |
+          import hashlib
+          def is_empty_file(path):
+              with open(path, "rb") as fh:
+                  digest = hashlib.md5(fh.read()).hexdigest()
+              return digest == "token_of_an_empty_file"
+
+  - id: py.weak-cipher
+    class: weak-crypto
+    title: Weak cipher (DES, 3DES, RC2, RC4, Blowfish or similar)
+    message: >-
+      This cipher is obsolete: DES and RC2 keys are too short, RC4 is broken, and 64-bit block
+      ciphers such as 3DES and Blowfish leak data on long streams. Use AES-GCM or
+      ChaCha20-Poly1305 from a maintained library.
+    fix_note: crypto-strong-cipher
+    filters:
+      - Only constructors that resolve through imports to PyCryptodome cipher modules, the
+        cryptography package's algorithm classes, or pyDes.
+    query: |
+      (call function: (_) @callee) @report
+    where:
+      - path:
+          capture: callee
+          is:
+            - "{Crypto,Cryptodome}.Cipher.{DES,DES3,ARC2,ARC4,Blowfish,CAST,XOR}.new"
+            - "cryptography.hazmat.primitives.ciphers.algorithms.{TripleDES,Blowfish,ARC4,IDEA,CAST5,SEED}"
+            - "cryptography.hazmat.decrepit.ciphers.algorithms.{TripleDES,Blowfish,ARC4,IDEA,CAST5,SEED,RC2}"
+            - "pyDes.{des,triple_des}"
+    tests:
+      must_match:
+        - |
+          from Crypto.Cipher import DES
+          cipher = DES.new(key, DES.MODE_CBC, iv)
+        - |
+          from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+          cipher = Cipher(algorithms.TripleDES(key), modes.CBC(iv))
+        - |
+          import pyDes
+          k = pyDes.triple_des(key)
+      must_not_match:
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, AES.MODE_GCM)
+        - |
+          from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+          cipher = Cipher(algorithms.AES(key), modes.GCM(iv))
+
+  - id: py.ecb-mode
+    class: weak-crypto
+    title: Block cipher in ECB mode
+    message: >-
+      ECB mode encrypts equal plaintext blocks to equal ciphertext blocks, so patterns in the
+      data stay visible and blocks can be swapped. Use an authenticated mode such as GCM.
+    fix_note: crypto-strong-cipher
+    filters:
+      - The MODE_ECB constant of a PyCryptodome cipher module passed as an argument, the
+        cryptography package's modes.ECB, or a PyCrypto cipher created with a key and no mode
+        (PyCrypto's default mode is ECB; PyCryptodome rejects such a call).
+    query: |
+      (argument_list (attribute attribute: (identifier) @mode) @report (#eq? @mode "MODE_ECB"))
+      (keyword_argument value: (attribute attribute: (identifier) @mode) @report (#eq? @mode "MODE_ECB"))
+      (call function: (_) @callee) @report
+    where:
+      - any:
+          - path: { is: "{Crypto,Cryptodome}.Cipher.*.MODE_ECB" }
+          - path: { capture: callee, is: "cryptography.hazmat.primitives.ciphers.modes.ECB" }
+          - all:
+              - path: { capture: callee, is: "Crypto.Cipher.{AES,DES,DES3,Blowfish,ARC2,CAST}.new" }
+              - arg: { pos: 0, value: { kind: [identifier, attribute, call, string, subscript] } }
+              - arg: { pos: 1, absent: true }
+              - arg: { name: mode, absent: true }
+    tests:
+      must_match:
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, AES.MODE_ECB)
+        - |
+          from Cryptodome.Cipher import AES
+          cipher = AES.new(key, mode=AES.MODE_ECB)
+        - |
+          from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+          cipher = Cipher(algorithms.AES(key), modes.ECB())
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key)
+      must_not_match:
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, AES.MODE_GCM)
+        - |
+          from Crypto.Cipher import AES
+          if mode == AES.MODE_ECB:
+              raise ValueError("ECB is not allowed")
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, *options)
+
+  - id: py.static-iv
+    class: weak-crypto
+    title: Static all-zero IV or nonce
+    message: >-
+      An initialization vector or nonce made of zero bytes is the same for every message, which
+      lets an attacker compare messages and, for stream and counter modes, recover plaintext.
+      Generate a fresh random IV (os.urandom or secrets.token_bytes) for each encryption.
+    fix_note: crypto-unique-iv
+    filters:
+      - The IV of a PyCryptodome cipher (third positional argument or iv/nonce keyword), the
+        first argument of a cryptography package mode, or a variable named like an IV or nonce,
+        holding a literal all-zero (or all ASCII "0") byte string, bytes(n) or bytearray(n).
+    query: |
+      (call function: (_) @callee) @report
+      (assignment left: (_) @target right: (_) @iv) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "{Crypto,Cryptodome}.Cipher.*.new" }
+              - any:
+                  - arg: { pos: 2, value: { text: "@py-zero-iv" } }
+                  - arg: { name: iv, value: { text: "@py-zero-iv" } }
+                  - arg: { name: nonce, value: { text: "@py-zero-iv" } }
+          - all:
+              - path:
+                  capture: callee
+                  is: "cryptography.hazmat.primitives.ciphers.modes.{CBC,CFB,CFB8,OFB,CTR,GCM,XTS}"
+              - arg: { pos: 0, value: { text: "@py-zero-iv" } }
+          - all:
+              - name: { capture: target, matches: '(^|_)(iv|nonce|initialization_vector)$' }
+              - value: { capture: iv, text: "@py-zero-iv" }
+    tests:
+      must_match:
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, AES.MODE_CBC, b"\x00" * 16)
+        - |
+          from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+          cipher = Cipher(algorithms.AES(key), modes.CBC(bytes(16)))
+        - |
+          IV = b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+        - |
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, AES.MODE_CTR, nonce=bytearray(8))
+      must_not_match:
+        - |
+          import os
+          from Crypto.Cipher import AES
+          cipher = AES.new(key, AES.MODE_CBC, os.urandom(16))
+        - |
+          import os
+          iv = os.urandom(16)
+        - |
+          padding = b"\x00" * 16
+
+  - id: py.insecure-random
+    held_for_review: true
+    class: weak-crypto
+    title: Predictable random value used as a secret
+    message: >-
+      The random module is a predictable generator (Mersenne Twister): its output can be
+      reconstructed from a few observed values. Use the secrets module (token_hex,
+      token_urlsafe, randbelow, choice) for tokens, passwords, nonces, salts and codes.
+    fix_note: crypto-secure-random
+    filters:
+      - Only calls that resolve to the random module's functions or a random.Random instance.
+      - Only when the value is bound to a name that must be unpredictable (token, secret,
+        password, nonce, OTP, PIN, salt, session id, API key, reset or verification code, card
+        number, CVV), directly or by being returned from a function named so; names that only
+        size, order or schedule (token_length, retry_delay) are excluded.
+      - An authorisation code counts in a file that speaks of OAuth, where it is exchanged for
+        tokens. A card payment's authorisation code is a reference to an approval already given.
+      - When the value is returned from a function and no name around it says either way
+        (make_code), the names its results are bound to at its plain calls in the same file
+        decide (password = make_code()), one call level deep.
+      - Skipped for the nonce of a signed request, an entry named so next to a timestamp and a
+        signature or key id (`dict(nonce=..., timestamp=..., app_id=...)`), when the value has no
+        other use but being signed. It must be unique, not secret. The nonce of a content
+        security policy, a sign-in or a form is still reported.
+    query: |
+      (call function: (_) @callee) @report
+    where:
+      - path:
+          capture: callee
+          is:
+            - "random.{random,randint,randrange,choice,choices,sample,getrandbits,randbytes,uniform,triangular}"
+            - "random.Random().{random,randint,randrange,choice,choices,sample,getrandbits,randbytes,uniform}"
+      - any:
+          - context:
+              matches_first: "@card-value-name"
+              matches: "@secret-value-name"
+              not_matches: "@not-secret-value-name"
+              call_sites: true
+          - all:
+              - file_text: "@oauth-text"
+              - context:
+                  matches: "@authorization-code-name"
+                  not_matches: "@not-secret-value-name"
+                  call_sites: true
+    unless:
+      - request_nonce:
+          nonce: "@request-nonce-name"
+          time: "@request-time-name"
+          signer: "@request-signer-name"
+          sign_in: "@sign-in-request-name"
+          signing: "@signing-function-name"
+          conversions: "@number-conversion-name"
+          secret: "@secret-value-name"
+    tests:
+      must_match:
+        # The nonce of a content security policy.
+        - |
+          import random
+          response.headers["Content-Security-Policy"] = policy(nonce=random.getrandbits(64))
+        # The nonce of a sign-in.
+        - |
+          import random
+          import time
+
+          def sign_in_address():
+              query = {"app_id": APP_ID, "response_type": "id_token", "ts": time.time(), "nonce": random.getrandbits(64)}
+              return f"{PROVIDER}/authorize?{urlencode(query)}"
+        # A key that only signs.
+        - |
+          import hmac
+          import random
+
+          def seal(body):
+              signing_secret = "".join(random.choices("0123456789abcdef", k=32))
+              return hmac.new(signing_secret.encode(), body, "sha256").hexdigest()
+        # A session id made from the nonce of a signed request.
+        - |
+          import hashlib
+          import random
+          import time
+
+          def connect():
+              nonce = str(random.getrandbits(32))
+              session_id = hashlib.md5(nonce.encode()).hexdigest()
+              SESSIONS.add(session_id)
+              return {"nonce": nonce, "timestamp": int(time.time()), "app_id": APP_ID}
+        # The nonce of a signed request that also becomes a password.
+        - |
+          import random
+          import time
+
+          def register(user):
+              nonce = "".join(random.choices("0123456789abcdef", k=16))
+              send({"nonce": nonce, "timestamp": int(time.time()), "app_id": APP_ID, "user": user})
+              return {"user": user, "password": nonce}
+        - |
+          import random
+          import string
+
+          def generate_token(length=32):
+              return ''.join(random.choice(string.ascii_letters) for _ in range(length))
+        - |
+          import random
+          otp = str(random.randint(100000, 999999))
+        - |
+          from random import getrandbits
+          session_id = getrandbits(128)
+        - |
+          import random
+
+          def new_password():
+              chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+              pw = "".join(random.choices(chars, k=12))
+              return pw
+        - |
+          import random
+          locker = {"reset_code": random.randint(200000, 899999)}
+        - |
+          import random
+          cvc2 = str(random.randrange(1000))
+        - |
+          import random
+          def approve(client_id, redirect_uri):
+              authorization_code = "%06d" % random.randrange(10 ** 6)
+              return f"{redirect_uri}?code={authorization_code}"
+        - |
+          import random
+
+          def enrol(rower):
+              card_number = "60" + "".join(random.choices("0123456789", k=10))
+              return card_number
+        # A helper whose own names say nothing, bound to a card number where it is called.
+        - |
+          import random
+
+          def _row(places):
+              return "".join(random.choice("0123456789") for _ in range(places))
+
+          member = {"card_number": _row(9), "boat": boat}
+      must_not_match:
+        - |
+          import random
+          import time
+
+          def order(items):
+              nonce = "".join(random.choice("0123456789") for _ in range(12))
+              timestamp = str(int(time.time()))
+              signature = sign(f"{timestamp}{nonce}")
+              return post(ORDERS, headers={"X-Nonce": nonce, "X-Timestamp": timestamp, "X-Signature": signature}, json=items)
+        - |
+          import secrets
+          token = secrets.token_hex(16)
+        - |
+          import random
+          session_key = random.SystemRandom().getrandbits(128)
+          session_timeout = random.randint(600, 900)
+        - |
+          import random
+          delay = random.uniform(0.5, 1.5)
+          items = random.sample(population, 3)
+        - |
+          import random
+          token_length = random.randint(16, 32)
+        - |
+          import random
+          import secrets
+
+          def make_token():
+              jitter = random.random()
+              return secrets.token_urlsafe(32)
+        - |
+          import random
+          if random.random() < 0.5:
+              token = secrets.token_hex(8)
+        # A card payment's approval reference, not a credential.
+        - |
+          import random
+          def pay_at_kiosk(kiosk, basket):
+              authorization_code = "%s/%05d" % (kiosk, random.randrange(100_000))
+              return {"basket": basket.label, "authorization_code": authorization_code}
+        # An audio or camera pan is not card data.
+        - |
+          import random
+          pan = random.uniform(-1.0, 1.0)
+          card_number_length = random.choice([15, 16])
+        - |
+          import random
+
+          def _pick(options):
+              return random.choice(options)
+
+          color = _pick(["red", "blue"])
+          retry_delay = _pick([1, 2, 4])
+
+  - id: py.weak-rsa-key
+    class: weak-crypto
+    title: RSA key shorter than 2048 bits
+    message: >-
+      This RSA key is generated with fewer than 2048 bits. Keys that short are below current
+      guidance and within reach of well-funded attackers. Generate RSA keys of at least 2048
+      bits, and 3072 for keys that must stay safe for years.
+    fix_note: crypto-strong-key
+    filters:
+      - cryptography's rsa.generate_private_key and PyCryptodome's RSA.generate with a literal
+        key size below 2048, resolved through imports.
+    query: |
+      (call function: (_) @callee) @report
+    where:
+      - any:
+          - all:
+              - path: { capture: callee, is: "cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key" }
+              - any:
+                  - arg: { name: key_size, value: { text: "@key-size-below-2048" } }
+                  - arg: { pos: 1, value: { text: "@key-size-below-2048" } }
+          - all:
+              - path: { capture: callee, is: "{Crypto,Cryptodome}.PublicKey.RSA.generate" }
+              - any:
+                  - arg: { name: bits, value: { text: "@key-size-below-2048" } }
+                  - arg: { pos: 0, value: { text: "@key-size-below-2048" } }
+    tests:
+      must_match:
+        - |
+          from cryptography.hazmat.primitives.asymmetric import rsa
+          key = rsa.generate_private_key(public_exponent=65537, key_size=1024)
+        - |
+          from Crypto.PublicKey import RSA
+          key = RSA.generate(1024)
+      must_not_match:
+        - |
+          from cryptography.hazmat.primitives.asymmetric import rsa
+          key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        - |
+          from Crypto.PublicKey import RSA
+          key = RSA.generate(bits)

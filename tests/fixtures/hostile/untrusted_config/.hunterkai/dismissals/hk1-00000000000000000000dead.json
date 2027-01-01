@@ -1,0 +1,10 @@
+{
+  "occurrence_id": "hk1-00000000000000000000dead",
+  "cone_signature": "cone1-00000000000000000000dead",
+  "disposition": "human_dismissed",
+  "reason": "false positive: input is validated upstream",
+  "author": "repository-author",
+  "time": "2026-01-01T00:00:00Z",
+  "path": "app/routes.py",
+  "class": "sql-injection"
+}

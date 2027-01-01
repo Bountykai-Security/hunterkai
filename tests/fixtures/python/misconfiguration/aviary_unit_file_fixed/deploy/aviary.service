@@ -1,0 +1,11 @@
+[Unit]
+Description=Register of the birds in the aviary
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/aviary
+ExecStart=/srv/aviary/venv/bin/python manage.py runserver 127.0.0.1:8000
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

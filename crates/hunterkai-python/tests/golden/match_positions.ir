@@ -1,0 +1,18 @@
+module match_positions (match_positions.py)
+  binding pick = Function { func: 1 }
+  f0 Module match_positions parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function match_positions.pick parent=Some(0) class=None
+    param parts #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = unpack v0[0] @3:15
+    v2 = iter v0 @3:26
+    v3 = Tuple {v1, v2} @4:20
+    v4 = unpack v0[0] @5:14
+    v5 = List {...v0} @5:21
+    v6 = iter v0 @5:29
+    v7 = Tuple {v4, v5, v6, v6} @6:20
+    v8 = unpack v0[0] @9:20
+    v9 = unpack v0[1] @9:23
+    v10 = Tuple {v8, v9} @10:20
+    return v3, v7, v0, v10

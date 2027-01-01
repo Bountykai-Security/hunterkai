@@ -1,0 +1,16 @@
+module comprehension_filter (comprehension_filter.py)
+  binding slug = Function { func: 1 }
+  f0 Module comprehension_filter parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function comprehension_filter.slug parent=Some(0) class=None
+    param title #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = iter v0 @2:26
+    v2 = v1.isalnum @2:40
+    v3 = call#0 @2:40
+    v4 = checked v1 by check#0 @2:20
+    v5 = List {v4} @2:19
+    v6 = concat [v5] @2:12
+    call#0 Plain `c.isalnum` callee=v2 recv=v1 args=[] -> v3 @2:40
+    check#0 v3 @2:40
+    return v6

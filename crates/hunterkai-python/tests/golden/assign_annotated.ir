@@ -1,0 +1,31 @@
+module assign_annotated (assign_annotated.py)
+  binding limit = Value { value: 0 }
+  binding session = Value { value: 2 }
+  binding f = Function { func: 1 }
+  binding g = Function { func: 2 }
+  f0 Module assign_annotated parent=None class=None
+    v0 = const Num("10") @1:14
+    v1 = global connect @3:25
+    v2 = call#0 @3:25
+    v3 = func f1 @6:1
+    v4 = func f2 @12:1
+    call#0 Plain `connect` callee=v1 recv=- args=[] -> v2 @3:25
+    var-annotation limit v0 ann=int
+    var-annotation session v2 ann=db.Session
+  f1 Function assign_annotated.f parent=Some(0) class=None
+    v0 = List {} @7:24
+    var-annotation local v0 ann=str
+    return v0
+  f2 Function assign_annotated.g parent=Some(0) class=None
+    param flag #0 Positional v0 ann=- default=None
+    v0 = param#0 @12:7
+    v1 = global connect @14:14
+    v2 = call#0 @14:14
+    v3 = global connect @16:18
+    v4 = call#1 @16:18
+    v5 = phi [v4, v2] @15:5
+    call#0 Plain `connect` callee=v1 recv=- args=[] -> v2 @14:14
+    call#1 Plain `connect` callee=v3 recv=- args=[] -> v4 @16:18
+    var-annotation handle v2 ann=db.Session
+    var-annotation handle v4 ann=db.Session
+    return v5

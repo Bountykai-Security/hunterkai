@@ -1,0 +1,12 @@
+module svelte_component (svelte_component.svelte)
+  export prerender = Local { name: "prerender" }
+  export name = Local { name: "name" }
+  binding prerender = Value { value: 0 }
+  binding name = Value { value: 1 }
+  binding greeting = Value { value: 4 }
+  f0 Module svelte_component parent=None class=None
+    v0 = const Bool(true) @2:28
+    v1 = const Undefined @6:14
+    v2 = const Str("") @7:18
+    v3 = const Str("Hello ") @8:17
+    v4 = concat ["Hello ", v1] @8:17

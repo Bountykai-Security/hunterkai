@@ -1,0 +1,111 @@
+# The objects in which frameworks and packages hold the settings of whoever runs the program.
+# os.environ and the command line are in stdlib.yaml.
+#
+# They are sources with the env label, like the environment itself: no visitor writes them, so
+# they start no finding unless that label is enabled. The engine also reads them where it asks
+# whose value an address is (`f"{settings.API_URL}/{item}"`).
+pack: python/settings
+family: python
+version: 1
+description: >-
+  Settings objects: the settings of Django and Flask, and the readers of pydantic-settings,
+  python-decouple and django-environ.
+models: [pydantic-settings, python-decouple, django-environ]
+detect: [pydantic_settings, decouple, environ]
+
+sources:
+  - id: py.settings.django
+    paths: [django.conf.settings]
+    label: env
+    note: >-
+      The names of the settings module (docs.djangoproject.com, "Django settings"). Findings need
+      the env label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        from django.conf import settings
+
+        from hunterkai_test import sink
+
+        sink(settings.STARTUP_FORMULA)
+      must_not_flow: |
+        from django.conf import settings
+
+        from hunterkai_test import sink
+
+        sink(int(settings.WORKER_COUNT))
+
+  - id: py.settings.flask
+    paths: ["flask.{Flask,current_app}.config"]
+    label: env
+    note: >-
+      The configuration of a Flask application (flask.palletsprojects.com, "Configuration
+      Handling"). Findings need the env label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        from flask import current_app
+
+        from hunterkai_test import sink
+
+        sink(current_app.config["STARTUP_FORMULA"])
+      must_not_flow: |
+        from flask import current_app
+
+        from hunterkai_test import sink
+
+        sink(int(current_app.config["WORKER_COUNT"]))
+
+  - id: py.settings.pydantic
+    paths:
+      - "{pydantic_settings,pydantic}.BaseSettings"
+      - pydantic_settings.main.BaseSettings
+      - "{pydantic_settings,pydantic}.BaseSettings.*"
+      - pydantic_settings.main.BaseSettings.*
+    label: env
+    note: >-
+      A class that extends BaseSettings takes its fields from the environment
+      (docs.pydantic.dev, "Settings Management"). Findings need the env label enabled; snippet runs
+      enable it.
+    tests:
+      must_flow: |
+        from pydantic_settings import BaseSettings
+
+        from hunterkai_test import sink
+
+
+        class Settings(BaseSettings):
+            banner_formula: str
+
+
+        sink(Settings().banner_formula)
+      must_not_flow: |
+        from pydantic_settings import BaseSettings
+
+        from hunterkai_test import sink
+
+
+        class Settings(BaseSettings):
+            worker_count: str
+
+
+        sink(int(Settings().worker_count))
+
+  - id: py.settings.reader
+    paths: ["decouple.config()", "environ.Env()()", "environ.Env().{str(),url()}"]
+    label: env
+    note: >-
+      config("NAME") of python-decouple and env("NAME") of django-environ read a variable of the
+      environment or of a settings file, or give the default they were called with. Findings need
+      the env label enabled; snippet runs enable it.
+    tests:
+      must_flow: |
+        from decouple import config
+
+        from hunterkai_test import sink
+
+        sink(config("STARTUP_FORMULA"))
+      must_not_flow: |
+        from decouple import config
+
+        from hunterkai_test import sink
+
+        sink(int(config("WORKER_COUNT")))

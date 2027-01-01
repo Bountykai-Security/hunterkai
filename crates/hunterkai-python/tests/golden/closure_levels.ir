@@ -1,0 +1,16 @@
+module closure_levels (closure_levels.py)
+  binding a = Function { func: 1 }
+  f0 Module closure_levels parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function closure_levels.a parent=Some(0) class=None
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:7
+    v1 = func f2 @2:5
+    return v1
+  f2 Function closure_levels.a.b parent=Some(1) class=None
+    v0 = func f3 @3:9
+    return v0
+  f3 Function closure_levels.a.b.c parent=Some(2) class=None
+    capture#0 x outer=Some((1, 0))
+    v0 = capture#0 @4:20
+    return v0

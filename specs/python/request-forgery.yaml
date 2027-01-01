@@ -1,0 +1,45 @@
+# Cross-site request forgery knowledge for Flask applications: the cookie session, CSRF token
+# extensions and Origin checks. See builtins.yaml for the conventions shared by every pack, and
+# docs/engine-design.md ("Cross-site request forgery pointers") for how the rules combine into
+# Assist pointers. A pointer is a review pointer, never a finding; protection that is switched
+# off (WTF_CSRF_ENABLED = False, csrf_exempt) is reported by the misuse rules instead.
+pack: python/request-forgery
+family: python
+version: 1
+description: >-
+  Flask's cookie session and its SameSite setting, session reads in views, CSRF token
+  extensions (Flask-WTF's CSRFProtect, Flask-SeaSurf), Origin and Referer reads, and
+  state-changing Flask routes.
+models: [flask, flask-wtf, flask-seasurf]
+detect: [flask_wtf, flask_seasurf]
+
+csrf:
+  - id: py.request-forgery.flask-session
+    kind: session
+    paths: [flask.Flask, flask.app.Flask]
+    note: A Flask application keeps its session in a signed cookie.
+  - id: py.request-forgery.flask-session-setting
+    kind: same-site-setting
+    paths: [SESSION_COOKIE_SAMESITE]
+    note: The setting that gives Flask's session cookie a SameSite attribute (none by default).
+  - id: py.request-forgery.session-read
+    kind: session-read
+    paths: ["flask.session.**"]
+  - id: py.request-forgery.token-extension
+    kind: protection
+    paths:
+      - flask_wtf.CSRFProtect
+      - flask_wtf.csrf.CSRFProtect
+      - flask_seasurf.SeaSurf
+    note: Extensions that issue and check CSRF tokens.
+  - id: py.request-forgery.origin-header
+    kind: origin-read
+    paths: ["flask.{request,Request}.{origin,referrer}", "flask.{request,Request}.headers.{Origin,origin,Referer,referer}"]
+  - id: py.request-forgery.state-changing-route
+    kind: state-changing-route
+    paths: ["flask.{Flask,Blueprint}.{post,put,patch,delete}"]
+  - id: py.request-forgery.methods-route
+    kind: methods-route
+    paths: ["flask.{Flask,Blueprint}.{route,add_url_rule}"]
+    methods_arg: methods
+    note: route() and add_url_rule() list their methods in `methods` (GET only by default).

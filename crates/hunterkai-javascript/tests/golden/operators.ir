@@ -1,0 +1,44 @@
+module operators (operators.js)
+  binding ops = Function { func: 1 }
+  f0 Module operators parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function operators:ops parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    param b #1 Positional v1 ann=- default=None
+    param o #2 Positional v2 ann=- default=None
+    param k #3 Positional v3 ann=- default=None
+    v0 = param#0 @2:14
+    v1 = param#1 @2:17
+    v2 = param#2 @2:20
+    v3 = param#3 @2:23
+    v4 = op Compare [v0, v1] @3:13
+    v5 = op Compare [v0, v1] @3:26
+    v6 = const Str("k") @3:37
+    v7 = op Compare [v6, v2] @3:37
+    v8 = op Compare [v0, v1] @3:51
+    v9 = op Unary [v0] @4:13
+    v10 = op Unary [v0] @4:21
+    v11 = op Unary [v0] @4:29
+    v12 = const Num("0") @4:48
+    v13 = op Unary [v12] @4:43
+    v14 = v2.x @5:10
+    v15 = op Unary [v14] @5:3
+    v16 = const Num("0") @6:11
+    v17 = op Arith [v16] @7:3
+    v18 = op Arith [v17] @8:3
+    v19 = const Num("2") @9:8
+    v20 = op Arith [v18, v19] @9:3
+    v21 = select [v20, v0] @10:3
+    v22 = v2.count @11:3
+    v23 = op Arith [v22] @11:3
+    v24 = const Num("1") @12:11
+    v25 = const Str("default") @13:14
+    v26 = const Str("<b>") @14:13
+    v27 = const Str("</b>") @14:25
+    v28 = concat ["<b>", v1, "</b>"] @14:13
+    v29 = Array {v4, v5, v7, v8, v9, v10, v11, v13, v21} @15:10
+    store Field { base: 2, name: "count" } <- v23 @11:3
+    store Index { base: 2, key: 3 } <- v24 (augmented) @12:3
+    store Field { base: 2, name: "text" } <- v25 (augmented) @13:3
+    store Field { base: 2, name: "html" } <- v28 (augmented) @14:3
+    return v29

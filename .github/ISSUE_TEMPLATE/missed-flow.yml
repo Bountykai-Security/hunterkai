@@ -1,0 +1,51 @@
+name: Missed vulnerability
+description: HunterKai does not list something it should find.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        This form is for problems that HunterKai misses in the code it scans. A vulnerability in
+        HunterKai itself is reported privately: see the security policy. Please do not name a
+        project that is vulnerable today; make up a small example instead.
+  - type: textarea
+    id: example
+    attributes:
+      label: Made-up example
+      description: The fewest lines that show the problem. Say where the untrusted data enters and where it does harm.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What HunterKai says
+      description: >-
+        The output of `hunterkai scan . --show all` on the example. Give its files and folders ordinary
+        names, such as `app.py`: HunterKai lists no findings in code named for tests or examples, and most
+        rules that look at a single place skip names such as `demo.js` and `sample.py`.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: library
+    attributes:
+      label: Framework or library
+      description: The ones the example uses, with their versions.
+    validations:
+      required: false
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of `hunterkai version`. Remove your user name from paths if you like.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: public
+    attributes:
+      label: This issue is public
+      options:
+        - label: It contains no private code, no secrets, no code that someone else wrote, and no name of a vulnerable project.
+          required: true

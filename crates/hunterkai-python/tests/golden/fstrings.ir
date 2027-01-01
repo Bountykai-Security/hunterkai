@@ -1,0 +1,22 @@
+module fstrings (fstrings.py)
+  binding render = Function { func: 1 }
+  f0 Module fstrings parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function fstrings.render parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    param width #1 Positional v1 ann=- default=None
+    param data #2 Positional v2 ann=- default=None
+    v0 = param#0 @1:12
+    v1 = param#1 @1:18
+    v2 = param#2 @1:25
+    v3 = concat ["Hello ", v0, "!"] @2:9
+    v4 = concat [v0, " and {literal}"] @3:9
+    v5 = concat ["name = ", v0] @4:9
+    v6 = v2.key @5:12
+    v7 = concat [v6] @5:9
+    v8 = concat [v0] @6:12
+    v9 = concat [v0] @6:9
+    v10 = const Str("plain") @7:9
+    v11 = concat ["\\d", v0, "\\n"] @8:9
+    v12 = Tuple {v3, v4, v5, v7, v9, v10, v11} @9:12
+    return v12

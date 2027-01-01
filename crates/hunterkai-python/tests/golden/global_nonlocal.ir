@@ -1,0 +1,29 @@
+module global_nonlocal (global_nonlocal.py)
+  binding counter = Value { value: 0 }
+  binding CACHE = Value { value: 1 }
+  binding bump = Function { func: 1 }
+  binding remember = Function { func: 2 }
+  f0 Module global_nonlocal parent=None class=None
+    v0 = const Num("0") @1:11
+    v1 = Dict {} @2:9
+    v2 = func f1 @5:1
+    v3 = func f2 @12:1
+  f1 Function global_nonlocal.bump parent=Some(0) class=None
+    v0 = global counter @7:5
+    v1 = const Num("1") @7:16
+    v2 = op Arith [v0, v1] @7:5
+    v3 = global counter @8:15
+    v4 = const Num("2") @8:25
+    v5 = op Arith [v3, v4] @8:15
+    v6 = global counter @9:12
+    store Global { name: "counter" } <- v2 @7:5
+    store Global { name: "counter" } <- v5 @8:5
+    return v6
+  f2 Function global_nonlocal.remember parent=Some(0) class=None
+    param k #0 Positional v0 ann=- default=None
+    param v #1 Positional v1 ann=- default=None
+    v0 = param#0 @12:14
+    v1 = param#1 @12:17
+    v2 = global CACHE @13:5
+    store Index { base: 2, key: 0 } <- v1 @13:5
+    store Global { name: "LAST" } <- v1 @15:5

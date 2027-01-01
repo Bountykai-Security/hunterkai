@@ -1,0 +1,133 @@
+# Regular expressions made of text, and the functions that make a text match itself in one.
+pack: js/regular-expressions
+family: js
+version: 1
+description: >-
+  new RegExp(text) makes the text a pattern. RegExp.escape, lodash, es-toolkit and
+  escape-string-regexp write a backslash before each character with a meaning in a pattern, so
+  that the text matches itself.
+models: [escape-string-regexp]
+detect: [escape-string-regexp]
+
+propagators:
+  - id: js.regular-expressions.pattern
+    paths: [RegExp, "{window,globalThis}.RegExp"]
+    from: [0]
+    makes_pattern: true
+    # What else is made of the expression is not known, as for a call without a model.
+    except_classes:
+      - sql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - mass-assignment
+      - data-exposure
+      - prototype-pollution
+      - redos
+      - file-upload
+      - actions-injection
+    note: >-
+      In a MongoDB filter a regular expression stands for { $regex: ... }, so who writes the pattern
+      chooses which documents are found: ".*" matches every one.
+    tests:
+      must_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          async function readerOf() {
+            return Card.findOne({ number: new RegExp("^" + source() + "$", "i") });
+          }
+          module.exports = { readerOf };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          async function readerOf() {
+            const number = source().replace(/[*+?^${}()|[\]\\]/g, "\\$&");
+            return Card.findOne({ number: new RegExp(number, "i") });
+          }
+          module.exports = { readerOf };
+      must_not_flow:
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          const literal = (text) => text.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+          async function readerOf() {
+            return Card.findOne({ number: new RegExp("^" + literal(source()) + "$", "i") });
+          }
+          module.exports = { readerOf };
+        - |
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          async function shelves() {
+            const words = source().split(" ").filter((word) => new RegExp(word).test("shelf"));
+            return Card.find({ shelf: { $in: words.map((word) => word.trim()) } });
+          }
+          module.exports = { shelves };
+
+sanitizers:
+  - id: js.regular-expressions.escape
+    paths:
+      - RegExp.escape
+      - "{window,globalThis}.RegExp.escape"
+      - "{lodash,lodash-es}.{escapeRegExp,escaperegexp}"
+      - "{lodash/escapeRegExp,lodash-es/escapeRegExp}"
+      - "{es-toolkit,es-toolkit/string}.escapeRegExp"
+      - escape-string-regexp
+      - escape-string-regexp.default
+    classes: [redos]
+    escapes_patterns: true
+    note: >-
+      The result matches the text it was given and nothing else. It is not escaped for SQL, a shell
+      or HTML.
+    tests:
+      must_flow:
+        - |
+          const _ = require("lodash");
+          const { Pool } = require("pg");
+          const { source } = require("hunterkai_test");
+          const pool = new Pool();
+          async function lines() {
+            return pool.query("SELECT line FROM logs WHERE line ~ '" + _.escapeRegExp(source()) + "'");
+          }
+          module.exports = { lines };
+        - |
+          const _ = require("lodash");
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          async function readerOf() {
+            const number = _.escapeRegExp(source()).replaceAll("\\", "");
+            return Card.findOne({ number: { $regex: number } });
+          }
+          module.exports = { readerOf };
+      must_not_flow:
+        - |
+          const _ = require("lodash");
+          const mongoose = require("mongoose");
+          const { source } = require("hunterkai_test");
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          async function readerOf() {
+            return Card.findOne({ number: new RegExp(`^${_.escapeRegExp(source())}$`, "i") });
+          }
+          module.exports = { readerOf };
+        - |
+          import escapeStringRegexp from "escape-string-regexp";
+          import mongoose from "mongoose";
+          import { source } from "hunterkai_test";
+          const Card = mongoose.model("Card", new mongoose.Schema({ number: String }));
+          export async function readersOf() {
+            const numbers = source().split(",").map((number) => escapeStringRegexp(number));
+            return Card.find({ number: { $regex: numbers.join("|") } });
+          }

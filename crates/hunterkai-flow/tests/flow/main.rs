@@ -1,0 +1,39 @@
+//! Behaviour tests of the flow engine on small hand-built IR and inline spec packs.
+
+mod common;
+
+mod argument_vectors;
+mod bound_rows;
+mod bounds;
+mod call_graph;
+mod checks;
+mod closures;
+mod coarser_bounds;
+mod computed_writes;
+mod conditions;
+mod constructors;
+mod crossed_merges;
+mod doubled_quotes;
+mod duplicates;
+mod insertions;
+mod interprocedural;
+mod intraprocedural;
+mod many_checks;
+mod message_handlers;
+mod mutated_literals;
+mod name_matches;
+mod objects;
+mod positions;
+mod repeated_values;
+mod request_forgery;
+mod returns;
+mod root_causes;
+mod rules;
+mod served_uploads;
+mod shared_state;
+mod sinks;
+mod stages;
+mod stored_values;
+mod text_budget;
+mod threads;
+mod witness_growth;

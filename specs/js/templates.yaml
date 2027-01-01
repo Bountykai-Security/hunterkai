@@ -1,0 +1,177 @@
+# Template engines: compiling a template whose source text is tainted is server-side template
+# injection; rendering a tainted template file name loads a file of the attacker's choice.
+pack: js/templates
+family: js
+version: 1
+description: >-
+  Template engines that compile templates from strings: EJS, Pug, Handlebars, Nunjucks, lodash
+  and underscore templates, and Mustache. Data passed as template variables is not a sink here;
+  the template source text and the template file name are.
+models: [ejs, pug, handlebars, nunjucks, lodash, underscore, mustache]
+detect: [ejs, pug, jade, handlebars, nunjucks, lodash, lodash-es, underscore, mustache]
+
+types:
+  - id: js.templates.handlebars.environment
+    paths: ["handlebars.create()"]
+    type: handlebars
+  - id: js.templates.nunjucks.environment
+    paths: ["nunjucks.Environment()", "nunjucks.configure()"]
+    type: nunjucks.Environment
+
+sinks:
+  - id: js.templates.ejs.source
+    paths: ["ejs.{render,compile}"]
+    class: template-injection
+    args: [0]
+    position: template-source
+    note: EJS templates contain JavaScript, so a tainted template is code execution.
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        const ejs = require("ejs");
+        const { source } = require("hunterkai_test");
+        const html = ejs.render("<h1>Hello " + source() + "</h1>", {});
+        console.log(html);
+      must_not_flow: |
+        const ejs = require("ejs");
+        const { source } = require("hunterkai_test");
+        const html = ejs.render("<h1>Hello <%= name %></h1>", { name: source() });
+        console.log(html);
+
+  - id: js.templates.ejs.file
+    paths: [ejs.renderFile]
+    class: path-traversal
+    args: [0]
+    position: file-path
+    note: renderFile compiles and runs whichever file it is given.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const ejs = require("ejs");
+        const { source } = require("hunterkai_test");
+        ejs.renderFile("views/" + source() + ".ejs", {}, (err, html) => console.log(html));
+      must_not_flow: |
+        const ejs = require("ejs");
+        const { source } = require("hunterkai_test");
+        ejs.renderFile("views/profile.ejs", { name: source() }, (err, html) => console.log(html));
+
+  - id: js.templates.pug.source
+    paths: ["{pug,jade}.{render,compile,compileClient,compileClientWithDependenciesTracked}"]
+    class: template-injection
+    args: [0]
+    position: template-source
+    note: Pug templates can run unbuffered JavaScript code lines.
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        const pug = require("pug");
+        const { source } = require("hunterkai_test");
+        const html = pug.render("p Welcome back, " + source());
+        console.log(html);
+      must_not_flow: |
+        const pug = require("pug");
+        const { source } = require("hunterkai_test");
+        const html = pug.render("p Welcome back, #{name}", { name: source() });
+        console.log(html);
+
+  - id: js.templates.pug.file
+    paths: ["{pug,jade}.{renderFile,compileFile,compileFileClient}"]
+    class: path-traversal
+    args: [0]
+    position: file-path
+    note: The file is compiled and run as a template.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const pug = require("pug");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const html = pug.renderFile(path.join("views", source()));
+        console.log(html);
+      must_not_flow: |
+        const pug = require("pug");
+        const { source } = require("hunterkai_test");
+        const html = pug.renderFile("views/home.pug", { user: source() });
+        console.log(html);
+
+  - id: js.templates.handlebars.source
+    paths: ["handlebars.{compile,precompile}"]
+    class: template-injection
+    args: [0]
+    position: template-source
+    note: A tainted Handlebars template can call helpers and walk object properties.
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        const Handlebars = require("handlebars");
+        const { source } = require("hunterkai_test");
+        const template = Handlebars.compile("<p>" + source() + "</p>");
+        console.log(template({}));
+      must_not_flow: |
+        const Handlebars = require("handlebars");
+        const { source } = require("hunterkai_test");
+        const template = Handlebars.compile("<p>{{name}}</p>");
+        console.log(template({ name: source() }));
+
+  - id: js.templates.nunjucks.source
+    paths:
+      - "nunjucks.{renderString,compile,Template}"
+      - "nunjucks.Environment.renderString"
+    class: template-injection
+    args: [0]
+    position: template-source
+    note: Nunjucks expressions in a tainted template can reach JavaScript constructors.
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        const nunjucks = require("nunjucks");
+        const { source } = require("hunterkai_test");
+        const text = nunjucks.renderString("Hello " + source(), {});
+        console.log(text);
+      must_not_flow: |
+        const nunjucks = require("nunjucks");
+        const { source } = require("hunterkai_test");
+        const text = nunjucks.renderString("Hello {{ name }}", { name: source() });
+        console.log(text);
+
+  - id: js.templates.lodash.source
+    paths:
+      - "{lodash,lodash-es,underscore}.template"
+      - "{lodash/template,lodash-es/template}"
+    class: template-injection
+    args: [0]
+    position: template-source
+    note: lodash and underscore templates compile embedded JavaScript with the Function constructor.
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const compiled = _.template("Hi " + source());
+        console.log(compiled({}));
+      must_not_flow: |
+        const _ = require("lodash");
+        const { source } = require("hunterkai_test");
+        const compiled = _.template("Hi <%- name %>");
+        console.log(compiled({ name: source() }));
+
+  - id: js.templates.mustache.source
+    paths: ["mustache.{render,parse}"]
+    class: template-injection
+    args: [0]
+    position: template-source
+    note: >-
+      Mustache has no code, but a tainted template can read every value of the view and
+      include any registered partial.
+    fix_note: template-static-source
+    tests:
+      must_flow: |
+        const Mustache = require("mustache");
+        const { source } = require("hunterkai_test");
+        const text = Mustache.render("Dear " + source(), { name: "guest" });
+        console.log(text);
+      must_not_flow: |
+        const Mustache = require("mustache");
+        const { source } = require("hunterkai_test");
+        const text = Mustache.render("Dear {{name}}", { name: source() });
+        console.log(text);

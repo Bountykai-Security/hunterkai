@@ -1,0 +1,46 @@
+module closures (closures.py)
+  binding outer = Function { func: 1 }
+  binding counter = Function { func: 3 }
+  binding late = Function { func: 5 }
+  f0 Module closures parent=None class=None
+    v0 = func f1 @1:1
+    v1 = func f3 @11:1
+    v2 = func f5 @22:1
+  f1 Function closures.outer parent=Some(0) class=None
+    param cmd #0 Positional v0 ann=- default=None
+    v0 = param#0 @1:11
+    v1 = const Str("run ") @2:14
+    v2 = func f2 @4:5
+    return v2
+  f2 Function closures.outer.inner parent=Some(1) class=None
+    param arg #0 Positional v0 ann=- default=None
+    capture#0 prefix outer=Some((1, 1))
+    capture#1 cmd outer=Some((1, 0))
+    v0 = param#0 @4:15
+    v1 = capture#0 @5:16
+    v2 = capture#1 @5:25
+    v3 = concat [v1, v2, v0] @5:16
+    return v3
+  f3 Function closures.counter parent=Some(0) class=None
+    v0 = const Num("0") @12:13
+    v1 = func f4 @14:5
+    return v1
+  f4 Function closures.counter.add parent=Some(3) class=None
+    param n #0 Positional v0 ann=- default=None
+    capture#0 total outer=Some((3, 0))
+    v0 = param#0 @14:13
+    v1 = capture#0 @16:9
+    v2 = op Arith [v1, v0] @16:9
+    v3 = capture#0 @17:16
+    store Capture { capture: 0 } <- v2 @16:9
+    return v3
+  f5 Function closures.late parent=Some(0) class=None
+    v0 = func f6 @23:5
+    v1 = global compute @26:13
+    v2 = call#0 @26:13
+    call#0 Plain `compute` callee=v1 recv=- args=[] -> v2 @26:13
+    return v0
+  f6 Function closures.late.show parent=Some(5) class=None
+    capture#0 value outer=Some((5, 2))
+    v0 = capture#0 @24:16
+    return v0

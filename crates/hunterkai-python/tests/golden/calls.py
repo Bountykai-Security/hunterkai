@@ -1,0 +1,10 @@
+def calls(f, obj, args, kwargs, a, c):
+    f(1, key="v")
+    f(*args, **kwargs)
+    obj.method(a, b=c)
+    obj.chain().next().last(a)
+    make()()
+    obj.items[0].run()
+    sum(x for x in args)
+    (lambda: 1)()
+    return print("done")

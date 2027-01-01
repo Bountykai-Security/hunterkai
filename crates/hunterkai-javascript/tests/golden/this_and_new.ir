@@ -1,0 +1,29 @@
+module this_and_new (this_and_new.js)
+  binding Ctor = Function { func: 1 }
+  binding a = Value { value: 2 }
+  binding b = Value { value: 4 }
+  binding c = Value { value: 9 }
+  f0 Module this_and_new parent=None class=None
+    v0 = func f1 @2:1
+    v1 = const Str("x") @7:20
+    v2 = call#0 @7:11
+    v3 = global Date @8:15
+    v4 = call#1 @8:11
+    v5 = global lib @9:15
+    v6 = v5.Client @9:15
+    v7 = const Str("h") @9:34
+    v8 = Object {host: v7} @9:26
+    v9 = call#2 @9:11
+    call#0 New `Ctor` callee=v0 recv=- args=[v1] -> v2 @7:11
+    call#1 New `Date` callee=v3 recv=- args=[] -> v4 @8:11
+    call#2 New `lib.Client` callee=v6 recv=- args=[v8] -> v9 @9:11
+  f1 Function this_and_new:Ctor parent=Some(0) class=None
+    param name #0 Positional v0 ann=- default=None
+    v0 = param#0 @2:15
+    v1 = this @3:3
+    v2 = func f2 @4:16
+    store Field { base: 1, name: "name" } <- v0 @3:3
+    return v2
+  f2 Arrow this_and_new:Ctor.self parent=Some(1) class=None
+    v0 = this @4:22
+    return v0

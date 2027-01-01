@@ -1,0 +1,30 @@
+module destructuring_assign (destructuring_assign.js)
+  binding a = Value { value: 8 }
+  binding b = Value { value: 9 }
+  binding f = Function { func: 1 }
+  f0 Module destructuring_assign parent=None class=None
+    v0 = func f1 @5:1
+    v1 = const Undefined @2:5
+    v2 = const Undefined @2:8
+    v3 = Array {v2, v1} @3:10
+    v4 = unpack v3[0] @3:2
+    v5 = unpack v3[1] @3:5
+    v6 = global source @4:16
+    v7 = call#0 @4:16
+    v8 = v7.a @4:4
+    v9 = v7.x @4:7
+    call#0 Plain `source` callee=v6 recv=- args=[] -> v7 @4:16
+  f1 Function destructuring_assign:f parent=Some(0) class=None
+    param obj #0 Positional v0 ann=- default=None
+    v0 = param#0 @5:12
+    v1 = global pair @6:30
+    v2 = call#0 @6:30
+    v3 = unpack v2[0] @6:4
+    v4 = this @6:4
+    v5 = unpack v2[1] @6:16
+    v6 = v0.key @7:6
+    v7 = global name @7:15
+    call#0 Plain `pair` callee=v1 recv=- args=[] -> v2 @6:30
+    store Field { base: 4, name: "first" } <- v3 @6:4
+    store Field { base: 0, name: "second" } <- v5 @6:16
+    store Index { base: 0, key: 7 } <- v6 @7:11

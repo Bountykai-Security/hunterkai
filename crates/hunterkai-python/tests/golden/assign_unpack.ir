@@ -1,0 +1,38 @@
+module assign_unpack (assign_unpack.py)
+  binding a = Value { value: 3 }
+  binding b = Value { value: 2 }
+  binding c = Value { value: 7 }
+  binding d = Value { value: 8 }
+  binding e = Value { value: 9 }
+  binding f = Value { value: 11 }
+  binding g = Value { value: 12 }
+  binding h = Value { value: 15 }
+  binding k = Value { value: 20 }
+  binding v = Value { value: 21 }
+  f0 Module assign_unpack parent=None class=None
+    v0 = global pair @1:8
+    v1 = call#0 @1:8
+    v2 = unpack v1[0] @1:1
+    v3 = unpack v1[1] @1:4
+    v4 = global nested @3:13
+    v5 = call#1 @3:13
+    v6 = unpack v5[0] @3:1
+    v7 = unpack v6[0] @3:2
+    v8 = unpack v6[1] @3:5
+    v9 = unpack v5[1] @3:9
+    v10 = global items @4:10
+    v11 = unpack v10[0] @4:2
+    v12 = unpack v10[1] @4:5
+    v13 = global single @5:6
+    v14 = call#2 @5:6
+    v15 = unpack v14[0] @5:1
+    v16 = global mapping @6:13
+    v17 = v16.items @6:13
+    v18 = call#3 @6:13
+    v19 = iter v18 @6:5
+    v20 = unpack v19[0] @6:5
+    v21 = unpack v19[1] @6:8
+    call#0 Plain `pair` callee=v0 recv=- args=[] -> v1 @1:8
+    call#1 Plain `nested` callee=v4 recv=- args=[] -> v5 @3:13
+    call#2 Plain `single` callee=v13 recv=- args=[] -> v14 @5:6
+    call#3 Plain `mapping.items` callee=v17 recv=v16 args=[] -> v18 @6:13

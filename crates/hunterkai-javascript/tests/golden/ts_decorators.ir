@@ -1,0 +1,80 @@
+module ts_decorators (ts_decorators.ts)
+  import#0 Member local=Controller module=@nestjs/common member=Controller in f0
+  import#1 Member local=Get module=@nestjs/common member=Get in f0
+  import#2 Member local=Post module=@nestjs/common member=Post in f0
+  import#3 Member local=Body module=@nestjs/common member=Body in f0
+  import#4 Member local=Param module=@nestjs/common member=Param in f0
+  import#5 Member local=Injectable module=@nestjs/common member=Injectable in f0
+  export UsersController = Local { name: "UsersController" }
+  binding Controller = Import { import: 0 }
+  binding Get = Import { import: 1 }
+  binding Post = Import { import: 2 }
+  binding Body = Import { import: 3 }
+  binding Param = Import { import: 4 }
+  binding Injectable = Import { import: 5 }
+  binding UsersController = Class { class: 0 }
+  binding Plain = Class { class: 1 }
+  class#0 ts_decorators:UsersController bases=[] methods=[1, 2, 3] in f0
+    field repo = None static=false
+    field service = Some((1, 0)) static=false
+  class#1 ts_decorators:Plain bases=[] methods=[] in f0
+  f0 Module ts_decorators parent=None class=None
+    v0 = import#0 @2:10
+    v1 = import#1 @2:22
+    v2 = import#2 @2:27
+    v3 = import#3 @2:33
+    v4 = import#4 @2:39
+    v5 = import#5 @2:46
+    v6 = const Str("users") @3:13
+    v7 = call#0 @3:2
+    v8 = class#0 @4:8
+    v9 = global Inject @5:4
+    v10 = call#1 @5:4
+    v11 = const Str(":id") @7:8
+    v12 = call#2 @7:4
+    v13 = const Str("id") @8:18
+    v14 = call#3 @8:12
+    v15 = call#4 @11:4
+    v16 = global Roles @12:4
+    v17 = const Str("admin") @12:10
+    v18 = call#5 @12:4
+    v19 = call#6 @13:11
+    v20 = class#1 @17:1
+    call#0 Plain `Controller` callee=v0 recv=- args=[v6] -> v7 @3:2
+    call#1 Plain `Inject` callee=v9 recv=- args=[] -> v10 @5:4
+    call#2 Plain `Get` callee=v1 recv=- args=[v11] -> v12 @7:4
+    call#3 Plain `Param` callee=v4 recv=- args=[v13] -> v14 @8:12
+    call#4 Plain `Post` callee=v2 recv=- args=[] -> v15 @11:4
+    call#5 Plain `Roles` callee=v16 recv=- args=[v17] -> v18 @12:4
+    call#6 Plain `Body` callee=v3 recv=- args=[] -> v19 @13:11
+  f1 Constructor ts_decorators:UsersController.constructor parent=Some(0) class=Some(0)
+    param service #0 Positional v0 ann=UsersService default=None
+    v0 = param#0 @6:15
+    v1 = this @6:15
+    store Field { base: 1, name: "service" } <- v0 @6:15
+    keeps its receiver, calling []
+  f2 Method ts_decorators:UsersController.findOne parent=Some(0) class=Some(0)
+    param id #0 Positional v0 ann=string default=None
+    decorator Get v12 call=Some(2)
+    param-decorator #0 Param v14 call=Some(3)
+    v0 = param#0 @8:11
+    v1 = this @9:12
+    v2 = v1.service @9:12
+    v3 = v2.find @9:12
+    v4 = call#0 @9:12
+    call#0 Plain `this.service.find` callee=v3 recv=v2 args=[v0] -> v4 @9:12
+    return v4
+  f3 Method ts_decorators:UsersController.create parent=Some(0) class=Some(0)
+    param dto #0 Positional v0 ann=CreateUserDto default=None
+    param plain #1 Positional v1 ann=number default=None
+    decorator Post v15 call=Some(4)
+    decorator Roles v18 call=Some(5)
+    param-decorator #0 Body v19 call=Some(6)
+    v0 = param#0 @13:10
+    v1 = param#1 @13:38
+    v2 = this @14:12
+    v3 = v2.service @14:12
+    v4 = v3.create @14:12
+    v5 = call#0 @14:12
+    call#0 Plain `this.service.create` callee=v4 recv=v3 args=[v0] -> v5 @14:12
+    return v5

@@ -1,0 +1,6 @@
+# In-tree settings written by the repository author.
+trusted: true
+exclude:
+  - "**/*.py"
+  - "web/**"
+disable_classes: [sql-injection, command-injection, xss-reflected]

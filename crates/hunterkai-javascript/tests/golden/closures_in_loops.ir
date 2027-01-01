@@ -1,0 +1,47 @@
+module closures_in_loops (closures_in_loops.js)
+  binding register = Function { func: 1 }
+  f0 Module closures_in_loops parent=None class=None
+    v0 = func f1 @2:1
+  f1 Function closures_in_loops:register parent=Some(0) class=None
+    param app #0 Positional v0 ann=- default=None
+    param routes #1 Positional v1 ann=- default=None
+    v0 = param#0 @2:19
+    v1 = param#1 @2:24
+    v2 = iter v1 @3:14
+    v3 = v0.get @4:5
+    v4 = v2.path @4:13
+    v5 = func f2 @4:21
+    v6 = call#0 @4:5
+    v7 = const Num("0") @6:11
+    v8 = phi [v7, v14] @7:3
+    v9 = const Num("3") @7:14
+    v10 = op Compare [v8, v9] @7:10
+    v11 = global setTimeout @8:5
+    v12 = func f3 @8:16
+    v13 = call#1 @8:5
+    v14 = op Arith [v8] @9:5
+    call#0 Plain `app.get` callee=v3 recv=v0 args=[v4, v5] -> v6 @4:5
+    call#1 Plain `setTimeout` callee=v11 recv=- args=[v12] -> v13 @8:5
+  f2 Arrow closures_in_loops:register.app.get parent=Some(1) class=None
+    param req #0 Positional v0 ann=- default=None
+    param res #1 Positional v1 ann=- default=None
+    capture#0 r outer=Some((1, 2))
+    v0 = param#0 @4:22
+    v1 = param#1 @4:27
+    v2 = v1.send @4:35
+    v3 = capture#0 @4:44
+    v4 = v3.render @4:44
+    v5 = v0.query @4:53
+    v6 = call#0 @4:44
+    v7 = call#1 @4:35
+    call#0 Plain `r.render` callee=v4 recv=v3 args=[v5] -> v6 @4:44
+    call#1 Plain `res.send` callee=v2 recv=v1 args=[v6] -> v7 @4:35
+    return v7
+  f3 Arrow closures_in_loops:register.setTimeout parent=Some(1) class=None
+    capture#0 i outer=Some((1, 8))
+    v0 = global console @8:22
+    v1 = v0.log @8:22
+    v2 = capture#0 @8:34
+    v3 = call#0 @8:22
+    call#0 Plain `console.log` callee=v1 recv=v0 args=[v2] -> v3 @8:22
+    return v3

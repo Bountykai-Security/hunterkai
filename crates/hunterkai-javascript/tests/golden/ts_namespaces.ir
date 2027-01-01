@@ -1,0 +1,26 @@
+module ts_namespaces (ts_namespaces.ts)
+  binding Validation = Value { value: 3 }
+  binding Legacy = Value { value: 7 }
+  f0 Module ts_namespaces parent=None class=None
+    v0 = func f1 @4:10
+    v1 = const Regex { pattern: "^[a-z]+$", flags: "" } @3:19
+    v2 = const Num("10") @5:22
+    v3 = Object {isValid: v0, max: v2} @2:1
+    v4 = const Num("1") @8:23
+    v5 = Object {deep: v4} @7:1
+    v6 = const Str("x") @11:18
+    v7 = Object {v: v6} @10:1
+    v8 = v3.isValid @16:1
+    v9 = const Str("abc") @16:20
+    v10 = call#0 @16:1
+    call#0 Plain `Validation.isValid` callee=v8 recv=v3 args=[v9] -> v10 @16:1
+  f1 Function ts_namespaces:Validation.isValid parent=Some(0) class=None
+    param s #0 Positional v0 ann=string default=None
+    capture#0 pattern outer=Some((0, 1))
+    v0 = param#0 @4:27
+    v1 = capture#0 @4:47
+    v2 = v1.test @4:47
+    v3 = call#0 @4:47
+    call#0 Plain `pattern.test` callee=v2 recv=v1 args=[v0] -> v3 @4:47
+    return v3
+  unsupported internal_module @7:1

@@ -1,0 +1,19 @@
+module generator_empty (generator_empty.py)
+  binding nothing = Function { func: 1 }
+  binding after_raise = Function { func: 2 }
+  binding receive = Value { value: 2 }
+  f0 Module generator_empty parent=None class=None
+    v0 = func f1 @1:1
+    v1 = func f2 @6:1
+    v2 = func f3 @11:11
+  f1 Function generator_empty.nothing parent=Some(0) class=None generator
+  f2 Function generator_empty.after_raise parent=Some(0) class=None generator
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:17
+    v1 = global ValueError @7:11
+    v2 = call#0 @7:11
+    call#0 Plain `ValueError` callee=v1 recv=- args=[v0] -> v2 @7:11
+  f3 Lambda generator_empty.<lambda> parent=Some(0) class=None generator
+    v0 = unknown value sent to a generator @11:20
+    return v0
+  unsupported yield @11:20

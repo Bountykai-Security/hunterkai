@@ -1,0 +1,28 @@
+module stores_attribute_subscript (stores_attribute_subscript.py)
+  binding save = Function { func: 1 }
+  f0 Module stores_attribute_subscript parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function stores_attribute_subscript.save parent=Some(0) class=None
+    param obj #0 Positional v0 ann=- default=None
+    param data #1 Positional v1 ann=- default=None
+    param key #2 Positional v2 ann=- default=None
+    param value #3 Positional v3 ann=- default=None
+    v0 = param#0 @1:10
+    v1 = param#1 @1:15
+    v2 = param#2 @1:21
+    v3 = param#3 @1:26
+    v4 = v0.meta @3:5
+    v5 = const Num("1") @8:10
+    v6 = const Num("3") @8:12
+    v7 = const Null @8:10
+    v8 = Tuple {v5, v6, v7} @8:10
+    v9 = const Num("0") @9:15
+    v10 = Tuple {v2, v9} @9:5
+    store Field { base: 0, name: "name" } <- v3 @2:5
+    store Field { base: 4, name: "owner" } <- v3 @3:5
+    store Field { base: 1, name: "user" } <- v3 @4:5
+    store Index { base: 1, key: 2 } <- v3 @5:5
+    store Field { base: 1, name: "0" } <- v3 @6:5
+    store Field { base: 1, name: "-1" } <- v3 @7:5
+    store Index { base: 1, key: 8 } <- v3 @8:5
+    store Index { base: 1, key: 10 } <- v3 @9:5

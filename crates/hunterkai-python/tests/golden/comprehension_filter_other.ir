@@ -1,0 +1,31 @@
+module comprehension_filter_other (comprehension_filter_other.py)
+  binding visible = Function { func: 1 }
+  f0 Module comprehension_filter_other parent=None class=None
+    v0 = func f1 @1:1
+  f1 Function comprehension_filter_other.visible parent=Some(0) class=None
+    param items #0 Positional v0 ann=- default=None
+    param marker #1 Positional v1 ann=- default=None
+    param enabled #2 Positional v2 ann=- default=None
+    v0 = param#0 @1:13
+    v1 = param#1 @1:20
+    v2 = param#2 @1:28
+    v3 = iter v0 @2:28
+    v4 = v3.visible @2:45
+    v5 = v3.name @2:14
+    v6 = List {v5} @2:13
+    v7 = iter v0 @3:27
+    v8 = v7.ok @3:44
+    v9 = call#0 @3:44
+    v10 = List {v1} @3:15
+    v11 = iter v0 @4:21
+    v12 = v11.strip @4:41
+    v13 = call#1 @4:41
+    v14 = List {v13} @4:14
+    v15 = iter v0 @5:26
+    v16 = checked v15 by check#0 @5:17
+    v17 = List {v16} @5:16
+    v18 = Tuple {v6, v10, v14, v17} @6:12
+    call#0 Plain `item.ok` callee=v8 recv=v7 args=[] -> v9 @3:44
+    call#1 Plain `x.strip` callee=v12 recv=v11 args=[] -> v13 @4:41
+    check#0 v2 @5:43
+    return v18

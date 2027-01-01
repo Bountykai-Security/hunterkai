@@ -1,0 +1,402 @@
+# Signed tokens: PyJWT, python-jose, Authlib and ItsDangerous.
+#
+# A signature says who signed a token, and not who wrote the text in it: a name that somebody
+# chose at sign-up, a profile at an identity provider or the content of a link comes back as it
+# was given. So what a token holds counts as data of the request that brought it, whether its
+# signature is checked or not. RFC 7519 defines the claims `sub` and `jti` as strings (sections
+# 4.1.2 and 4.1.7), and PyJWT and python-jose refuse a token with another value there when they
+# check it, so neither holds an object in a checked token, unless the options `verify_sub` and
+# `verify_jti` switch that off. Authlib leaves it to the program.
+pack: python/signed-tokens
+family: python
+version: 1
+description: >-
+  Signed tokens (PyJWT, python-jose, Authlib, ItsDangerous): their claims are what somebody gave
+  the server to sign.
+models: [pyjwt, python-jose, authlib, itsdangerous]
+detect: [jwt, jose, authlib.jose, itsdangerous]
+
+propagators:
+  - id: py.signed-tokens.claims
+    paths:
+      - "jwt.{decode,decode_complete}"
+      - "jwt.api_jwt.{decode,decode_complete}"
+      - "jwt.PyJWT().{decode,decode_complete}"
+      - "jwt.api_jwt.PyJWT().{decode,decode_complete}"
+      - "jose.jwt.decode"
+      - "jose.jws.verify"
+      - "authlib.jose.jwt.decode"
+      - "authlib.jose.JsonWebToken().decode"
+    from: [0, jwt, token, s]
+    parses: ["**"]
+    instead_of: [py.builtins.str-codec, py.builtins.codec-argument]
+    note: >-
+      The claims inside a token, as they are in it. Where the call shows that the signature is
+      checked, py.signed-tokens.checked-claims says more; it is not with
+      `options={"verify_signature": False}`, `verify=False` of PyJWT before 2.0, or without a key.
+    tests:
+      must_flow:
+        - |
+          import jwt
+
+          from hunterkai_test import source, sink
+
+          claims = jwt.decode(source(), options={"verify_signature": False})
+          sink(claims["expression"])
+        - |
+          import jwt
+
+          from hunterkai_test import source, sink
+
+          KEY = "from-the-settings"
+          claims = jwt.decode(source(), KEY, algorithms=["HS256"], options={"verify_signature": False})
+          sink(claims["expression"])
+        - |
+          import jwt
+
+          from hunterkai_test import source, sink
+
+          sink(jwt.decode(source(), None, verify=False)["expression"])
+        - |
+          from jose import jwt
+
+          from hunterkai_test import source, sink
+
+          KEY = "from-the-settings"
+          sink(jwt.decode(source(), KEY, options={"verify_signature": False, "verify_exp": True})["expression"])
+        - |
+          import jwt
+
+          from hunterkai_test import source, sink
+
+          KEY = "from-the-settings"
+          options = {"verify_exp": False}
+          options["verify_signature"] = False
+          sink(jwt.decode(source(), KEY, algorithms=["HS256"], options=options)["expression"])
+        - |
+          import jwt
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          KEY = "from-the-settings"
+          berths = MongoClient().harbour.berths
+          claims = jwt.decode(source(), KEY, algorithms=["HS256"], options={"verify_sub": False})
+          berths.find_one({"holder": claims["sub"]})
+        - |
+          from jose import jwt
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          KEY = "from-the-settings"
+          berths = MongoClient().harbour.berths
+          claims = jwt.decode(source(), KEY, algorithms=["HS256"], options={"verify_jti": False})
+          berths.find_one({"permit": claims["jti"]})
+        - |
+          from authlib.jose import jwt
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          KEY = "from-the-settings"
+          berths = MongoClient().harbour.berths
+          claims = jwt.decode(source(), KEY)
+          claims.validate()
+          berths.find_one({"holder": claims["sub"]})
+      must_not_flow: |
+        import jwt
+
+        from hunterkai_test import source, sink
+
+        claims = jwt.decode(source(), options={"verify_signature": False})
+        sink(int(claims["count"]))
+
+  - id: py.signed-tokens.checked-claims
+    paths:
+      - "jwt.decode"
+      - "jwt.api_jwt.decode"
+      - "jwt.PyJWT().decode"
+      - "jwt.api_jwt.PyJWT().decode"
+      - "jose.jwt.decode"
+    from: [0, jwt, token]
+    parses: ["**"]
+    text_fields: &registered [sub, jti]
+    when:
+      - arg: 1
+        absent: false
+    unless: &unchecked
+      - arg: 1
+        is_empty: true
+      - arg: key
+        is_empty: true
+      # Any other value that counts as false switches the check off as well.
+      - arg: options
+        field: verify_signature
+        equals: false
+      - arg: options
+        field: verify_signature
+        is_empty: true
+      - arg: 3
+        field: verify_signature
+        equals: false
+      - arg: 3
+        field: verify_signature
+        is_empty: true
+      - arg: 4
+        field: verify_signature
+        equals: false
+      - arg: 4
+        field: verify_signature
+        is_empty: true
+      - arg: verify
+        equals: false
+      - arg: verify
+        is_empty: true
+      - arg: 2
+        equals: false
+      - arg: 3
+        equals: false
+      # These options switch off the check that `sub` and `jti` are strings.
+      - arg: options
+        field: verify_sub
+        absent: false
+      - arg: options
+        field: verify_jti
+        absent: false
+      - arg: 3
+        field: verify_sub
+        absent: false
+      - arg: 3
+        field: verify_jti
+        absent: false
+      - arg: 4
+        field: verify_sub
+        absent: false
+      - arg: 4
+        field: verify_jti
+        absent: false
+    instead_of: [py.signed-tokens.claims, py.builtins.str-codec, py.builtins.codec-argument]
+    note: >-
+      decode(token, key, ...) raises an error unless the key fits the signature and `sub` and `jti`
+      are strings (PyJWT: since 2.10). The claims are what the server put into the token, which may
+      be what somebody gave it before.
+    tests:
+      must_flow:
+        - |
+          import jwt
+
+          from hunterkai_test import source, sink
+
+          KEY = "from-the-settings"
+
+
+          def expression_of(token):
+              try:
+                  claims = jwt.decode(token, KEY, algorithms=["HS256"], leeway=10)
+              except jwt.InvalidTokenError:
+                  return None
+              return claims.get("expression")
+
+
+          sink(expression_of(source()))
+        - |
+          import jwt
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          KEY = "from-the-settings"
+          berths = MongoClient().harbour.berths
+          claims = jwt.decode(source(), KEY, algorithms=["HS256"])
+          berths.find_one({"holder": claims["holder"]})
+      must_not_flow:
+        - |
+          import jwt
+          from pymongo import MongoClient
+
+          from hunterkai_test import source
+
+          KEY = "from-the-settings"
+          berths = MongoClient().harbour.berths
+          claims = jwt.decode(source(), KEY, algorithms=["HS256"])
+          berths.find_one({"holder": claims["sub"], "permit": claims.get("jti")})
+        - |
+          import jwt
+
+          from hunterkai_test import source, sink
+
+          KEY = "from-the-settings"
+          claims = jwt.decode(source(), KEY, algorithms=["HS256"])
+          sink(int(claims["count"]))
+
+  - id: py.signed-tokens.checked-claims-with-named-key
+    paths:
+      - "jwt.decode"
+      - "jwt.api_jwt.decode"
+      - "jwt.PyJWT().decode"
+      - "jwt.api_jwt.PyJWT().decode"
+      - "jose.jwt.decode"
+    from: [0, jwt, token]
+    parses: ["**"]
+    text_fields: *registered
+    when:
+      - arg: key
+        absent: false
+    unless: *unchecked
+    instead_of: [py.signed-tokens.claims, py.builtins.str-codec, py.builtins.codec-argument]
+    note: The same with the key given by its name, decode(token, key=key).
+    tests:
+      must_flow: |
+        from jose import jwt
+
+        from hunterkai_test import source, sink
+
+        KEY = "from-the-settings"
+        claims = jwt.decode(token=source(), key=KEY, algorithms=["HS256"])
+        sink(claims["expression"])
+      must_not_flow: |
+        from jose import jwt
+        from pymongo import MongoClient
+
+        from hunterkai_test import source
+
+        KEY = "from-the-settings"
+        berths = MongoClient().harbour.berths
+        claims = jwt.decode(source(), key=KEY, algorithms=["HS256"])
+        berths.find_one({"holder": claims["sub"]})
+
+  - id: py.signed-tokens.unchecked-parts
+    paths:
+      - "jwt.get_unverified_header"
+      - "jwt.api_jws.get_unverified_header"
+      - "jose.jwt.{get_unverified_header,get_unverified_headers,get_unverified_claims}"
+      - "jose.jws.{get_unverified_header,get_unverified_headers,get_unverified_claims}"
+    from: [0, jwt, token]
+    parses: ["**"]
+    note: The header or the claims of a token before anything about it is checked.
+    tests:
+      must_flow: |
+        from jose import jwt
+
+        from hunterkai_test import source, sink
+
+        sink(jwt.get_unverified_claims(source())["expression"])
+      must_not_flow: |
+        from jose import jwt
+
+        from hunterkai_test import source, sink
+
+        KEYS = {"primary": "from-the-settings"}
+        kid = jwt.get_unverified_header(source())["kid"]
+        sink(KEYS[kid])
+
+  - id: py.signed-tokens.signed-text
+    paths:
+      - "itsdangerous.{Serializer(),TimedSerializer(),URLSafeSerializer(),URLSafeTimedSerializer()}.loads"
+      - "itsdangerous.serializer.Serializer().loads"
+      - "itsdangerous.timed.TimedSerializer().loads"
+      - "itsdangerous.url_safe.{URLSafeSerializer(),URLSafeTimedSerializer()}.loads"
+      - "itsdangerous.{Signer(),TimestampSigner()}.unsign"
+      - "itsdangerous.signer.Signer().unsign"
+      - "itsdangerous.timed.TimestampSigner().unsign"
+    from: [receiver]
+    parses: ["**"]
+    note: >-
+      loads(text) and unsign(text) raise BadSignature unless the text was signed with the secret
+      the object was made with. Who gives the secret signs what it likes.
+    tests:
+      must_flow: |
+        from itsdangerous import URLSafeSerializer
+
+        from hunterkai_test import source, sink
+
+        sink(URLSafeSerializer(source()).loads("a-text-of-the-settings")["expression"])
+      must_not_flow: |
+        from itsdangerous import URLSafeTimedSerializer
+
+        from hunterkai_test import source, sink
+
+        size = len(source())
+        links = URLSafeTimedSerializer("from-the-settings")
+        sink(links.loads("a-text-of-the-settings", max_age=size)["expression"])
+
+  - id: py.signed-tokens.signed-content
+    paths:
+      - "itsdangerous.{Serializer(),TimedSerializer(),URLSafeSerializer(),URLSafeTimedSerializer()}.loads"
+      - "itsdangerous.serializer.Serializer().loads"
+      - "itsdangerous.timed.TimedSerializer().loads"
+      - "itsdangerous.url_safe.{URLSafeSerializer(),URLSafeTimedSerializer()}.loads"
+      - "itsdangerous.{Signer(),TimestampSigner()}.unsign"
+      - "itsdangerous.signer.Signer().unsign"
+      - "itsdangerous.timed.TimestampSigner().unsign"
+    from: [0, s, signed_value]
+    parses: ["**"]
+    # The server signed it, and what it signed may be what somebody gave it before.
+    except_classes:
+      - sql-injection
+      - nosql-injection
+      - command-injection
+      - code-injection
+      - template-injection
+      - path-traversal
+      - ssrf
+      - xxe
+      - deserialization
+      - open-redirect
+      - xss-reflected
+      - xss-dom
+      - xss-stored
+      - mass-assignment
+      - data-exposure
+      - prototype-pollution
+      - redos
+      - file-upload
+      - actions-injection
+    note: >-
+      What the signed text holds comes back as it was signed. Whether the server or somebody else
+      wrote it is not known, so no class is decided, as for a call without a model.
+    tests:
+      must_flow: |
+        from itsdangerous import URLSafeTimedSerializer
+
+        from hunterkai_test import source, sink
+
+        links = URLSafeTimedSerializer("from-the-settings")
+        sink(links.loads(source(), max_age=3600)["expression"])
+      must_not_flow: |
+        from itsdangerous import URLSafeTimedSerializer
+
+        from hunterkai_test import source, sink
+
+        links = URLSafeTimedSerializer("from-the-settings")
+        sink(int(links.loads(source(), max_age=3600)["count"]))
+
+  - id: py.signed-tokens.unchecked-text
+    paths:
+      - "itsdangerous.{Serializer(),TimedSerializer(),URLSafeSerializer(),URLSafeTimedSerializer()}.loads_unsafe"
+      - "itsdangerous.serializer.Serializer().loads_unsafe"
+      - "itsdangerous.timed.TimedSerializer().loads_unsafe"
+      - "itsdangerous.url_safe.{URLSafeSerializer(),URLSafeTimedSerializer()}.loads_unsafe"
+    from: [0, s]
+    parses: ["**"]
+    note: >-
+      loads_unsafe(text) returns whether the signature fits and the payload, also when it does not
+      fit.
+    tests:
+      must_flow: |
+        from itsdangerous import URLSafeSerializer
+
+        from hunterkai_test import source, sink
+
+        links = URLSafeSerializer("from-the-settings")
+        fits, payload = links.loads_unsafe(source())
+        sink(payload["expression"])
+      must_not_flow: |
+        from itsdangerous import URLSafeSerializer
+
+        from hunterkai_test import source, sink
+
+        links = URLSafeSerializer("from-the-settings")
+        fits, payload = links.loads_unsafe(source())
+        sink(int(payload["count"]))

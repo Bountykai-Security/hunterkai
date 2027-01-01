@@ -1,0 +1,20 @@
+[
+  {
+    "who": "Marigold Row",
+    "bed": "Behind the old shed",
+    "tools": "Rake and spade",
+    "password": "Beanpole"
+  },
+  {
+    "who": "Basil Field",
+    "bed": "Along the south wall",
+    "tools": "Two watering cans",
+    "password": "Hedgerow"
+  },
+  {
+    "who": "Ivy Trellis",
+    "bed": "Next to the pond",
+    "tools": "Shears and gloves",
+    "password": "Blåbærhekk"
+  }
+]

@@ -1,0 +1,32 @@
+# XML parsers that expand external entities when asked to.
+pack: js/xml
+family: js
+version: 1
+description: >-
+  libxmljs and libxmljs2 parsing with entity substitution turned on (noent: true), which lets a
+  document read local files or reach network URLs through external entities.
+models: [libxmljs, libxmljs2]
+detect: [libxmljs, libxmljs2]
+
+sinks:
+  - id: js.xml.libxmljs.noent
+    paths: ["{libxmljs,libxmljs2}.{parseXml,parseXmlString}"]
+    class: xxe
+    args: [0]
+    when:
+      - arg: 1
+        field: noent
+        equals: true
+    note: Without noent, libxmljs leaves entity references unexpanded.
+    fix_note: xxe-disable-entities
+    tests:
+      must_flow: |
+        const libxmljs = require("libxmljs2");
+        const { source } = require("hunterkai_test");
+        const doc = libxmljs.parseXmlString(source(), { pedantic: true, noent: true });
+        console.log(doc.root().text());
+      must_not_flow: |
+        const libxmljs = require("libxmljs2");
+        const { source } = require("hunterkai_test");
+        const doc = libxmljs.parseXmlString(source(), { pedantic: true, noent: false });
+        console.log(doc.root().text());

@@ -1,0 +1,50 @@
+module functions (functions.js)
+  binding declared = Function { func: 1 }
+  binding expr = Function { func: 5 }
+  binding named = Function { func: 6 }
+  binding load = Function { func: 2 }
+  binding gen = Function { func: 3 }
+  binding agen = Function { func: 4 }
+  f0 Module functions parent=None class=None
+    v0 = func f1 @3:1
+    v1 = func f2 @6:1
+    v2 = func f3 @7:1
+    v3 = func f4 @8:1
+    v4 = global use @2:1
+    v5 = call#0 @2:1
+    v6 = func f5 @4:14
+    v7 = func f6 @5:15
+    call#0 Plain `use` callee=v4 recv=- args=[v0] -> v5 @2:1
+  f1 Function functions:declared parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    v0 = param#0 @3:19
+    return v0
+  f2 Function functions:load parent=Some(0) class=None async
+    param url #0 Positional v0 ann=- default=None
+    v0 = param#0 @6:21
+    v1 = global fetch @6:41
+    v2 = call#0 @6:41
+    v3 = await v2 @6:35
+    call#0 Plain `fetch` callee=v1 recv=- args=[v0] -> v2 @6:41
+    return v3
+  f3 Function functions:gen parent=Some(0) class=None generator
+    param xs #0 Positional v0 ann=- default=None
+    v0 = param#0 @7:15
+    return v0
+  f4 Function functions:agen parent=Some(0) class=None async generator
+  f5 Function functions:expr parent=Some(0) class=None
+    param b #0 Positional v0 ann=- default=None
+    v0 = param#0 @4:24
+    return v0
+  f6 Function functions:inner parent=Some(0) class=None
+    param n #0 Positional v0 ann=- default=None
+    capture#0 inner outer=Some((0, 7))
+    v0 = param#0 @5:30
+    v1 = capture#0 @5:46
+    v2 = const Num("1") @5:56
+    v3 = op Arith [v0, v2] @5:52
+    v4 = call#0 @5:46
+    v5 = const Num("0") @5:61
+    v6 = select [v4, v5] @5:42
+    call#0 Plain `inner` callee=v1 recv=- args=[v3] -> v4 @5:46
+    return v6

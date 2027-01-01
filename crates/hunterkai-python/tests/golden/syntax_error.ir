@@ -1,0 +1,15 @@
+module syntax_error (syntax_error.py)
+  binding x = Value { value: 0 }
+  binding broken = Function { func: 1 }
+  binding y = Value { value: 4 }
+  f0 Module syntax_error parent=None class=None
+    v0 = const Num("1") @1:5
+    v1 = func f1 @2:1
+    v2 = global foo @4:5
+    v3 = global a @4:9
+    v4 = call#0 @4:5
+    call#0 Plain `foo` callee=v2 recv=- args=[v3] -> v4 @4:5
+  f1 Function syntax_error.broken parent=Some(0) class=None
+    v0 = global x @3:12
+    return v0
+  partial [ByteRange { start: 17, end: 18 }, ByteRange { start: 42, end: 43 }, ByteRange { start: 45, end: 58 }]

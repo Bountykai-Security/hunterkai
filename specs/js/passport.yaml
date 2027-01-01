@@ -1,0 +1,31 @@
+# Passport and connect-ensure-login (from their documentation): the authenticate() middleware,
+# the isAuthenticated() test Passport adds to the request, the ensureLoggedIn() middleware, and
+# the user Passport sets on the request once it is authenticated.
+pack: js/passport
+family: js
+version: 1
+description: >-
+  Passport and connect-ensure-login: authentication middleware, req.isAuthenticated() and
+  req.user, for the route inventory.
+models: [passport, connect-ensure-login]
+detect: [passport, connect-ensure-login]
+
+checks:
+  - id: js.passport.authenticate
+    on: middleware
+    kind: authentication
+    paths: ["passport.authenticate()", "passport.default.authenticate()", "passport.Authenticator.authenticate()"]
+    note: Rejects (or redirects) a request whose credentials the strategy does not accept.
+  - id: js.passport.is-authenticated
+    on: call
+    kind: authentication
+    paths: ["express.Request.{isAuthenticated,isUnauthenticated}"]
+  - id: js.passport.ensure-logged-in
+    on: middleware
+    kind: authentication
+    paths: ["connect-ensure-login.ensureLoggedIn()", "connect-ensure-login.ensureAuthenticated()"]
+
+principals:
+  - id: js.passport.request-user
+    paths: [express.Request.user]
+    note: The user Passport sets on the request after it authenticates it.

@@ -1,0 +1,503 @@
+# Upload middleware: multer and express-fileupload. See core.yaml for the conventions shared by
+# every pack.
+#
+# multer's diskStorage({ destination, filename }) asks its `filename` callback for the stored
+# name: the callback receives the request, the uploaded file (whose originalname the client
+# sent) and a callback that takes the name. The file is written to the destination directory
+# under that name. A `destination` given as a function chooses the directory in the same way.
+# express-fileupload gives each uploaded file an mv(path) method that writes it to the path.
+pack: js/uploads
+family: js
+version: 1
+description: >-
+  Upload middleware: the client's file name of a multer upload as a source, and the writes that
+  store an upload (multer's disk-storage file name, express-fileupload's mv) as path and
+  unsafe-upload sinks.
+models: [multer, express-fileupload]
+detect: [multer, express-fileupload]
+
+callbacks:
+  - id: js.uploads.multer-disk-storage-filename
+    paths: ["multer.diskStorage", "multer.default.diskStorage"]
+    callbacks: [filename]
+    params:
+      - index: 0
+        type: express.Request
+      - index: 1
+        type: multer.File
+      - index: 2
+        type: multer.FilenameCallback
+    note: >-
+      The `filename` entry of diskStorage's options is called with (req, file, cb); the name it
+      passes to cb(error, name) is the stored file's name in the destination directory.
+
+  - id: js.uploads.multer-disk-storage-destination
+    paths: ["multer.diskStorage", "multer.default.diskStorage"]
+    callbacks: [destination]
+    params:
+      - index: 0
+        type: express.Request
+      - index: 1
+        type: multer.File
+      - index: 2
+        type: multer.DestinationCallback
+    note: >-
+      A `destination` given as a function is called with (req, file, cb) as well; cb(error,
+      directory) takes the directory the file is stored in.
+
+sources:
+  - id: js.uploads.multer-file
+    paths: ["multer.File.{originalname,mimetype,fieldname,encoding}"]
+    texts: ["multer.File.{originalname,mimetype,fieldname,encoding}"]
+    note: The file name, content type and form field the client sent with the upload.
+    tests:
+      must_flow: |
+        const multer = require("multer");
+        const { sink } = require("hunterkai_test");
+        const storage = multer.diskStorage({
+          destination: "/srv/uploads",
+          filename: (req, file, cb) => cb(null, sink(file.originalname)),
+        });
+        module.exports = multer({ storage });
+      must_not_flow: |
+        const multer = require("multer");
+        const { sink } = require("hunterkai_test");
+        const storage = multer.diskStorage({
+          destination: "/srv/uploads",
+          filename: (req, file, cb) => cb(null, sink(String(file.size))),
+        });
+        module.exports = multer({ storage });
+
+library_fields:
+  - id: js.uploads.multer-stored-file
+    objects: [multer.File, express.Request.file, "express.Request.files.*", "express.Request.files.*.*"]
+    fields: [path, destination, filename]
+    joined: [path]
+    stored_at: [path]
+    chosen_by:
+      - path: multer.DestinationCallback
+        arg: 1
+        fields: [destination]
+        options:
+          - {paths: [multer, multer.default], option: dest}
+          - {paths: [multer.diskStorage, multer.default.diskStorage], option: destination}
+      - path: multer.FilenameCallback
+        arg: 1
+        fields: [filename]
+        options:
+          - {paths: [multer.diskStorage, multer.default.diskStorage], option: filename}
+    set_up:
+      - {paths: [multer, multer.default], option: storage, own: ["multer.{diskStorage(),memoryStorage()}", "multer.default.{diskStorage(),memoryStorage()}"]}
+      - {paths: [multer.diskStorage, multer.default.diskStorage], option: filename}
+    note: >-
+      multer writes the file itself and says where: `destination` is the folder, `filename` the
+      name in it and `path` both. The application gives the folder as a text or by a function.
+      Without a function for the name multer makes it up of random characters. A storage engine of
+      the application or of another package may give any value for them.
+    tests:
+      must_flow:
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink } = require("hunterkai_test");
+          const storage = multer.diskStorage({
+            destination: "/srv/uploads",
+            filename: (req, file, cb) => cb(null, Date.now() + "-" + file.originalname),
+          });
+          const app = express();
+          app.post("/scans", multer({ storage }).single("scan"), (req, res) => {
+            sink(req.file.path);
+            res.end();
+          });
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink } = require("hunterkai_test");
+          const app = express();
+          app.post("/scans", multer({ dest: "/srv/uploads" }).single("scan"), (req, res) => {
+            sink(req.file.originalname);
+            res.end();
+          });
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink } = require("hunterkai_test");
+          class Folders {
+            _handleFile(req, file, cb) { cb(null, { path: "/srv/" + file.originalname }); }
+            _removeFile(req, file, cb) { cb(null); }
+          }
+          const app = express();
+          app.post("/scans", multer({ storage: new Folders() }).single("scan"), (req, res) => {
+            sink(req.file.path);
+            res.end();
+          });
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink, source } = require("hunterkai_test");
+          const app = express();
+          app.post("/scans", multer({ dest: "/srv/" + source() }).single("scan"), (req, res) => {
+            sink(req.file.path);
+            res.end();
+          });
+      must_not_flow:
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink } = require("hunterkai_test");
+          const app = express();
+          app.post("/scans", multer({ dest: "/srv/uploads" }).single("scan"), (req, res) => {
+            sink(req.file.path);
+            sink(req.file.destination + "/" + req.file.filename);
+            res.end();
+          });
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink } = require("hunterkai_test");
+          const app = express();
+          app.post("/scans", multer({ dest: "/srv/uploads" }).array("scans"), (req, res) => {
+            for (const scan of req.files) sink(scan.path);
+            res.end();
+          });
+
+  - id: js.uploads.multer-form-field
+    objects: [multer.File, express.Request.file, "express.Request.files.*", "express.Request.files.*.*"]
+    fields: [fieldname]
+    set_up:
+      - {paths: [multer, multer.default], option: storage, own: ["multer.{diskStorage(),memoryStorage()}", "multer.default.{diskStorage(),memoryStorage()}"]}
+    unless_called: ["**.any"]
+    note: >-
+      single(), array() and fields() take files under the names the program gives them and refuse
+      any other form field before the file is stored. any() takes every name a client sends.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const multer = require("multer");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.post("/scans", multer({ dest: "/srv/uploads" }).any(), (req, res) => {
+          sink(req.files[0].fieldname);
+          res.end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const multer = require("multer");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.post("/scans", multer({ dest: "/srv/uploads" }).single("scan"), (req, res) => {
+          sink(req.file.fieldname);
+          res.end();
+        });
+
+  - id: js.uploads.multer-measured
+    objects:
+      - multer.File
+      - express.Request.file
+      - "express.Request.files.*"
+      - "express.Request.files.*.*"
+      - multer.File.buffer
+      - express.Request.file.buffer
+      - "express.Request.files.*.buffer"
+      - "express.Request.files.*.*.buffer"
+    fields: [size, length, byteLength]
+    set_up:
+      - {paths: [multer, multer.default], option: storage, own: ["multer.{diskStorage(),memoryStorage()}", "multer.default.{diskStorage(),memoryStorage()}"]}
+    note: multer counts the bytes it received; a length is a number.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const multer = require("multer");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.post("/scans", multer().single("scan"), (req, res) => {
+          sink(req.file.buffer.toString("utf8"));
+          res.end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const multer = require("multer");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.post("/scans", multer().single("scan"), (req, res) => {
+          sink(req.file.size);
+          sink(req.file.buffer.length);
+          res.end();
+        });
+
+  - id: js.uploads.multer-client-name
+    objects: [multer.File, express.Request.file, "express.Request.files.*", "express.Request.files.*.*"]
+    fields: [originalname]
+    never_holds: "/\\"
+    set_up:
+      - {paths: [multer, multer.default], option: storage, own: ["multer.{diskStorage(),memoryStorage()}", "multer.default.{diskStorage(),memoryStorage()}"]}
+    unless_named: [preservePath]
+    note: >-
+      busboy, which parses the upload for multer, keeps what follows the last "/" or "\" of the
+      file name a client sends, unless `preservePath` is set.
+    tests:
+      must_flow:
+        - |
+          const express = require("express");
+          const fs = require("fs");
+          const multer = require("multer");
+          const upload = multer({ storage: multer.memoryStorage(), preservePath: true });
+          const app = express();
+          app.post("/scans", upload.single("scan"), (req, res) => {
+            fs.writeFileSync("/srv/scans/" + req.file.originalname, req.file.buffer);
+            res.end();
+          });
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const { sink } = require("hunterkai_test");
+          const app = express();
+          app.post("/scans", multer().single("scan"), (req, res) => {
+            sink(req.file.originalname);
+            res.end();
+          });
+      must_not_flow: |
+        const express = require("express");
+        const fs = require("fs");
+        const multer = require("multer");
+        const upload = multer({ storage: multer.memoryStorage() });
+        const app = express();
+        app.post("/scans", upload.single("scan"), (req, res) => {
+          fs.writeFileSync("/srv/scans/" + req.file.originalname, req.file.buffer);
+          res.end();
+        });
+
+  - id: js.uploads.multer-content-type
+    objects: [multer.File, express.Request.file, "express.Request.files.*", "express.Request.files.*.*"]
+    fields: [mimetype]
+    never_holds: ":\\"
+    set_up:
+      - {paths: [multer, multer.default], option: storage, own: ["multer.{diskStorage(),memoryStorage()}", "multer.default.{diskStorage(),memoryStorage()}"]}
+    note: >-
+      busboy reads a content type as two names of token characters (RFC 9110) with one "/"
+      between them.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const fs = require("fs");
+        const multer = require("multer");
+        const app = express();
+        app.post("/scans", multer().single("scan"), (req, res) => {
+          fs.writeFileSync("/srv/scans/" + req.file.mimetype, req.file.buffer);
+          res.end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const fs = require("fs");
+        const multer = require("multer");
+        const app = express();
+        app.post("/scans", multer().single("scan"), (req, res) => {
+          const kind = req.file.mimetype.split("/")[1];
+          fs.writeFileSync("/srv/scans/latest." + kind, req.file.buffer);
+          res.end();
+        });
+
+  - id: js.uploads.fileupload-stored-file
+    objects: [express-fileupload.UploadedFile, "express.Request.files.*", "express.Request.files.*.*"]
+    fields: [tempFilePath, md5]
+    stored_at: [tempFilePath]
+    note: >-
+      With `useTempFiles`, express-fileupload writes the upload under a name it makes up and gives
+      its path as `tempFilePath`; `md5` is a checksum it computes.
+    tests:
+      must_flow: |
+        const express = require("express");
+        const fileUpload = require("express-fileupload");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.use(fileUpload({ useTempFiles: true }));
+        app.post("/scans", (req, res) => {
+          sink(req.files.scan.name);
+          res.end();
+        });
+      must_not_flow: |
+        const express = require("express");
+        const fileUpload = require("express-fileupload");
+        const { sink } = require("hunterkai_test");
+        const app = express();
+        app.use(fileUpload({ useTempFiles: true }));
+        app.post("/scans", (req, res) => {
+          sink(req.files.scan.tempFilePath);
+          res.end();
+        });
+
+sinks:
+  - id: js.uploads.multer-filename-served
+    paths: [multer.FilenameCallback]
+    class: file-upload
+    args: [1]
+    position: file-path
+    served:
+      directory: {arg: 0, field: destination}
+      directory_callback: {param: 2, arg: 1}
+    note: >-
+      The name a disk-storage `filename` callback chooses, in the `destination` directory: when
+      that directory is served, a client-chosen name and extension is served back from the
+      site's own origin. A `destination` given as a function receives (req, file, cb) and hands
+      the directory to cb(null, directory).
+    fix_note: upload-validate
+    tests:
+      must_flow:
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const storage = multer.diskStorage({
+            destination: path.join(__dirname, "static", "avatars"),
+            filename: (req, file, cb) => cb(null, source()),
+          });
+          const app = express();
+          app.use(express.static(path.join(__dirname, "static")));
+          app.post("/avatar", multer({ storage }).single("avatar"), (req, res) => res.sendStatus(201));
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const storage = multer.diskStorage({
+            destination: (req, file, cb) => cb(null, path.join(__dirname, "static", "avatars")),
+            filename: (req, file, cb) => cb(null, source()),
+          });
+          const app = express();
+          app.use(express.static(path.join(__dirname, "static")));
+          app.post("/avatar", multer({ storage }).single("avatar"), (req, res) => res.sendStatus(201));
+      must_not_flow:
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const storage = multer.diskStorage({
+            destination: path.join(__dirname, "uploads"),
+            filename: (req, file, cb) => cb(null, source()),
+          });
+          const app = express();
+          app.use(express.static(path.join(__dirname, "static")));
+          app.post("/avatar", multer({ storage }).single("avatar"), (req, res) => res.sendStatus(201));
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const storage = multer.diskStorage({
+            destination: path.join(__dirname, "static", "avatars"),
+            filename: (req, file, cb) => cb(null, source() + ".png"),
+          });
+          const app = express();
+          app.use(express.static(path.join(__dirname, "static")));
+          app.post("/avatar", multer({ storage }).single("avatar"), (req, res) => res.sendStatus(201));
+        - |
+          const express = require("express");
+          const multer = require("multer");
+          const path = require("path");
+          const { source } = require("hunterkai_test");
+          const storage = multer.diskStorage({
+            destination: (req, file, cb) => cb(null, path.join(__dirname, "uploads")),
+            filename: (req, file, cb) => cb(null, source()),
+          });
+          const app = express();
+          app.use(express.static(path.join(__dirname, "static")));
+          app.post("/avatar", multer({ storage }).single("avatar"), (req, res) => res.sendStatus(201));
+
+  - id: js.uploads.multer-filename-path
+    paths: [multer.FilenameCallback]
+    class: path-traversal
+    args: [1]
+    position: file-path
+    in_folder: true
+    note: >-
+      multer joins the destination and the chosen name, so `../` in the name writes outside
+      the destination directory.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const multer = require("multer");
+        const { source } = require("hunterkai_test");
+        const storage = multer.diskStorage({
+          destination: "/srv/uploads",
+          filename: (req, file, cb) => cb(null, source()),
+        });
+        module.exports = multer({ storage });
+      must_not_flow: |
+        const multer = require("multer");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const storage = multer.diskStorage({
+          destination: "/srv/uploads",
+          filename: (req, file, cb) => cb(null, path.basename(source())),
+        });
+        module.exports = multer({ storage });
+
+  - id: js.uploads.file-move-served
+    paths: ["express-fileupload.UploadedFile.mv", "express.Request.files.**.mv"]
+    class: file-upload
+    args: [0]
+    position: file-path
+    served: {}
+    note: >-
+      express-fileupload's mv(path) writes the upload to the path; under a served directory a
+      client-chosen name and extension is served back from the site's own origin.
+    fix_note: upload-validate
+    tests:
+      must_flow: |
+        const express = require("express");
+        const fileUpload = require("express-fileupload");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.use(fileUpload());
+        app.use(express.static(path.join(__dirname, "public")));
+        app.post("/files", async (req, res) => {
+          await req.files.document.mv(path.join(__dirname, "public", path.basename(source())));
+          res.sendStatus(201);
+        });
+      must_not_flow: |
+        const crypto = require("crypto");
+        const express = require("express");
+        const fileUpload = require("express-fileupload");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.use(fileUpload());
+        app.use(express.static(path.join(__dirname, "public")));
+        app.post("/files", async (req, res) => {
+          const label = source();
+          await req.files.document.mv(path.join(__dirname, "public", crypto.randomUUID() + ".bin"));
+          res.json({ label });
+        });
+
+  - id: js.uploads.file-move-path
+    paths: ["express-fileupload.UploadedFile.mv", "express.Request.files.**.mv"]
+    class: path-traversal
+    args: [0]
+    position: file-path
+    note: The path express-fileupload's mv(path) writes the upload to.
+    fix_note: path-confine
+    tests:
+      must_flow: |
+        const express = require("express");
+        const fileUpload = require("express-fileupload");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.use(fileUpload());
+        app.post("/files", async (req, res) => {
+          await req.files.document.mv("/srv/uploads/" + source());
+          res.sendStatus(201);
+        });
+      must_not_flow: |
+        const express = require("express");
+        const fileUpload = require("express-fileupload");
+        const path = require("path");
+        const { source } = require("hunterkai_test");
+        const app = express();
+        app.use(fileUpload());
+        app.post("/files", async (req, res) => {
+          await req.files.document.mv(path.join("/srv/uploads", path.basename(source())));
+          res.sendStatus(201);
+        });

@@ -1,0 +1,666 @@
+# TLS verification turned off in Python HTTP clients and ssl contexts.
+version: 1
+family: python
+description: TLS certificate and hostname verification disabled in Python code.
+
+rules:
+  - id: py.tls-verify-disabled
+    class: tls-misuse
+    title: TLS certificate verification disabled
+    message: >-
+      This HTTP request or client does not verify the server's TLS certificate, so anyone on the
+      network path can impersonate the server and read or change the traffic. Keep verification
+      on; for a private certificate authority, pass its bundle path instead of False.
+    fix_note: tls-verify-certificates
+    filters:
+      - verify=False on calls that resolve to requests or httpx request functions, sessions and
+        clients; on other get/post/request-style method calls only when the file imports requests
+        or httpx.
+      - ssl=False or verify_ssl=False on aiohttp connectors and session requests; on other
+        request-style method calls only when the file imports aiohttp.
+      - An assignment of False to a `.verify` attribute only when the file imports requests.
+      - The same arguments and attributes with a value that is no literal, when nobody has to set
+        anything for it to turn the check off (`os.getenv("VERIFY") == "1"`,
+        `def get(url, verify=False)`), or when a setting does (`settings.VERIFY_TLS`,
+        `not insecure`). A value HunterKai cannot follow, and a path to a certificate authority,
+        are not reported.
+      - Held at Plausible when only a setting that speaks of the check turns it off
+        (`if settings.SKIP_TLS_VERIFY`), or a comparison with a development value
+        (`HOST == "localhost"`), a configured address that begins as one of the computer itself
+        (`settings.URL.startswith("https://localhost")`), or any other setting when the other
+        branch keeps the check on. What a request, a message or the server says is no setting, and
+        neither is an ordinary argument of the function. A default that turns it off, a constant in
+        the file that does, and a check that is off in the other branch too stay misuse present.
+    query: |
+      (call
+        function: (_) @callee
+        arguments: (argument_list
+          (keyword_argument name: (identifier) @kw value: (_) @value))) @report
+      (assignment
+        left: (attribute object: (_) @obj attribute: (identifier) @attr)
+        right: (_) @value) @report
+    where:
+      # The value comes last: it may be a constant, and looking that up reads the whole file.
+      - any:
+          - all:
+              - name: { capture: kw, matches: '^verify$' }
+              - any:
+                  - path:
+                      capture: callee
+                      is:
+                        - "requests.{get,post,put,patch,delete,head,options,request}"
+                        - "requests.api.{get,post,put,patch,delete,head,options,request}"
+                        - "requests.{Session(),session()}.{get,post,put,patch,delete,head,options,request,send}"
+                        - "httpx.{get,post,put,patch,delete,head,options,request,stream,Client,AsyncClient}"
+                  - all:
+                      - file_imports: ["requests", "requests.**", "httpx", "httpx.**"]
+                      - path:
+                          capture: callee
+                          is: "**.{get,post,put,patch,delete,head,options,request,send,stream}"
+          - all:
+              - name: { capture: kw, matches: '^(ssl|verify_ssl)$' }
+              - any:
+                  - path:
+                      capture: callee
+                      is:
+                        - "aiohttp.TCPConnector"
+                        - "aiohttp.ClientSession().{get,post,put,patch,delete,head,options,request,ws_connect}"
+                  - all:
+                      - file_imports: ["aiohttp", "aiohttp.**"]
+                      - path:
+                          capture: callee
+                          is: "**.{get,post,put,patch,delete,head,options,request,ws_connect,TCPConnector}"
+          - all:
+              - name: { capture: attr, matches: '^verify$' }
+              - file_imports: ["requests", "requests.**"]
+      - any:
+          - value: { capture: value, equals: false }
+          - all:
+              # An attribute of the class itself is a setting on its way to a session.
+              - not: { name: { capture: obj, matches: '^(self|cls)$' } }
+              - comes_to:
+                  capture: value
+                  equals: [false, 0]
+                  names:
+                    matches_first: "@certificate-check-given-up"
+                    matches: "@certificate-check-itself"
+                    not_matches: "@certificate-check-outcome"
+                  option: certificate check
+    plausible:
+      - when:
+          switched:
+            names:
+              matches_first: "@certificate-check-given-up"
+              matches: "@certificate-check-itself"
+              not_matches: "@certificate-check-outcome"
+            options: '^(verify|ssl|verify_ssl)$'
+            secure: [true]
+        cause: configured-setting
+        note: >-
+          The certificate check is off here only when {setting} says so; HunterKai does not know
+          its value where the code runs.
+    tests:
+      must_match_plausible:
+        - code: |
+            import requests
+
+            def fetch(url, insecure=False):
+                if insecure:
+                    return requests.get(url, verify=False)
+                return requests.get(url)
+          message: "the parameter `insecure` (line 4)"
+        - code: |
+            import os
+            import requests
+
+            session = requests.Session()
+            if os.environ.get("REPORTS_VERIFY_TLS", "1") == "0":
+                session.verify = False
+          message: "the setting `REPORTS_VERIFY_TLS` (line 5)"
+        # The setting is the value itself.
+        - code: |
+            import requests
+            r = requests.get(url, verify=settings.VERIFY_TLS)
+          message: "the setting `VERIFY_TLS` (line 2)"
+        - code: |
+            import requests
+
+            def fetch(url, insecure=False):
+                return requests.get(url, verify=not insecure)
+          message: "the parameter `insecure` (line 4)"
+        - code: |
+            import requests
+
+            def fetch(url, verify):
+                return requests.get(url, verify=verify)
+          message: "up to the parameter `verify` (line 4)"
+        - code: |
+            import aiohttp
+            connector = aiohttp.TCPConnector(ssl=False if settings.DEBUG else None)
+          message: "the setting `DEBUG` (line 2)"
+        - code: |
+            import requests
+            r = requests.get(url, verify=settings.ENVIRONMENT == "production")
+          message: "off while the setting `ENVIRONMENT` (line 2) is not set"
+      must_match:
+        # Off unless somebody turns it on.
+        - |
+          import os
+          import requests
+
+          session = requests.Session()
+          if os.environ.get("REPORTS_VERIFY_TLS") != "1":
+              session.verify = False
+        # Off whatever the setting says.
+        - |
+          import requests
+          from app import settings
+
+          session = requests.Session()
+          if settings.VERIFY_TLS != "strict" or settings.VERIFY_TLS != "full":
+              session.verify = False
+        - |
+          import requests
+
+          def fetch(url, verify=False):
+              if not verify:
+                  return requests.get(url, verify=False)
+              return requests.get(url)
+        # Off in both branches.
+        - |
+          import requests
+
+          def fetch(url, insecure=False):
+              if insecure:
+                  return requests.get(url, verify=False)
+              return requests.get(url, timeout=5, verify=False)
+        - |
+          import requests
+
+          OPTIONS = {"timeout": 5, "verify": False}
+
+          def fetch(url, stream=False):
+              if stream:
+                  return requests.get(url, stream=True, verify=False)
+              return requests.get(url, **OPTIONS)
+        # A caller tries again without the check, or lets a request decide.
+        - |
+          import requests
+
+          def fetch(url, insecure=False):
+              if insecure:
+                  return requests.get(url, verify=False)
+              return requests.get(url)
+
+          def deliver(url):
+              try:
+                  return fetch(url)
+              except requests.RequestException as error:
+                  return fetch(url, insecure=isinstance(error, requests.exceptions.SSLError))
+        - |
+          import requests
+
+          class RelaySerializer(Serializer):
+              def create(self, validated_data):
+                  if validated_data["insecure"]:
+                      return requests.get(validated_data["url"], verify=False)
+                  return requests.get(validated_data["url"])
+        # An argument that says nothing about the check, and a helper that is on by default.
+        - |
+          import requests
+
+          def load(url, token):
+              if token:
+                  return requests.get(url, headers=token, verify=False)
+              return requests.get(url)
+        - |
+          import os
+          import requests
+
+          def is_development():
+              """Is this a developer's machine?"""
+              return os.getenv("APP_ENV", "dev") == "dev"
+
+          session = requests.Session()
+          if is_development():
+              session.verify = False
+        - |
+          import requests
+          r = requests.get(url, verify=False)
+        - |
+          import requests
+          s = requests.Session()
+          s.post(url, data=body, verify=False)
+        - |
+          import requests
+
+          class Client:
+              def fetch(self, url):
+                  return self.http.get(url, timeout=5, verify=False)
+        - |
+          import requests
+          session = requests.Session()
+          session.verify = False
+        - |
+          import httpx
+          client = httpx.AsyncClient(verify=False)
+        - |
+          import aiohttp
+          connector = aiohttp.TCPConnector(ssl=False)
+        # No literal, and off as long as nobody sets anything.
+        - code: |
+            import requests
+
+            def fetch(url, verify=False):
+                return requests.get(url, verify=verify)
+          message: "off here unless the parameter `verify` (line 4) turns it on"
+        - |
+          import os
+          import requests
+          r = requests.get(url, verify=os.getenv("REPORTS_VERIFY_TLS", "0") == "1")
+        - code: |
+            import requests
+
+            class Client:
+                def __init__(self, options):
+                    self.verify = options.get("verify_certificate", False)
+
+                def fetch(self, url):
+                    return requests.get(url, verify=self.verify)
+          message: "off here unless the setting `verify_certificate` (line 5)"
+      must_not_match:
+        - |
+          import requests
+          r = requests.get(url, verify=True)
+        - |
+          import requests
+          r = requests.get(url, verify="/etc/ssl/internal-ca.pem")
+        - |
+          def check(form):
+              return form.validate(verify=False)
+        # A path to a certificate authority is no switch.
+        - |
+          import requests
+          r = requests.get(url, verify=settings.CA_BUNDLE)
+        - |
+          import requests
+
+          def fetch(url, ca_file=None):
+              return requests.get(url, verify=ca_file or True)
+  - id: py.tls-unverified-context
+    held_for_review: true
+    class: tls-misuse
+    title: TLS context without certificate or hostname checks
+    message: >-
+      This TLS context or socket accepts any certificate (CERT_NONE, an unverified context) or
+      skips the hostname check, so a network attacker can present their own certificate and
+      intercept the connection. Use ssl.create_default_context(), which verifies both.
+    fix_note: tls-verify-certificates
+    filters:
+      - References that resolve through imports to ssl._create_unverified_context or
+        ssl.CERT_NONE, when called, assigned or passed as an argument (comparisons are not
+        matched).
+      - cert_reqs='CERT_NONE' keyword arguments, `check_hostname = False` assignments, and
+        PYTHONHTTPSVERIFY set to 0 through os.environ.
+      - A `check_hostname` that is given no literal, when it is off by default or a setting turns
+        it off, as in py.tls-verify-disabled.
+      - Held at Plausible when only a setting turns the check off, as in py.tls-verify-disabled. A
+        context that ssl.create_default_context() made in the same function is on until then, and
+        only a mode of the connection that gives the check up counts for it, when the same file
+        shows another default (`os.environ.get("TLS_MODE", "full") == "encrypt"`).
+      - Held at Plausible too when a function makes the context and only reads the certificate of
+        the other side over its connections (`getpeercert`). Sending or receiving anything,
+        returning the context, a certificate that nobody looks at, and a function that also says
+        which certificate to trust (`cadata`, a file for `verify`) leave it misuse present.
+      - A context whose check_hostname and verify_mode are both switched off in one block is one
+        finding, at verify_mode (CERT_NONE); its message names the other line.
+    query: |
+      (call function: (_) @callee) @report
+      (assignment right: [(attribute) (identifier)] @report (#match? @report "(CERT_NONE|_create_unverified_context)$"))
+      (keyword_argument value: [(attribute) (identifier)] @report (#match? @report "CERT_NONE$"))
+      (argument_list [(attribute) (identifier)] @report (#match? @report "CERT_NONE$"))
+      (pair value: [(attribute) (identifier)] @report (#match? @report "CERT_NONE$"))
+      (keyword_argument name: (identifier) @kw value: (string) @report (#eq? @kw "cert_reqs"))
+      (assignment
+        left: (attribute attribute: (identifier) @attr)
+        right: (_) @value
+        (#eq? @attr "check_hostname")) @report
+      (assignment
+        left: (subscript value: (_) @env subscript: (string) @key)
+        right: (_) @value) @report
+    where:
+      - any:
+          - path: { capture: callee, is: "ssl._create_unverified_context" }
+          - path: { is: "ssl.{CERT_NONE,_create_unverified_context}" }
+          - all:
+              - name: { capture: kw, matches: '^cert_reqs$' }
+              - value: { string: '^CERT_NONE$' }
+          - all:
+              - name: { capture: attr, matches: '^check_hostname$' }
+              - any:
+                  - value: { capture: value, equals: false }
+                  - comes_to:
+                      capture: value
+                      equals: false
+                      names:
+                        matches_first: "@certificate-check-given-up"
+                        matches: "@certificate-check-itself"
+                        not_matches: "@certificate-check-outcome"
+                      option: host name check
+                      yes_or_no: true
+          - all:
+              - path: { capture: env, is: "os.environ" }
+              - value: { capture: key, string: '^PYTHONHTTPSVERIFY$' }
+              - any:
+                  - value: { capture: value, equals: "0" }
+                  - value: { capture: value, equals: 0 }
+    plausible:
+      - when:
+          switched:
+            names:
+              matches_first: "@certificate-check-given-up"
+              matches: "@certificate-check-itself"
+              not_matches: "@certificate-check-outcome"
+            options: '^(check_hostname|cert_reqs|verify_mode|pythonhttpsverify)$'
+            secure: [true, "1", 1, "CERT_REQUIRED"]
+            secure_paths: ["ssl.{create_default_context,CERT_REQUIRED}"]
+        cause: configured-setting
+        note: >-
+          The certificate check is off here only when {setting} says so; HunterKai does not know
+          its value where the code runs.
+      - when:
+          certificate_read:
+            contexts: ["ssl.{create_default_context,SSLContext,_create_unverified_context}"]
+            opens: '^wrap_socket$'
+            prepares: '^(load_default_certs|load_cert_chain|set_default_verify_paths|set_alpn_protocols|set_ciphers)$'
+            connects: ["ssl.wrap_socket"]
+            reads: '^(getpeercert|get_unverified_chain|get_verified_chain)$'
+            facts: '^(version|cipher|compression|selected_alpn_protocol|getpeername|getsockname)$'
+            settles: '^(do_handshake|settimeout|setblocking)$'
+            closes: '^(close|shutdown|unwrap)$'
+            # Of `ssl`, and of the clients that take a file or a fingerprint to trust.
+            trusts: '^(cafile|capath|cadata|ca_certs|ca_cert_dir|ca_cert_data|assert_fingerprint|verify)$'
+            stores: '^load_verify_locations$'
+        cause: assumed-safe-use
+        note: >-
+          This connection only serves to look at the certificate of the other side: the function
+          sends nothing over it and takes nothing else from it. HunterKai does not follow what the
+          certificate is used for.
+    # Python raises an error when verify_mode is set to CERT_NONE while check_hostname is on.
+    same_decision:
+      attribute: check_hostname
+      with: verify_mode
+      note: The host name check of the same context is switched off on line {line}.
+    tests:
+      must_match_plausible:
+        # Only the certificate is read.
+        - code: |
+            import socket
+            import ssl
+
+            def expiry_of(host):
+                context = ssl.create_default_context()
+                context.check_hostname = False
+                context.verify_mode = ssl.CERT_NONE
+                with socket.create_connection((host, 443), timeout=5) as raw:
+                    with context.wrap_socket(raw, server_hostname=host) as connection:
+                        shown = connection.getpeercert(binary_form=True)
+                return expiry(shown)
+          message: "only serves to look at the certificate"
+        # On until a mode of the settings relaxes it, which is not the default.
+        - code: |
+            import ssl
+            import smtplib
+
+            class Lighthouse(BaseSettings):
+                tls_mode: str = "strict"
+
+                def line_to_lamp(self):
+                    trust = ssl.create_default_context()
+                    if self.tls_mode == "encrypt":
+                        trust.check_hostname = False
+                        trust.verify_mode = ssl.CERT_NONE
+                    return smtplib.SMTP_SSL("lamp.example", context=trust)
+          message: "the setting `tls_mode` (line 9)"
+        - code: |
+            import ssl
+            from app import settings
+
+            def context():
+                if settings.VERIFY_CERTIFICATES:
+                    return ssl.create_default_context()
+                return ssl._create_unverified_context()
+          message: "the setting `VERIFY_CERTIFICATES` (line 5)"
+        - code: |
+            import ssl
+
+            def context_for(host):
+                context = ssl.create_default_context()
+                if host in ("localhost", "127.0.0.1"):
+                    context.check_hostname = False
+                    context.verify_mode = ssl.CERT_NONE
+                return context
+          message: "the setting `host` (line 5)"
+        - code: |
+            import os
+            import ssl
+
+            def label_printer():
+                trust = ssl.create_default_context()
+                if os.environ["PRINTER_URL"].startswith(("https://127.0.0.1:", "https://[::1]:")):
+                    trust.check_hostname = False
+                    trust.verify_mode = ssl.CERT_NONE
+                return trust
+          message: "the setting `PRINTER_URL` (line 6)"
+        - code: |
+            import ssl
+
+            def context_for(verify=True):
+                context = ssl.create_default_context()
+                context.check_hostname = verify
+                return context
+          message: "the parameter `verify` (line 5)"
+      must_match:
+        # The same with the relaxed mode as the default, without a default, with one that is written
+        # in a way that does not show the mode, and with a setting of another module.
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseSettings):
+              tls_mode: Mode = Mode.ENCRYPT
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if self.tls_mode == "encrypt":
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        - |
+          import ssl
+          import smtplib
+          from app import settings
+
+          def line_to_lamp():
+              trust = ssl.create_default_context()
+              if settings.tls_mode == "encrypt":
+                  trust.check_hostname = False
+                  trust.verify_mode = ssl.CERT_NONE
+              return smtplib.SMTP_SSL("lamp.example", context=trust)
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseSettings):
+              tls_mode: str = "encrypt"
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if self.tls_mode == "encrypt":
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseSettings):
+              tls_mode: str
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if self.tls_mode == "encrypt":
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        # A class that whoever sends a request may fill, and a setting that says nothing about the
+        # check: that it is there, that TLS is on, or that no authority is named.
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseModel):
+              tls_mode: str = "strict"
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if self.tls_mode == "encrypt":
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseSettings):
+              address: str = ""
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if self.address:
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseSettings):
+              use_tls: bool = True
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if self.use_tls:
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        - |
+          import ssl
+          import smtplib
+
+          class Lighthouse(BaseSettings):
+              authority: str = ""
+
+              def line_to_lamp(self):
+                  trust = ssl.create_default_context()
+                  if not self.authority:
+                      trust.check_hostname = False
+                      trust.verify_mode = ssl.CERT_NONE
+                  return smtplib.SMTP_SSL("lamp.example", context=trust)
+        # The certificate is read, and more than that happens on the connection.
+        - |
+          import socket
+          import ssl
+
+          def sign_in(host, password):
+              context = ssl._create_unverified_context()
+              with socket.create_connection((host, 443)) as raw:
+                  with context.wrap_socket(raw) as connection:
+                      print(connection.getpeercert(binary_form=True))
+                      connection.sendall(password)
+        # The first certificate that is shown is trusted from then on.
+        - |
+          import socket
+          import ssl
+          import requests
+
+          def enrol(host, token):
+              context = ssl._create_unverified_context()
+              with socket.create_connection((host, 443)) as raw:
+                  with context.wrap_socket(raw) as connection:
+                      shown = connection.getpeercert(binary_form=True)
+              with open("trusted.pem", "w") as file:
+                  file.write(ssl.DER_cert_to_PEM_cert(shown))
+              requests.post(f"https://{host}/enrol", data=token, verify="trusted.pem")
+        # Nobody looks at it.
+        - |
+          import socket
+          import ssl
+
+          def knock(host):
+              context = ssl._create_unverified_context()
+              connection = context.wrap_socket(socket.create_connection((host, 443)))
+              connection.getpeercert(True)
+              connection.close()
+        # Off for a local address, and for one on another computer.
+        - |
+          import os
+          import ssl
+
+          def label_printer():
+              trust = ssl.create_default_context()
+              if os.environ["PRINTER_URL"].startswith(("https://127.0.0.1:", "https://printer.")):
+                  trust.check_hostname = False
+              return trust
+        # Off unless somebody turns it on, and off everywhere but in development.
+        - |
+          import ssl
+
+          def context_for(options):
+              if options.get("verify_certificate"):
+                  return ssl.create_default_context()
+              return ssl._create_unverified_context()
+        - |
+          import ssl
+          from app import settings
+
+          def context_for(options):
+              if settings.DEBUG:
+                  return ssl.create_default_context()
+              return ssl._create_unverified_context()
+        - |
+          import ssl
+          context = ssl._create_unverified_context()
+        - |
+          import ssl
+          ssl._create_default_https_context = ssl._create_unverified_context
+        - |
+          import ssl
+          ctx = ssl.create_default_context()
+          ctx.check_hostname = False
+          ctx.verify_mode = ssl.CERT_NONE
+        - |
+          from ssl import CERT_NONE
+          sock = wrap(raw, cert_reqs=CERT_NONE)
+        - |
+          import urllib3
+          http = urllib3.PoolManager(cert_reqs='CERT_NONE')
+        - |
+          import os
+          os.environ["PYTHONHTTPSVERIFY"] = "0"
+      must_not_match:
+        - |
+          import ssl
+          ctx = ssl.create_default_context()
+        - |
+          import ssl
+          if ctx.verify_mode == ssl.CERT_NONE:
+              raise RuntimeError("verification must stay on")
+        - |
+          import ssl
+          ctx = ssl.create_default_context()
+          ctx.check_hostname = True
+          ctx.verify_mode = ssl.CERT_REQUIRED
+        - |
+          import urllib3
+          http = urllib3.PoolManager(cert_reqs='CERT_REQUIRED')

@@ -1,0 +1,30 @@
+module arguments_object (arguments_object.js)
+  binding variadic = Function { func: 1 }
+  binding noMention = Function { func: 2 }
+  f0 Module arguments_object parent=None class=None
+    v0 = func f1 @3:1
+    v1 = func f2 @8:1
+  f1 Function arguments_object:variadic parent=Some(0) class=None
+    param a #0 Positional v0 ann=- default=None
+    param more #1 VarArgs v1 ann=- default=None
+    v0 = param#0 @3:19
+    v1 = param#1 @3:22
+    v2 = Array {v0, ...v1} @3:31
+    v3 = global Array @4:15
+    v4 = v3.prototype @4:15
+    v5 = v4.slice @4:15
+    v6 = v5.call @4:15
+    v7 = call#0 @4:15
+    v8 = func f3 @5:17
+    v9 = Array {v7, v8} @6:10
+    call#0 Plain `Array.prototype.slice.call` callee=v6 recv=v5 args=[v2] -> v7 @4:15
+    return v9
+  f2 Function arguments_object:noMention parent=Some(0) class=None
+    param x #0 Positional v0 ann=- default=None
+    v0 = param#0 @8:20
+    return v0
+  f3 Arrow arguments_object:variadic.inner parent=Some(1) class=None
+    capture#0 arguments outer=Some((1, 2))
+    v0 = capture#0 @5:23
+    v1 = v0.0 @5:23
+    return v1

@@ -1,0 +1,6 @@
+services:
+  sensors:
+    build: .
+    environment:
+      RELAY: relay.example.org
+      RELAY_TLS: encrypt

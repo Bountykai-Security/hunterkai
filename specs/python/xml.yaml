@@ -1,0 +1,156 @@
+# XML parsers that may resolve external entities. See builtins.yaml for the conventions shared
+# by every pack.
+#
+# The standard library parsers (xml.etree, xml.dom.minidom, xml.sax with default features) do not
+# fetch external entities and are not sinks; defusedxml is the safe form of all of them. lxml
+# resolved external entities by default before release 5.0, so parsing untrusted text with
+# lxml's default parser is a sink. A call that passes its own parser is left alone: the parser's
+# options decide, and a parser built with resolve_entities=False is the recommended fix.
+pack: python/xml
+family: python
+version: 1
+description: >-
+  lxml parsing of untrusted XML with the default parser (external entities resolved before
+  lxml 5.0) and lxml iterparse without resolve_entities=False.
+models: [lxml]
+detect: [lxml]
+
+sinks:
+  - id: py.xml.lxml-default-parser
+    paths:
+      - "lxml.etree.{fromstring,XML,parse,fromstringlist,XMLID,XMLDTDID}"
+      - "lxml.objectify.{fromstring,XML,parse}"
+    class: xxe
+    args: [0, text, source, strings]
+    position: any
+    unless:
+      - arg: parser
+        absent: false
+      - arg: 1
+        absent: false
+    fix_note: xxe-disable-entities
+    tests:
+      must_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        document = source()
+        root = etree.fromstring(document)
+      must_not_flow:
+        - |
+          from lxml import etree
+
+          from hunterkai_test import source
+
+          document = source()
+          parser = etree.XMLParser(resolve_entities=False, no_network=True)
+          root = etree.fromstring(document, parser=parser)
+        - |
+          from defusedxml.ElementTree import fromstring
+
+          from hunterkai_test import source
+
+          document = source()
+          root = fromstring(document)
+
+  - id: py.xml.lxml-entity-parser
+    paths:
+      - "lxml.etree.{fromstring,XML,parse,fromstringlist,XMLID,XMLDTDID}"
+      - "lxml.objectify.{fromstring,XML,parse}"
+    class: xxe
+    args: [0, text, source, strings]
+    position: any
+    when:
+      - arg: parser
+        built_with:
+          arg: resolve_entities
+          equals: true
+    fix_note: xxe-disable-entities
+    note: >-
+      The parser passed by keyword was built with resolve_entities=True, so the document's
+      entities are expanded, external ones included.
+    tests:
+      must_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        document = source()
+        parser = etree.XMLParser(resolve_entities=True)
+        root = etree.fromstring(document, parser=parser)
+      must_not_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        document = source()
+        parser = etree.XMLParser(resolve_entities=False, no_network=True)
+        root = etree.fromstring(document, parser=parser)
+
+  - id: py.xml.lxml-entity-parser-positional
+    paths:
+      - "lxml.etree.{fromstring,XML,parse,XMLID,XMLDTDID}"
+      - "lxml.objectify.{fromstring,XML,parse}"
+    class: xxe
+    args: [0, text, source]
+    position: any
+    when:
+      - arg: 1
+        built_with:
+          arg: resolve_entities
+          equals: true
+    fix_note: xxe-disable-entities
+    note: >-
+      The same parser passed as the second argument, also when it is a module-level parser
+      shared by several functions.
+    tests:
+      must_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        PARSER = etree.XMLParser(resolve_entities=True, no_network=False)
+
+
+        def parse_feed():
+            return etree.fromstring(source(), PARSER)
+      must_not_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        PARSER = etree.XMLParser(resolve_entities=False, no_network=True)
+
+
+        def parse_feed():
+            return etree.fromstring(source(), PARSER)
+
+  - id: py.xml.lxml-iterparse
+    paths: [lxml.etree.iterparse]
+    class: xxe
+    args: [0, source]
+    position: any
+    unless:
+      - arg: resolve_entities
+        equals: false
+      - arg: resolve_entities
+        equals: internal
+    fix_note: xxe-disable-entities
+    tests:
+      must_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        upload = source()
+        for event, element in etree.iterparse(upload):
+            element.clear()
+      must_not_flow: |
+        from lxml import etree
+
+        from hunterkai_test import source
+
+        upload = source()
+        for event, element in etree.iterparse(upload, resolve_entities=False, no_network=True):
+            element.clear()

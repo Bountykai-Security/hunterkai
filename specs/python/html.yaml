@@ -1,0 +1,44 @@
+# HTML sanitizers. See builtins.yaml for the conventions shared by every pack.
+#
+# These libraries parse untrusted HTML and keep only allowlisted tags, attributes and URL schemes,
+# so their output is safe to render as markup. Helpers that do not sanitize, such as
+# bleach.linkify, are not listed.
+pack: python/html
+family: python
+version: 1
+description: >-
+  HTML sanitizers: bleach and nh3 clean untrusted HTML against an allowlist of tags, attributes
+  and URL schemes, so their output may be rendered as markup.
+models: [bleach, nh3]
+detect: [bleach, nh3]
+
+types:
+  - id: py.html.type.bleach-cleaner
+    paths: ["bleach.Cleaner()", "bleach.sanitizer.Cleaner()"]
+    type: bleach.sanitizer.Cleaner
+
+sanitizers:
+  - id: py.html.allowlist-sanitizer
+    paths: [bleach.clean, bleach.sanitizer.Cleaner.clean, "nh3.{clean,clean_text}"]
+    classes: [xss-reflected, xss-dom, xss-stored]
+    note: >-
+      The result is allowlisted HTML (or, for nh3.clean_text, escaped text). It is not escaped
+      for SQL, a shell or a URL.
+    tests:
+      must_flow: |
+        import os
+
+        import bleach
+
+        from hunterkai_test import source
+
+        comment = bleach.clean(source())
+        os.system("logger " + comment)
+      must_not_flow: |
+        import bleach
+        from django.utils.safestring import mark_safe
+
+        from hunterkai_test import source
+
+        ALLOWED_TAGS = {"b", "i", "a", "p"}
+        comment = mark_safe(bleach.clean(source(), tags=ALLOWED_TAGS, attributes={"a": ["href"]}))

@@ -1,0 +1,30 @@
+module assign_augmented (assign_augmented.py)
+  binding count = Value { value: 2 }
+  binding query = Value { value: 6 }
+  binding msg = Value { value: 12 }
+  binding flags = Value { value: 19 }
+  f0 Module assign_augmented parent=None class=None
+    v0 = const Num("0") @1:9
+    v1 = const Num("1") @2:10
+    v2 = op Arith [v0, v1] @2:1
+    v3 = const Str("SELECT * FROM t") @3:9
+    v4 = global uid @4:27
+    v5 = concat [" WHERE id = ", v4] @4:10
+    v6 = concat ["SELECT * FROM t WHERE id = ", v4] @4:1
+    v7 = global prefix @5:7
+    v8 = call#0 @5:7
+    v9 = global suffix @6:8
+    v10 = call#1 @6:8
+    v11 = op Arith [v8, v10] @6:1
+    v12 = concat [v11, "!"] @7:1
+    v13 = global obj @8:1
+    v14 = global amount @8:14
+    v15 = global data @9:1
+    v16 = global extra @9:14
+    v17 = global flags @10:1
+    v18 = global MASK @10:10
+    v19 = op Arith [v17, v18] @10:1
+    call#0 Plain `prefix` callee=v7 recv=- args=[] -> v8 @5:7
+    call#1 Plain `suffix` callee=v9 recv=- args=[] -> v10 @6:8
+    store Field { base: 13, name: "total" } <- v14 (augmented) @8:1
+    store Field { base: 15, name: "k" } <- v16 (augmented) @9:1
